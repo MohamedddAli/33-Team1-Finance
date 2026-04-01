@@ -1,11 +1,13 @@
 package com.team33.financetracker.reporting.controller;
 
+import com.team33.financetracker.reporting.model.ReportType;
 import com.team33.financetracker.reporting.model.SavedReport;
 import com.team33.financetracker.reporting.service.SavedReportService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
@@ -62,5 +64,14 @@ public class SavedReportController {
         }
 
         return ResponseEntity.notFound().build();
+    }
+
+    @GetMapping("/search")
+    public List<SavedReport> searchReports(
+            @RequestParam ReportType reportType,
+            @RequestParam LocalDate startDate,
+            @RequestParam LocalDate endDate
+    ) {
+        return savedReportService.getReportsByTypeAndDateRange(reportType, startDate, endDate);
     }
 }

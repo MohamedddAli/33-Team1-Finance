@@ -64,14 +64,18 @@ public class SavedReportService {
 
     public List<SavedReport> getReportsByTypeAndDateRange(
             ReportType reportType,
-            LocalDate periodStart,
-            LocalDate periodEnd
+            LocalDate startDate,
+            LocalDate endDate
     ) {
+        if (reportType == null || startDate == null || endDate == null) {
+            return List.of();
+        }
+
         return savedReportRepository
                 .findByReportTypeAndPeriodStartGreaterThanEqualAndPeriodEndLessThanEqual(
                         reportType,
-                        periodStart,
-                        periodEnd
+                        startDate,
+                        endDate
                 );
     }
 }
