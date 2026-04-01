@@ -1,12 +1,15 @@
 package com.team33.financetracker.reporting.service;
 
+import com.team33.financetracker.reporting.dto.GenerateReportRequest;
 import com.team33.financetracker.reporting.model.ReportType;
 import com.team33.financetracker.reporting.model.SavedReport;
 import com.team33.financetracker.reporting.model.SavedReportStatus;
 import com.team33.financetracker.reporting.repository.SavedReportRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -77,5 +80,20 @@ public class SavedReportService {
                         startDate,
                         endDate
                 );
+    }
+
+    @Transactional
+    public SavedReport generateReportForPeriod(GenerateReportRequest request) {
+        SavedReport savedReport = new SavedReport();
+        savedReport.setUserId(request.getUserId());
+        savedReport.setName(request.getName());
+        savedReport.setReportType(request.getReportType());
+        savedReport.setPeriodStart(request.getPeriodStart());
+        savedReport.setPeriodEnd(request.getPeriodEnd());
+        savedReport.setReportConfig(request.getReportConfig());
+        savedReport.setStatus(SavedReportStatus.GENERATED);
+        savedReport.setCreatedAt(LocalDateTime.now());
+
+        return savedReportRepository.save(savedReport);
     }
 }

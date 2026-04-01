@@ -1,5 +1,6 @@
 package com.team33.financetracker.reporting.controller;
 
+import com.team33.financetracker.reporting.dto.GenerateReportRequest;
 import com.team33.financetracker.reporting.model.ReportType;
 import com.team33.financetracker.reporting.model.SavedReport;
 import com.team33.financetracker.reporting.service.SavedReportService;
@@ -73,5 +74,11 @@ public class SavedReportController {
             @RequestParam LocalDate endDate
     ) {
         return savedReportService.getReportsByTypeAndDateRange(reportType, startDate, endDate);
+    }
+
+    @PostMapping("/generate")
+    public ResponseEntity<SavedReport> generateReport(@RequestBody GenerateReportRequest request) {
+        SavedReport generatedReport = savedReportService.generateReportForPeriod(request);
+        return new ResponseEntity<>(generatedReport, HttpStatus.CREATED);
     }
 }
