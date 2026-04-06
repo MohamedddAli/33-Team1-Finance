@@ -1,5 +1,6 @@
 package com.team33.financetracker.transaction.service;
 
+import com.team33.financetracker.transaction.dto.TransferEstimateDTO;
 import com.team33.financetracker.transaction.model.Transaction;
 import com.team33.financetracker.transaction.model.TransactionStatus;
 import com.team33.financetracker.transaction.model.TransactionType;
@@ -9,6 +10,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -55,5 +58,36 @@ public class TransactionService {
         }
 
         return transactionRepository.save(transaction);
+    }
+
+    public TransferEstimateDTO estimateTransfer(Long accountId, Long toAccountId, BigDecimal amount) {
+        if (transactionRepository.countAccountById(accountId) == 0) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Source account not found");
+        }
+        if (transactionRepository.countAccountById(toAccountId) == 0) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Destination account not found");
+        }
+        if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Amount must be positive");
+        }
+
+        BigDecimal minAmount = amount.multiply(new BigDecimal("0.8"));
+        BigDecimal maxAmount = amount.multiply(new BigDecimal("1.2"));
+        int similarCount = transactionRepository.countSimilarActiveTransactions(minAmount, maxAmount);
+
+        double feePercentage;
+        if (similarCount <= 10) {
+            feePercentage = 0.5;
+        } else if (similarCount <= 25) {
+            feePercentage = 1.0;
+        } else {
+            feePercentage = 2.0;
+        }
+
+        BigDecimal transferFee = amount.multiply(BigDecimal.valueOf(feePercentage))
+                .divide(new BigDecimal("100"), 4, RoundingMode.HALF_UP);
+        BigDecimal netTransfer = amount.subtract(transferFee);
+
+        return new TransferEstimateDTO(amount, transferFee, netTransfer, feePercentage);
     }
 }
