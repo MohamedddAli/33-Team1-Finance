@@ -3,9 +3,11 @@ package com.team33.financetracker.transaction.repository;
 import com.team33.financetracker.transaction.model.Transaction;
 import com.team33.financetracker.transaction.model.TransactionStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -20,4 +22,11 @@ public interface TransactionRepository extends JpaRepository<Transaction, Long> 
             @Param("startDate") LocalDate startDate,
             @Param("endDate") LocalDate endDate
     );
+
+    @Query(value = "SELECT role FROM users WHERE id = :userId", nativeQuery = true)
+    String findUserRoleById(@Param("userId") Long userId);
+
+    @Modifying
+    @Query(value = "UPDATE accounts SET balance = balance + :amount WHERE id = :accountId", nativeQuery = true)
+    void updateAccountBalance(@Param("accountId") Long accountId, @Param("amount") BigDecimal amount);
 }
