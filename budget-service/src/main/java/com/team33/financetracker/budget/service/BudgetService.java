@@ -15,6 +15,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Set;
 import java.util.Locale;
 import java.util.Map;
 import org.springframework.stereotype.Service;
@@ -22,6 +23,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class BudgetService {
+
+    private static final Set<String> SUPPORTED_METADATA_OPERATORS = Set.of("eq", "gt", "lt");
 
     private final BudgetRepository budgetRepository;
     private final UserQueryRepository userQueryRepository;
@@ -102,12 +105,51 @@ public class BudgetService {
         return budgetAnalyticsRepository.findNearLimitBudgets(threshold, normalizeStatus(status));
     }
 
+    @Transactional(readOnly = true)
+    public List<Budget> findBudgetsByMetadata(String key, String operator, String value) {
+        if (key == null || key.isBlank()) {
+            throw new BadRequestException("key is required");
+        }
+
+        if (value == null || value.isBlank()) {
+            throw new BadRequestException("value is required");
+        }
+
+        String normalizedOperator = normalizeMetadataOperator(operator);
+        if ("gt".equals(normalizedOperator) || "lt".equals(normalizedOperator)) {
+            validateNumericValue(value);
+        }
+
+        return budgetAnalyticsRepository.findBudgetsByMetadata(key.trim(), normalizedOperator, value.trim());
+    }
+
     private String normalizeStatus(String status) {
         if (status == null || status.isBlank()) {
             return null;
         }
 
         return status.trim().toUpperCase(Locale.ROOT);
+    }
+
+    private String normalizeMetadataOperator(String operator) {
+        if (operator == null || operator.isBlank()) {
+            throw new BadRequestException("operator is required");
+        }
+
+        String normalizedOperator = operator.trim().toLowerCase(Locale.ROOT);
+        if (!SUPPORTED_METADATA_OPERATORS.contains(normalizedOperator)) {
+            throw new BadRequestException("operator must be one of: eq, gt, lt");
+        }
+
+        return normalizedOperator;
+    }
+
+    private void validateNumericValue(String value) {
+        try {
+            new BigDecimal(value.trim());
+        } catch (NumberFormatException exception) {
+            throw new BadRequestException("value must be numeric for gt/lt operator");
+        }
     }
 
     private void validateBatchRequest(BatchBudgetCreateRequest request) {

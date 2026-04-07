@@ -37,6 +37,15 @@ public class BudgetController {
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
+    @GetMapping("/metadata/search")
+    public List<Budget> searchBudgetsByMetadata(
+            @RequestParam String key,
+            @RequestParam String operator,
+            @RequestParam String value
+    ) {
+        return budgetService.findBudgetsByMetadata(key, operator, value);
+    }
+
     @GetMapping("/user/{userId}/active")
     public Budget getActiveBudget(
             @PathVariable Long userId,
