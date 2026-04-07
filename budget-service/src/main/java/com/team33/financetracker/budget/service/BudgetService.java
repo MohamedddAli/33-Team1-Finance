@@ -1,12 +1,18 @@
 package com.team33.financetracker.budget.service;
 
+import com.team33.financetracker.budget.dto.BatchBudgetCreateRequest;
+import com.team33.financetracker.budget.dto.BatchBudgetCreateResponse;
+import com.team33.financetracker.budget.dto.BatchBudgetItemRequest;
 import com.team33.financetracker.budget.dto.NearLimitBudgetDto;
 import com.team33.financetracker.budget.entity.Budget;
+import com.team33.financetracker.budget.exception.BadRequestException;
 import com.team33.financetracker.budget.exception.ResourceNotFoundException;
 import com.team33.financetracker.budget.repository.BudgetAnalyticsRepository;
 import com.team33.financetracker.budget.repository.BudgetRepository;
 import com.team33.financetracker.budget.repository.UserQueryRepository;
 import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -29,6 +35,36 @@ public class BudgetService {
         this.budgetRepository = budgetRepository;
         this.userQueryRepository = userQueryRepository;
         this.budgetAnalyticsRepository = budgetAnalyticsRepository;
+    }
+
+    @Transactional
+    public BatchBudgetCreateResponse createBudgetsBatch(BatchBudgetCreateRequest request) {
+        validateBatchRequest(request);
+
+        Long userId = request.userId();
+        if (!userQueryRepository.existsById(userId)) {
+            throw new ResourceNotFoundException("User with id " + userId + " was not found");
+        }
+
+        List<Budget> budgetsToCreate = new ArrayList<>();
+        for (BatchBudgetItemRequest item : request.budgets()) {
+            validateBudgetItem(item);
+
+            Budget budget = new Budget();
+            budget.setUserId(userId);
+            budget.setCategory(item.category().trim());
+            budget.setBudgetAmount(item.budgetAmount());
+            budget.setSpentAmount(BigDecimal.ZERO);
+            budget.setPeriod(item.period().trim());
+            budget.setStartDate(item.startDate());
+            budget.setEndDate(item.endDate());
+            budget.setStatus("ACTIVE");
+            budget.setMetadata(item.metadata());
+            budgetsToCreate.add(budget);
+        }
+
+        List<Budget> createdBudgets = budgetRepository.saveAll(budgetsToCreate);
+        return new BatchBudgetCreateResponse(createdBudgets.size());
     }
 
     @Transactional(readOnly = true)
@@ -72,5 +108,47 @@ public class BudgetService {
         }
 
         return status.trim().toUpperCase(Locale.ROOT);
+    }
+
+    private void validateBatchRequest(BatchBudgetCreateRequest request) {
+        if (request == null) {
+            throw new BadRequestException("Request body is required");
+        }
+
+        if (request.userId() == null) {
+            throw new BadRequestException("userId is required");
+        }
+
+        if (request.budgets() == null || request.budgets().isEmpty()) {
+            throw new BadRequestException("At least one budget is required");
+        }
+    }
+
+    private void validateBudgetItem(BatchBudgetItemRequest item) {
+        if (item == null) {
+            throw new BadRequestException("Budget item is required");
+        }
+
+        if (item.category() == null || item.category().isBlank()) {
+            throw new BadRequestException("Budget category is required");
+        }
+
+        if (item.period() == null || item.period().isBlank()) {
+            throw new BadRequestException("Budget period is required");
+        }
+
+        if (item.budgetAmount() == null || item.budgetAmount().signum() <= 0) {
+            throw new BadRequestException("budgetAmount must be positive");
+        }
+
+        LocalDate startDate = item.startDate();
+        LocalDate endDate = item.endDate();
+        if (startDate == null || endDate == null) {
+            throw new BadRequestException("startDate and endDate are required");
+        }
+
+        if (!startDate.isBefore(endDate)) {
+            throw new BadRequestException("startDate must be before endDate");
+        }
     }
 }
