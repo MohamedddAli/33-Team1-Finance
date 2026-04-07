@@ -6,6 +6,7 @@ import com.team33.financetracker.budget.dto.NearLimitBudgetDto;
 import com.team33.financetracker.budget.entity.Budget;
 import com.team33.financetracker.budget.service.BudgetService;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import org.springframework.http.HttpStatus;
@@ -44,6 +45,15 @@ public class BudgetController {
             @RequestParam String value
     ) {
         return budgetService.findBudgetsByMetadata(key, operator, value);
+    }
+
+    @GetMapping("/history")
+    public List<Budget> getBudgetHistory(
+            @RequestParam LocalDate startDate,
+            @RequestParam LocalDate endDate,
+            @RequestParam(required = false) String category
+    ) {
+        return budgetService.findBudgetHistory(startDate, endDate, category);
     }
 
     @GetMapping("/user/{userId}/active")

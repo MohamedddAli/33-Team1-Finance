@@ -123,6 +123,20 @@ public class BudgetService {
         return budgetAnalyticsRepository.findBudgetsByMetadata(key.trim(), normalizedOperator, value.trim());
     }
 
+    @Transactional(readOnly = true)
+    public List<Budget> findBudgetHistory(LocalDate startDate, LocalDate endDate, String category) {
+        if (startDate == null || endDate == null) {
+            throw new BadRequestException("startDate and endDate are required");
+        }
+
+        if (startDate.isAfter(endDate)) {
+            throw new BadRequestException("startDate must be before or equal to endDate");
+        }
+
+        String normalizedCategory = category == null || category.isBlank() ? null : category.trim();
+        return budgetRepository.findBudgetHistory(startDate, endDate, normalizedCategory);
+    }
+
     private String normalizeStatus(String status) {
         if (status == null || status.isBlank()) {
             return null;
