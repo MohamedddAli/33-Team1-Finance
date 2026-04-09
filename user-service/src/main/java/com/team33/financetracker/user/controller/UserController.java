@@ -2,6 +2,7 @@ package com.team33.financetracker.user.controller;
 
 import com.team33.financetracker.user.model.User;
 import com.team33.financetracker.user.service.UserService;
+import dto.UserTransactionSummaryDTO;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
@@ -46,4 +47,10 @@ public class UserController {
         userService.deleteUser(id);
         return ResponseEntity.noContent().build();
     }
+    @GetMapping("/{id}/transaction-summary")
+    public ResponseEntity<UserTransactionSummaryDTO> getTransactionSummary(@PathVariable Long id) {
+        UserTransactionSummaryDTO summary = userService.getUserTransactionSummary(id);
+        return ResponseEntity.ok(summary);
+    }
+
 }
