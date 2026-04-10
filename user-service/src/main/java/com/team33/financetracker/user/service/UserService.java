@@ -55,4 +55,8 @@ public class UserService {
         User user = getUserById(id);
         userRepository.delete(user);
     }
+
+    public List<User> searchByPreference(String key, String value) {
+        return userRepository.findByPreference(key, value);
+    }
 }
