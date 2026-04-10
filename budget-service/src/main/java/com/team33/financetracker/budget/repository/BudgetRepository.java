@@ -5,7 +5,6 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-import java.math.BigDecimal;
 import java.util.List;
 
 public interface BudgetRepository extends JpaRepository<Budget, Long> {
@@ -31,7 +30,7 @@ public interface BudgetRepository extends JpaRepository<Budget, Long> {
             ORDER BY overspendPercentage DESC, b.id ASC
             """, nativeQuery = true)
     List<OverspentBudgetProjection> findOverspentBudgets(
-            @Param("minOverspend") BigDecimal minOverspend,
+            @Param("minOverspend") Double minOverspend,
             @Param("warningNotSent") boolean warningNotSent
     );
 }
