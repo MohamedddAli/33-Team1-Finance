@@ -1,5 +1,6 @@
 package com.team33.financetracker.transaction.service;
 
+import com.team33.financetracker.transaction.dto.TransferEstimateDTO;
 import com.team33.financetracker.transaction.model.Transaction;
 import com.team33.financetracker.transaction.model.TransactionStatus;
 import com.team33.financetracker.transaction.model.TransactionType;
@@ -59,5 +60,35 @@ public class TransactionService {
         }
 
         return transactionRepository.save(transaction);
+    }
+
+    public TransferEstimateDTO estimateTransfer(Long accountId, Long toAccountId, Double amount) {
+        if (transactionRepository.countAccountById(accountId) == 0) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Source account not found");
+        }
+        if (transactionRepository.countAccountById(toAccountId) == 0) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Destination account not found");
+        }
+        if (amount == null || amount <= 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Amount must be positive");
+        }
+
+        Double minAmount = amount * 0.8;
+        Double maxAmount = amount * 1.2;
+        int similarCount = transactionRepository.countSimilarActiveTransactions(minAmount, maxAmount);
+
+        double feePercentage;
+        if (similarCount <= 10) {
+            feePercentage = 0.5;
+        } else if (similarCount <= 25) {
+            feePercentage = 1.0;
+        } else {
+            feePercentage = 2.0;
+        }
+
+        Double transferFee = amount * feePercentage / 100;
+        Double netTransfer = amount - transferFee;
+
+        return new TransferEstimateDTO(amount, transferFee, netTransfer, feePercentage);
     }
 }
