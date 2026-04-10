@@ -209,4 +209,36 @@ public class TransactionService {
 
         return dto;
     }
+    public Transaction createTransaction(Transaction transaction) {
+        return transactionRepository.save(transaction);
+    }
+
+    public Transaction getTransactionById(Long id) {
+        return transactionRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Transaction not found"));
+    }
+
+    public List<Transaction> getAllTransactions() {
+        return transactionRepository.findAll();
+    }
+
+    public Transaction updateTransaction(Long id, Transaction transactionDetails) {
+        Transaction transaction = getTransactionById(id);
+        transaction.setAccountId(transactionDetails.getAccountId());
+        transaction.setToAccountId(transactionDetails.getToAccountId());
+        transaction.setUserId(transactionDetails.getUserId());
+        transaction.setApproverId(transactionDetails.getApproverId());
+        transaction.setAmount(transactionDetails.getAmount());
+        transaction.setType(transactionDetails.getType());
+        transaction.setStatus(transactionDetails.getStatus());
+        transaction.setTransactionDate(transactionDetails.getTransactionDate());
+        transaction.setDescription(transactionDetails.getDescription());
+        transaction.setMetadata(transactionDetails.getMetadata());
+        return transactionRepository.save(transaction);
+    }
+
+    public void deleteTransaction(Long id) {
+        Transaction transaction = getTransactionById(id);
+        transactionRepository.delete(transaction);
+    }
 }

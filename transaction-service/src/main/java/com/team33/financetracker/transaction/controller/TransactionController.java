@@ -50,15 +50,35 @@ public class TransactionController {
         return ResponseEntity.ok(transactionService.voidTransaction(transactionId));
     }
 
-    @PostMapping("/{transactionId}/splits")
-    public ResponseEntity<Transaction> addSplits(
-            @PathVariable Long transactionId,
-            @RequestBody List<SplitRequestDTO> splitRequests) {
-        return ResponseEntity.ok(transactionService.addSplits(transactionId, splitRequests));
-    }
+
 
     @GetMapping("/{transactionId}/details")
     public ResponseEntity<TransactionDetailsDTO> getTransactionDetails(@PathVariable Long transactionId) {
         return ResponseEntity.ok(transactionService.getTransactionDetails(transactionId));
+    }
+    @PostMapping
+    public ResponseEntity<Transaction> createTransaction(@RequestBody Transaction transaction) {
+        return ResponseEntity.ok(transactionService.createTransaction(transaction));
+    }
+
+    @GetMapping("/{id}")
+    public ResponseEntity<Transaction> getTransactionById(@PathVariable("id") Long id) {
+        return ResponseEntity.ok(transactionService.getTransactionById(id));
+    }
+
+    @GetMapping
+    public ResponseEntity<List<Transaction>> getAllTransactions() {
+        return ResponseEntity.ok(transactionService.getAllTransactions());
+    }
+
+    @PutMapping("/{id}")
+    public ResponseEntity<Transaction> updateTransaction(@PathVariable("id") Long id, @RequestBody Transaction transaction) {
+        return ResponseEntity.ok(transactionService.updateTransaction(id, transaction));
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> deleteTransaction(@PathVariable("id") Long id) {
+        transactionService.deleteTransaction(id);
+        return ResponseEntity.noContent().build();
     }
 }
