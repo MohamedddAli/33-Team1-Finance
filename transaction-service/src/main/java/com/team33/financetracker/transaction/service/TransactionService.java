@@ -11,9 +11,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.math.BigDecimal;
-import java.math.RoundingMode;
-import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 
 @Service
@@ -25,7 +23,7 @@ public class TransactionService {
         this.transactionRepository = transactionRepository;
     }
 
-    public List<Transaction> searchTransactions(TransactionStatus status, LocalDate startDate, LocalDate endDate) {
+    public List<Transaction> searchTransactions(TransactionStatus status, LocalDateTime startDate, LocalDateTime endDate) {
         return transactionRepository.findByStatusAndDateRange(status, startDate, endDate);
     }
 
@@ -52,28 +50,28 @@ public class TransactionService {
         if (transaction.getType() == TransactionType.INCOME) {
             transactionRepository.updateAccountBalance(transaction.getAccountId(), transaction.getAmount());
         } else if (transaction.getType() == TransactionType.EXPENSE) {
-            transactionRepository.updateAccountBalance(transaction.getAccountId(), transaction.getAmount().negate());
+            transactionRepository.updateAccountBalance(transaction.getAccountId(), -transaction.getAmount());
         } else if (transaction.getType() == TransactionType.TRANSFER) {
-            transactionRepository.updateAccountBalance(transaction.getAccountId(), transaction.getAmount().negate());
+            transactionRepository.updateAccountBalance(transaction.getAccountId(), -transaction.getAmount());
             transactionRepository.updateAccountBalance(transaction.getToAccountId(), transaction.getAmount());
         }
 
         return transactionRepository.save(transaction);
     }
 
-    public TransferEstimateDTO estimateTransfer(Long accountId, Long toAccountId, BigDecimal amount) {
+    public TransferEstimateDTO estimateTransfer(Long accountId, Long toAccountId, Double amount) {
         if (transactionRepository.countAccountById(accountId) == 0) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Source account not found");
         }
         if (transactionRepository.countAccountById(toAccountId) == 0) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Destination account not found");
         }
-        if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
+        if (amount == null || amount <= 0) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Amount must be positive");
         }
 
-        BigDecimal minAmount = amount.multiply(new BigDecimal("0.8"));
-        BigDecimal maxAmount = amount.multiply(new BigDecimal("1.2"));
+        double minAmount = amount * 0.8;
+        double maxAmount = amount * 1.2;
         int similarCount = transactionRepository.countSimilarActiveTransactions(minAmount, maxAmount);
 
         double feePercentage;
@@ -85,9 +83,8 @@ public class TransactionService {
             feePercentage = 2.0;
         }
 
-        BigDecimal transferFee = amount.multiply(BigDecimal.valueOf(feePercentage))
-                .divide(new BigDecimal("100"), 4, RoundingMode.HALF_UP);
-        BigDecimal netTransfer = amount.subtract(transferFee);
+        double transferFee = amount * feePercentage / 100.0;
+        double netTransfer = amount - transferFee;
 
         return new TransferEstimateDTO(amount, transferFee, netTransfer, feePercentage);
     }
@@ -103,17 +100,16 @@ public class TransactionService {
 
         if (transaction.getStatus() == TransactionStatus.APPROVED) {
             if (transaction.getType() == TransactionType.INCOME) {
-                transactionRepository.updateAccountBalance(transaction.getAccountId(), transaction.getAmount().negate());
+                transactionRepository.updateAccountBalance(transaction.getAccountId(), -transaction.getAmount());
             } else if (transaction.getType() == TransactionType.EXPENSE) {
                 transactionRepository.updateAccountBalance(transaction.getAccountId(), transaction.getAmount());
             } else if (transaction.getType() == TransactionType.TRANSFER) {
                 transactionRepository.updateAccountBalance(transaction.getAccountId(), transaction.getAmount());
-                transactionRepository.updateAccountBalance(transaction.getToAccountId(), transaction.getAmount().negate());
+                transactionRepository.updateAccountBalance(transaction.getToAccountId(), -transaction.getAmount());
             }
         }
 
         transaction.setStatus(TransactionStatus.VOIDED);
-
         return transactionRepository.save(transaction);
     }
 
@@ -144,7 +140,7 @@ public class TransactionService {
             newSplitsTotal += req.getAmount();
         }
 
-        if (existingSplitsTotal + newSplitsTotal > transaction.getAmount().doubleValue()) {
+        if (existingSplitsTotal + newSplitsTotal > transaction.getAmount()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Sum of split amounts cannot exceed transaction amount");
         }
 
@@ -163,7 +159,6 @@ public class TransactionService {
             split.setMetadata(req.getMetadata());
             split.setStatus(SplitStatus.PENDING);
             split.setTransaction(transaction);
-
             transaction.getSplits().add(split);
         }
 
@@ -206,15 +201,21 @@ public class TransactionService {
                 .collect(java.util.stream.Collectors.toList());
 
         dto.setSplits(splitDtos);
-
         return dto;
     }
+
     public Transaction createTransaction(Transaction transaction) {
         if (transaction.getStatus() == null) {
             transaction.setStatus(TransactionStatus.PENDING);
         }
         if (transaction.getTransactionDate() == null) {
-            transaction.setTransactionDate(java.time.LocalDate.now());
+            transaction.setTransactionDate(LocalDateTime.now());
+        }
+        if (transaction.getCurrency() == null) {
+            transaction.setCurrency("USD");
+        }
+        if (transaction.getCategory() == null) {
+            transaction.setCategory(TransactionCategory.OTHER);
         }
         return transactionRepository.save(transaction);
     }
@@ -240,6 +241,9 @@ public class TransactionService {
         transaction.setTransactionDate(transactionDetails.getTransactionDate());
         transaction.setDescription(transactionDetails.getDescription());
         transaction.setMetadata(transactionDetails.getMetadata());
+        if (transactionDetails.getCurrency() != null) transaction.setCurrency(transactionDetails.getCurrency());
+        if (transactionDetails.getCategory() != null) transaction.setCategory(transactionDetails.getCategory());
+        if (transactionDetails.getCompletedAt() != null) transaction.setCompletedAt(transactionDetails.getCompletedAt());
         return transactionRepository.save(transaction);
     }
 

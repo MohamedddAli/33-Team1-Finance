@@ -7,8 +7,7 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-import java.math.BigDecimal;
-import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 
 public interface TransactionRepository extends JpaRepository<Transaction, Long> {
@@ -19,8 +18,8 @@ public interface TransactionRepository extends JpaRepository<Transaction, Long> 
            "ORDER BY t.transactionDate DESC")
     List<Transaction> findByStatusAndDateRange(
             @Param("status") TransactionStatus status,
-            @Param("startDate") LocalDate startDate,
-            @Param("endDate") LocalDate endDate
+            @Param("startDate") LocalDateTime startDate,
+            @Param("endDate") LocalDateTime endDate
     );
 
     @Query(value = "SELECT role FROM users WHERE id = :userId", nativeQuery = true)
@@ -28,13 +27,13 @@ public interface TransactionRepository extends JpaRepository<Transaction, Long> 
 
     @Modifying
     @Query(value = "UPDATE accounts SET balance = balance + :amount WHERE id = :accountId", nativeQuery = true)
-    void updateAccountBalance(@Param("accountId") Long accountId, @Param("amount") BigDecimal amount);
+    void updateAccountBalance(@Param("accountId") Long accountId, @Param("amount") Double amount);
 
     @Query(value = "SELECT COUNT(*) FROM accounts WHERE id = :accountId", nativeQuery = true)
     int countAccountById(@Param("accountId") Long accountId);
 
     @Query(value = "SELECT COUNT(*) FROM transactions WHERE status IN ('PENDING', 'APPROVED') " +
                    "AND amount BETWEEN :minAmount AND :maxAmount", nativeQuery = true)
-    int countSimilarActiveTransactions(@Param("minAmount") BigDecimal minAmount,
-                                       @Param("maxAmount") BigDecimal maxAmount);
+    int countSimilarActiveTransactions(@Param("minAmount") Double minAmount,
+                                       @Param("maxAmount") Double maxAmount);
 }
