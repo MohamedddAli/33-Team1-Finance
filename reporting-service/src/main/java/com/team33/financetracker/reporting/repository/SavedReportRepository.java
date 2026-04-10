@@ -6,6 +6,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDate;
+import java.util.List;
 
 public interface SavedReportRepository extends JpaRepository<SavedReport, Long> {
 
@@ -23,7 +24,7 @@ public interface SavedReportRepository extends JpaRepository<SavedReport, Long> 
             WHERE created_at >= :startDate
               AND created_at < (CAST(:endDate AS DATE) + 1)
             """, nativeQuery = true)
-    Object[] getReportAnalyticsByDateRange(
+    List<Object[]> getReportAnalyticsByDateRange(
             @Param("startDate") LocalDate startDate,
             @Param("endDate") LocalDate endDate
     );

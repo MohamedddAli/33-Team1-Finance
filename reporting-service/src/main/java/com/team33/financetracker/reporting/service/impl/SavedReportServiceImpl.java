@@ -7,6 +7,7 @@ import com.team33.financetracker.reporting.service.SavedReportService;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
+import java.util.List;
 
 @Service
 public class SavedReportServiceImpl implements SavedReportService {
@@ -23,7 +24,13 @@ public class SavedReportServiceImpl implements SavedReportService {
             throw new BadRequestException("startDate cannot be after endDate");
         }
 
-        Object[] row = savedReportRepository.getReportAnalyticsByDateRange(startDate, endDate);
+        List<Object[]> rows = savedReportRepository.getReportAnalyticsByDateRange(startDate, endDate);
+
+        if (rows == null || rows.isEmpty()) {
+            return new ReportAnalyticsDTO(0L, 0L, 0.0, 0L, 0L);
+        }
+
+        Object[] row = rows.get(0);
 
         Long totalGenerated = row[0] == null ? 0L : ((Number) row[0]).longValue();
         Long totalReports = row[1] == null ? 0L : ((Number) row[1]).longValue();
