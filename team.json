@@ -4,5 +4,11 @@
     "name": "Mohamed Amr Aly Sabry",
     "githubUsername": "MohamedddAli",
     "service": "your-assigned-service"
+  },
+  {
+    "studentId": "49-9920",
+    "name": "Fady Medhat Maher Zaky",
+    "githubUsername": "fadyyzaky",
+    "service": "transaction-service"
   }
 ]
