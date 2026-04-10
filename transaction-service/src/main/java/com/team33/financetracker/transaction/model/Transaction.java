@@ -43,6 +43,9 @@ public class Transaction {
     @Column(columnDefinition = "jsonb")
     private String metadata;
 
+    @OneToMany(mappedBy = "transaction", cascade = CascadeType.ALL, orphanRemoval = true)
+    private java.util.List<TransactionSplit> splits = new java.util.ArrayList<>();
+
     public Transaction() {}
 
     public Long getId() { return id; }
@@ -77,4 +80,7 @@ public class Transaction {
 
     public String getMetadata() { return metadata; }
     public void setMetadata(String metadata) { this.metadata = metadata; }
+
+    public java.util.List<TransactionSplit> getSplits() { return splits; }
+    public void setSplits(java.util.List<TransactionSplit> splits) { this.splits = splits; }
 }
