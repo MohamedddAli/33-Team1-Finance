@@ -42,4 +42,9 @@ public class TransactionController {
         return ResponseEntity.ok(transactionService.estimateTransfer(
                 request.getAccountId(), request.getToAccountId(), request.getAmount()));
     }
+
+    @PutMapping("/{transactionId}/void")
+    public ResponseEntity<Transaction> voidTransaction(@PathVariable Long transactionId) {
+        return ResponseEntity.ok(transactionService.voidTransaction(transactionId));
+    }
 }
