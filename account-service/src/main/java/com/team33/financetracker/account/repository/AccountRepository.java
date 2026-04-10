@@ -9,8 +9,4 @@ import java.util.List;
 @Repository
 public interface AccountRepository extends JpaRepository<Account, Long> {
 
-    // Add this line back to the file:
-    List<Account> findByStatusAndBalanceBetweenOrderByBalanceDesc(
-            AccountStatus status, Double minBalance, Double maxBalance
-    );
 }

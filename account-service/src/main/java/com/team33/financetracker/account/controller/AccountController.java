@@ -1,7 +1,6 @@
 package com.team33.financetracker.account.controller;
 
 import com.team33.financetracker.account.model.Account;
-import com.team33.financetracker.account.model.AccountStatus;
 import com.team33.financetracker.account.service.AccountService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
@@ -15,21 +14,23 @@ public class AccountController {
     @Autowired
     private AccountService accountService;
 
-    @GetMapping("/search")
-    public ResponseEntity<?> searchAccounts(
-            @RequestParam AccountStatus status,
-            @RequestParam Double minBalance,
-            @RequestParam Double maxBalance) {
-        try {
-            List<Account> results = accountService.searchAccounts(status, minBalance, maxBalance);
-            return ResponseEntity.ok(results);
-        } catch (IllegalArgumentException e) {
-            return ResponseEntity.status(400).body(e.getMessage());
-        }
+    @PostMapping
+    public Account create(@RequestBody Account account) {
+        return accountService.createAccount(account);
     }
 
-    @PostMapping
-    public ResponseEntity<Account> createAccount(@RequestBody Account account) {
-        return ResponseEntity.ok(accountService.createAccount(account));
+    @GetMapping
+    public List<Account> getAll() {
+        return accountService.getAllAccounts();
+    }
+
+    @GetMapping("/{id}")
+    public Account getById(@PathVariable Long id) {
+        return accountService.getAccountById(id);
+    }
+
+    @DeleteMapping("/{id}")
+    public void delete(@PathVariable Long id) {
+        accountService.deleteAccount(id);
     }
 }
