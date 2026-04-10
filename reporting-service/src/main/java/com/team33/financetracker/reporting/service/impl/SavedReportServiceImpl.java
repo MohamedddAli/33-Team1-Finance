@@ -30,7 +30,7 @@ public class SavedReportServiceImpl implements SavedReportService {
                 .orElseThrow(() -> new ResourceNotFoundException("404 Not Found"));
 
         if (report.getStatus() != ReportStatus.GENERATED) {
-            throw new BadRequestException("already ARCHIVED");
+            throw new BadRequestException("400 already ARCHIVED");
         }
 
         report.setStatus(ReportStatus.ARCHIVED);
