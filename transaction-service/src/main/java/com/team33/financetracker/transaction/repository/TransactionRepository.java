@@ -6,7 +6,6 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-import java.math.BigDecimal;
 import java.time.LocalDate;
 
 public interface TransactionRepository extends JpaRepository<Transaction, Long> {
@@ -24,7 +23,7 @@ public interface TransactionRepository extends JpaRepository<Transaction, Long> 
     int addAmountToMatchingBudget(
             @Param("userId") Long userId,
             @Param("category") String category,
-            @Param("amount") BigDecimal amount,
+            @Param("amount") Double amount,
             @Param("txDate") LocalDate txDate
     );
 }
