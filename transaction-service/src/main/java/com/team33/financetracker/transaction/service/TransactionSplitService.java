@@ -28,7 +28,6 @@ public class TransactionSplitService {
         
         split.setTransaction(transaction);
         
-        // Fulfill tests TC_S3_14 and TC_S3_15
         if (split.getStatus() == null) {
             split.setStatus(SplitStatus.PENDING);
         }

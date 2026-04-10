@@ -229,24 +229,26 @@ public class TransactionService {
         return transactionRepository.findAll();
     }
 
-    public Transaction updateTransaction(Long id, Transaction transactionDetails) {
+    @Transactional
+    public Transaction updateTransaction(Long id, com.team33.financetracker.transaction.dto.TransactionUpdateDTO dto) {
         Transaction transaction = getTransactionById(id);
-        transaction.setAccountId(transactionDetails.getAccountId());
-        transaction.setToAccountId(transactionDetails.getToAccountId());
-        transaction.setUserId(transactionDetails.getUserId());
-        transaction.setApproverId(transactionDetails.getApproverId());
-        transaction.setAmount(transactionDetails.getAmount());
-        transaction.setType(transactionDetails.getType());
-        transaction.setStatus(transactionDetails.getStatus());
-        transaction.setTransactionDate(transactionDetails.getTransactionDate());
-        transaction.setDescription(transactionDetails.getDescription());
-        transaction.setMetadata(transactionDetails.getMetadata());
-        if (transactionDetails.getCurrency() != null) transaction.setCurrency(transactionDetails.getCurrency());
-        if (transactionDetails.getCategory() != null) transaction.setCategory(transactionDetails.getCategory());
-        if (transactionDetails.getCompletedAt() != null) transaction.setCompletedAt(transactionDetails.getCompletedAt());
+        if (dto.getAccountId() != null)      transaction.setAccountId(dto.getAccountId());
+        if (dto.getToAccountId() != null)    transaction.setToAccountId(dto.getToAccountId());
+        if (dto.getUserId() != null)         transaction.setUserId(dto.getUserId());
+        if (dto.getApproverId() != null)     transaction.setApproverId(dto.getApproverId());
+        if (dto.getAmount() != null)         transaction.setAmount(dto.getAmount());
+        if (dto.getType() != null)           transaction.setType(dto.getType());
+        if (dto.getCategory() != null)       transaction.setCategory(dto.getCategory());
+        if (dto.getCurrency() != null)       transaction.setCurrency(dto.getCurrency());
+        if (dto.getDescription() != null)    transaction.setDescription(dto.getDescription());
+        if (dto.getStatus() != null)         transaction.setStatus(dto.getStatus());
+        if (dto.getMetadata() != null)       transaction.setMetadata(dto.getMetadata());
+        if (dto.getTransactionDate() != null) transaction.setTransactionDate(dto.getTransactionDate());
+        if (dto.getCompletedAt() != null)    transaction.setCompletedAt(dto.getCompletedAt());
         return transactionRepository.save(transaction);
     }
 
+    @Transactional
     public void deleteTransaction(Long id) {
         Transaction transaction = getTransactionById(id);
         transactionRepository.delete(transaction);
