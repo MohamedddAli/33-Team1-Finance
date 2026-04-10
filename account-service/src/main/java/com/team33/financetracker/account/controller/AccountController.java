@@ -5,7 +5,6 @@ import com.team33.financetracker.account.service.AccountService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-
 import java.util.List;
 
 @RestController
@@ -21,9 +20,27 @@ public class AccountController {
         return ResponseEntity.ok(accountService.getTopAccounts(limit));
     }
 
-    // Baseline CRUD: Create Account (Needed for testing)
+    // CRUD: Create
     @PostMapping
-    public ResponseEntity<Account> createAccount(@RequestBody Account account) {
-        return ResponseEntity.ok(accountService.createAccount(account));
+    public Account create(@RequestBody Account account) {
+        return accountService.createAccount(account);
+    }
+
+    // CRUD: Read All
+    @GetMapping
+    public List<Account> getAll() {
+        return accountService.getAllAccounts();
+    }
+
+    // CRUD: Read One
+    @GetMapping("/{id}")
+    public Account getById(@PathVariable Long id) {
+        return accountService.getAccountById(id);
+    }
+
+    // CRUD: Delete
+    @DeleteMapping("/{id}")
+    public void delete(@PathVariable Long id) {
+        accountService.deleteAccount(id);
     }
 }

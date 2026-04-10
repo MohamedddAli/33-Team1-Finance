@@ -13,6 +13,7 @@ public class AccountService {
     @Autowired
     private AccountRepository accountRepository;
 
+    // Feature 2: Top Balance Report
     public List<TopAccountDTO> getTopAccounts(int limit) {
         return accountRepository.findTopBalanceAccounts(limit).stream()
                 .map(row -> new TopAccountDTO(
@@ -22,7 +23,23 @@ public class AccountService {
                 )).toList();
     }
 
+    // 1. CREATE
     public Account createAccount(Account account) {
         return accountRepository.save(account);
+    }
+
+    // 2. READ ALL
+    public List<Account> getAllAccounts() {
+        return accountRepository.findAll();
+    }
+
+    // 3. READ ONE
+    public Account getAccountById(Long id) {
+        return accountRepository.findById(id).orElse(null);
+    }
+
+    // 4. DELETE
+    public void deleteAccount(Long id) {
+        accountRepository.deleteById(id);
     }
 }
