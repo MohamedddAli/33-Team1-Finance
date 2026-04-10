@@ -1,5 +1,6 @@
 package com.team33.financetracker.account.controller;
 
+import com.team33.financetracker.account.dto.FreezeAccountRequest;
 import com.team33.financetracker.account.model.Account;
 import com.team33.financetracker.account.service.AccountService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -32,5 +33,14 @@ public class AccountController {
     @DeleteMapping("/{id}")
     public void delete(@PathVariable Long id) {
         accountService.deleteAccount(id);
+    }
+
+    // S2-F4
+    @PutMapping("/{id}/freeze")
+    public ResponseEntity<Void> freezeAccount(
+            @PathVariable Long id,
+            @RequestBody FreezeAccountRequest request) {
+        accountService.freezeAccount(id, request.getStatus());
+        return ResponseEntity.ok().build();
     }
 }
