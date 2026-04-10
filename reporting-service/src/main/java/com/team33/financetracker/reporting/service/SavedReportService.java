@@ -1,8 +1,10 @@
 package com.team33.financetracker.reporting.service;
 
-import com.team33.financetracker.reporting.dto.UserReportSummaryDTO;
+import com.team33.financetracker.reporting.dto.ReportAnalyticsDTO;
+
+import java.time.LocalDate;
 
 public interface SavedReportService {
 
-    UserReportSummaryDTO getUserReportSummary(Long userId);
+    ReportAnalyticsDTO getReportAnalytics(LocalDate startDate, LocalDate endDate);
 }

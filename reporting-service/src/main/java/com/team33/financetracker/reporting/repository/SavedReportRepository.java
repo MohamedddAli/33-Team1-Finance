@@ -5,30 +5,24 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-import java.util.List;
-
 public interface SavedReportRepository extends JpaRepository<SavedReport, Long> {
 
     @Query(value = """
-            SELECT COUNT(*)
-            FROM users
-            WHERE id = :userId
-            """, nativeQuery = true)
-    long countUserById(@Param("userId") Long userId);
-
-    @Query(value = """
-            SELECT COUNT(*)
-            FROM saved_reports
-            WHERE user_id = :userId
-            """, nativeQuery = true)
-    long countAllReportsByUserId(@Param("userId") Long userId);
-
-    @Query(value = """
-            SELECT report_type, COUNT(*)
-            FROM saved_reports
-            WHERE user_id = :userId
-              AND status = 'GENERATED'
-            GROUP BY report_type
-            """, nativeQuery = true)
-    List<Object[]> getGeneratedReportCountsGroupedByType(@Param("userId") Long userId);
+        SELECT
+            COALESCE(SUM(CASE WHEN status = 'GENERATED' THEN 1 ELSE 0 END), 0),
+            COUNT(*),
+            COALESCE(AVG(CASE
+                WHEN status = 'GENERATED' THEN (period_end::date - period_start::date)
+                ELSE NULL
+            END), 0),
+            COALESCE(SUM(CASE WHEN status = 'ARCHIVED' THEN 1 ELSE 0 END), 0),
+            COALESCE(SUM(CASE WHEN status = 'FAILED' THEN 1 ELSE 0 END), 0)
+        FROM saved_reports
+        WHERE created_at >= :startDate
+          AND created_at < (CAST(:endDate AS DATE) + 1)
+        """, nativeQuery = true)
+    Object[] getReportAnalyticsByDateRange(
+            @Param("startDate") java.time.LocalDate startDate,
+            @Param("endDate") java.time.LocalDate endDate
+    );
 }
