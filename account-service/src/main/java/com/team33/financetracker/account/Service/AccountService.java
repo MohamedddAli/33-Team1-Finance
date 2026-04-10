@@ -1,6 +1,7 @@
 package com.team33.financetracker.account.service;
 
 import com.team33.financetracker.account.dto.TopAccountDTO;
+import com.team33.financetracker.account.model.Account;
 import com.team33.financetracker.account.repository.AccountRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -19,5 +20,9 @@ public class AccountService {
                         (String) row[1],
                         (Double) row[2]
                 )).toList();
+    }
+
+    public Account createAccount(Account account) {
+        return accountRepository.save(account);
     }
 }
