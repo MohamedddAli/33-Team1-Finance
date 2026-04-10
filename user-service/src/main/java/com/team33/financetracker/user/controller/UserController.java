@@ -1,6 +1,7 @@
 package com.team33.financetracker.user.controller;
 
 import com.team33.financetracker.user.model.User;
+import com.team33.financetracker.user.service.FinancialGoalService;
 import com.team33.financetracker.user.service.UserService;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -15,10 +16,12 @@ import java.util.List;
 public class UserController {
 
     private final UserService userService;
+    private final FinancialGoalService financialGoalService;
 
     @Autowired
-    public UserController(UserService userService) {
+    public UserController(UserService userService, FinancialGoalService financialGoalService) {
         this.userService = userService;
+        this.financialGoalService = financialGoalService;
     }
 
     @GetMapping
@@ -45,5 +48,10 @@ public class UserController {
     public ResponseEntity<Void> deleteUser(@PathVariable Long id) {
         userService.deleteUser(id);
         return ResponseEntity.noContent().build();
+    }
+
+    @PutMapping("/{userId}/goals/{goalId}/primary")
+    public ResponseEntity<User> setPrimaryGoal(@PathVariable Long userId, @PathVariable Long goalId) {
+        return ResponseEntity.ok(financialGoalService.setPrimaryGoal(userId, goalId));
     }
 }
