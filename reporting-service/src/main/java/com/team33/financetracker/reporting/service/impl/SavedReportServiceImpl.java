@@ -27,10 +27,10 @@ public class SavedReportServiceImpl implements SavedReportService {
     @Transactional
     public SavedReport archiveReport(Long id, ArchiveReportRequest request) {
         SavedReport report = savedReportRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Report not found with id: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("404 Not Found"));
 
         if (report.getStatus() != ReportStatus.GENERATED) {
-            throw new BadRequestException("Only GENERATED reports can be archived");
+            throw new BadRequestException("already ARCHIVED");
         }
 
         report.setStatus(ReportStatus.ARCHIVED);
