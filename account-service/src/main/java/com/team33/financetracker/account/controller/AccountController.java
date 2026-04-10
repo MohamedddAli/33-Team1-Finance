@@ -1,5 +1,6 @@
 package com.team33.financetracker.account.controller;
 
+import com.team33.financetracker.account.dto.AccountStatementAlertDTO;
 import com.team33.financetracker.account.model.Account;
 import com.team33.financetracker.account.service.AccountService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -32,5 +33,11 @@ public class AccountController {
     @DeleteMapping("/{id}")
     public void delete(@PathVariable Long id) {
         accountService.deleteAccount(id);
+    }
+
+    // S2-F9
+    @GetMapping("/statements/expired")
+    public ResponseEntity<List<AccountStatementAlertDTO>> getAccountsWithExpiredStatements() {
+        return ResponseEntity.ok(accountService.getAccountsWithExpiredStatements());
     }
 }
