@@ -1,6 +1,6 @@
 package com.team33.financetracker.budget.repository;
 
-import com.team33.financetracker.budget.entity.Budget;
+import com.team33.financetracker.budget.model.Budget;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
