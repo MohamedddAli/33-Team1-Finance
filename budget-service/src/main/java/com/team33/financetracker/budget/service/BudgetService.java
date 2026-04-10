@@ -4,9 +4,12 @@ import com.team33.financetracker.budget.dto.BatchBudgetCreateRequest;
 import com.team33.financetracker.budget.dto.BatchBudgetCreateResponse;
 import com.team33.financetracker.budget.dto.BatchBudgetItemRequest;
 import com.team33.financetracker.budget.dto.NearLimitBudgetDto;
-import com.team33.financetracker.budget.entity.Budget;
 import com.team33.financetracker.budget.exception.BadRequestException;
 import com.team33.financetracker.budget.exception.ResourceNotFoundException;
+import com.team33.financetracker.budget.model.Budget;
+import com.team33.financetracker.budget.model.BudgetCategory;
+import com.team33.financetracker.budget.model.BudgetPeriod;
+import com.team33.financetracker.budget.model.BudgetStatus;
 import com.team33.financetracker.budget.repository.BudgetAnalyticsRepository;
 import com.team33.financetracker.budget.repository.BudgetRepository;
 import com.team33.financetracker.budget.repository.UserQueryRepository;
@@ -37,6 +40,48 @@ public class BudgetService {
         this.budgetAnalyticsRepository = budgetAnalyticsRepository;
     }
 
+    @Transactional(readOnly = true)
+    public List<Budget> getAllBudgets() {
+        return budgetRepository.findAll();
+    }
+
+    @Transactional(readOnly = true)
+    public Budget getBudgetById(Long id) {
+        return findBudgetOrThrow(id);
+    }
+
+    @Transactional
+    public Budget createBudget(Budget budget) {
+        validateBudget(budget);
+        if (budget.getSpentAmount() == null) {
+            budget.setSpentAmount(0.0);
+        }
+        budget.setMetadata(defaultMetadata(budget.getMetadata()));
+        return budgetRepository.save(budget);
+    }
+
+    @Transactional
+    public Budget updateBudget(Long id, Budget budget) {
+        validateBudget(budget);
+        Budget existingBudget = findBudgetOrThrow(id);
+        existingBudget.setUserId(budget.getUserId());
+        existingBudget.setCategory(budget.getCategory());
+        existingBudget.setBudgetAmount(budget.getBudgetAmount());
+        existingBudget.setSpentAmount(budget.getSpentAmount() == null ? 0.0 : budget.getSpentAmount());
+        existingBudget.setPeriod(budget.getPeriod());
+        existingBudget.setStartDate(budget.getStartDate());
+        existingBudget.setEndDate(budget.getEndDate());
+        existingBudget.setStatus(budget.getStatus());
+        existingBudget.setMetadata(defaultMetadata(budget.getMetadata()));
+        return budgetRepository.save(existingBudget);
+    }
+
+    @Transactional
+    public void deleteBudget(Long id) {
+        Budget budget = findBudgetOrThrow(id);
+        budgetRepository.delete(budget);
+    }
+
     @Transactional
     public BatchBudgetCreateResponse createBudgetsBatch(BatchBudgetCreateRequest request) {
         validateBatchRequest(request);
@@ -52,13 +97,13 @@ public class BudgetService {
 
             Budget budget = new Budget();
             budget.setUserId(userId);
-            budget.setCategory(item.category().trim());
-            budget.setBudgetAmount(item.budgetAmount());
-            budget.setSpentAmount(BigDecimal.ZERO);
-            budget.setPeriod(item.period().trim());
+            budget.setCategory(BudgetCategory.valueOf(item.category().trim().toUpperCase(Locale.ROOT)));
+            budget.setBudgetAmount(item.budgetAmount().doubleValue());
+            budget.setSpentAmount(0.0);
+            budget.setPeriod(BudgetPeriod.valueOf(item.period().trim().toUpperCase(Locale.ROOT)));
             budget.setStartDate(item.startDate());
             budget.setEndDate(item.endDate());
-            budget.setStatus("ACTIVE");
+            budget.setStatus(BudgetStatus.ACTIVE);
             budget.setMetadata(item.metadata());
             budgetsToCreate.add(budget);
         }
@@ -110,6 +155,44 @@ public class BudgetService {
         return status.trim().toUpperCase(Locale.ROOT);
     }
 
+    private Budget findBudgetOrThrow(Long id) {
+        return budgetRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Budget with id " + id + " was not found"));
+    }
+
+    private void validateBudget(Budget budget) {
+        if (budget == null) {
+            throw new BadRequestException("Request body is required");
+        }
+        if (budget.getUserId() == null) {
+            throw new BadRequestException("userId is required");
+        }
+        if (budget.getCategory() == null) {
+            throw new BadRequestException("category is required");
+        }
+        if (budget.getBudgetAmount() == null || budget.getBudgetAmount() <= 0) {
+            throw new BadRequestException("budgetAmount must be positive");
+        }
+        if (budget.getSpentAmount() != null && budget.getSpentAmount() < 0) {
+            throw new BadRequestException("spentAmount must be zero or greater");
+        }
+        if (budget.getPeriod() == null) {
+            throw new BadRequestException("period is required");
+        }
+        if (budget.getStartDate() == null) {
+            throw new BadRequestException("startDate is required");
+        }
+        if (budget.getEndDate() == null) {
+            throw new BadRequestException("endDate is required");
+        }
+        if (budget.getStartDate().isAfter(budget.getEndDate())) {
+            throw new BadRequestException("startDate must be before or equal to endDate");
+        }
+        if (budget.getStatus() == null) {
+            throw new BadRequestException("status is required");
+        }
+    }
+
     private void validateBatchRequest(BatchBudgetCreateRequest request) {
         if (request == null) {
             throw new BadRequestException("Request body is required");
@@ -150,5 +233,9 @@ public class BudgetService {
         if (!startDate.isBefore(endDate)) {
             throw new BadRequestException("startDate must be before endDate");
         }
+    }
+
+    private Map<String, Object> defaultMetadata(Map<String, Object> metadata) {
+        return metadata == null ? new LinkedHashMap<>() : metadata;
     }
 }
