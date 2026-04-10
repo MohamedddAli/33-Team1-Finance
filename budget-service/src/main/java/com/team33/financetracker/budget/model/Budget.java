@@ -9,14 +9,14 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
-import org.hibernate.annotations.JdbcTypeCode;
-import org.hibernate.type.SqlTypes;
-
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
+import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 @Entity
 @Table(name = "budgets")
@@ -29,17 +29,19 @@ public class Budget {
     @Column(name = "user_id", nullable = false)
     private Long userId;
 
+    @Enumerated(EnumType.STRING)
     @Column(nullable = false)
-    private String category;
+    private BudgetCategory category;
 
     @Column(name = "budget_amount", nullable = false)
-    private BigDecimal budgetAmount;
+    private Double budgetAmount;
 
     @Column(name = "spent_amount", nullable = false)
-    private BigDecimal spentAmount;
+    private Double spentAmount;
 
+    @Enumerated(EnumType.STRING)
     @Column(nullable = false)
-    private String period;
+    private BudgetPeriod period;
 
     @Column(name = "start_date", nullable = false)
     private LocalDate startDate;
@@ -53,24 +55,22 @@ public class Budget {
 
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(columnDefinition = "jsonb")
-    private Map<String, Object> metadata = new HashMap<>();
+    private Map<String, Object> metadata;
 
+    @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
     @PrePersist
     void prePersist() {
-        if (createdAt == null) {
-            createdAt = LocalDateTime.now();
+        if (spentAmount == null) {
+            spentAmount = 0.0;
         }
         if (status == null) {
             status = BudgetStatus.ACTIVE;
         }
-        if (spentAmount == null) {
-            spentAmount = BigDecimal.ZERO;
-        }
         if (metadata == null) {
-            metadata = new HashMap<>();
+            metadata = new LinkedHashMap<>();
         }
     }
 
@@ -90,35 +90,35 @@ public class Budget {
         this.userId = userId;
     }
 
-    public String getCategory() {
+    public BudgetCategory getCategory() {
         return category;
     }
 
-    public void setCategory(String category) {
+    public void setCategory(BudgetCategory category) {
         this.category = category;
     }
 
-    public BigDecimal getBudgetAmount() {
+    public Double getBudgetAmount() {
         return budgetAmount;
     }
 
-    public void setBudgetAmount(BigDecimal budgetAmount) {
+    public void setBudgetAmount(Double budgetAmount) {
         this.budgetAmount = budgetAmount;
     }
 
-    public BigDecimal getSpentAmount() {
+    public Double getSpentAmount() {
         return spentAmount;
     }
 
-    public void setSpentAmount(BigDecimal spentAmount) {
+    public void setSpentAmount(Double spentAmount) {
         this.spentAmount = spentAmount;
     }
 
-    public String getPeriod() {
+    public BudgetPeriod getPeriod() {
         return period;
     }
 
-    public void setPeriod(String period) {
+    public void setPeriod(BudgetPeriod period) {
         this.period = period;
     }
 
