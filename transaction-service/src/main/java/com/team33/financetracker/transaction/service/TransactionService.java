@@ -210,6 +210,12 @@ public class TransactionService {
         return dto;
     }
     public Transaction createTransaction(Transaction transaction) {
+        if (transaction.getStatus() == null) {
+            transaction.setStatus(TransactionStatus.PENDING);
+        }
+        if (transaction.getTransactionDate() == null) {
+            transaction.setTransactionDate(java.time.LocalDate.now());
+        }
         return transactionRepository.save(transaction);
     }
 
