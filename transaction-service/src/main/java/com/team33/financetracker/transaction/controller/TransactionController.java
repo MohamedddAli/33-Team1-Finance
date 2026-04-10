@@ -1,6 +1,7 @@
 package com.team33.financetracker.transaction.controller;
 
 import com.team33.financetracker.transaction.dto.SplitRequestDTO;
+import com.team33.financetracker.transaction.dto.TransactionDetailsDTO;
 import com.team33.financetracker.transaction.dto.TransferEstimateDTO;
 import com.team33.financetracker.transaction.dto.TransferEstimateRequest;
 import com.team33.financetracker.transaction.model.Transaction;
@@ -54,5 +55,10 @@ public class TransactionController {
             @PathVariable Long transactionId,
             @RequestBody List<SplitRequestDTO> splitRequests) {
         return ResponseEntity.ok(transactionService.addSplits(transactionId, splitRequests));
+    }
+
+    @GetMapping("/{transactionId}/details")
+    public ResponseEntity<TransactionDetailsDTO> getTransactionDetails(@PathVariable Long transactionId) {
+        return ResponseEntity.ok(transactionService.getTransactionDetails(transactionId));
     }
 }

@@ -1,6 +1,8 @@
 package com.team33.financetracker.transaction.service;
 
+import com.team33.financetracker.transaction.dto.SplitDetailsDTO;
 import com.team33.financetracker.transaction.dto.SplitRequestDTO;
+import com.team33.financetracker.transaction.dto.TransactionDetailsDTO;
 import com.team33.financetracker.transaction.dto.TransferEstimateDTO;
 import com.team33.financetracker.transaction.model.*;
 import com.team33.financetracker.transaction.repository.TransactionRepository;
@@ -166,5 +168,45 @@ public class TransactionService {
         }
 
         return transactionRepository.save(transaction);
+    }
+
+    public TransactionDetailsDTO getTransactionDetails(Long transactionId) {
+        Transaction transaction = transactionRepository.findById(transactionId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Transaction not found"));
+
+        TransactionDetailsDTO dto = new TransactionDetailsDTO();
+        dto.setTransactionId(transaction.getId());
+        dto.setAccountId(transaction.getAccountId());
+        dto.setUserId(transaction.getUserId());
+        dto.setStatus(transaction.getStatus());
+        dto.setAmount(transaction.getAmount());
+        dto.setMetadata(transaction.getMetadata());
+
+        long totalSplits = transaction.getSplits().size();
+        long settledSplits = transaction.getSplits().stream()
+                .filter(s -> s.getStatus() == SplitStatus.SETTLED)
+                .count();
+
+        dto.setTotalSplits(totalSplits);
+        dto.setSettledSplits(settledSplits);
+
+        List<SplitDetailsDTO> splitDtos = transaction.getSplits().stream()
+                .sorted(java.util.Comparator.comparing(TransactionSplit::getSplitOrder))
+                .map(s -> {
+                    SplitDetailsDTO splitDto = new SplitDetailsDTO();
+                    splitDto.setId(s.getId());
+                    splitDto.setSplitOrder(s.getSplitOrder());
+                    splitDto.setRecipientName(s.getRecipientName());
+                    splitDto.setAmount(s.getAmount());
+                    splitDto.setDescription(s.getDescription());
+                    splitDto.setStatus(s.getStatus());
+                    splitDto.setMetadata(s.getMetadata());
+                    return splitDto;
+                })
+                .collect(java.util.stream.Collectors.toList());
+
+        dto.setSplits(splitDtos);
+
+        return dto;
     }
 }
