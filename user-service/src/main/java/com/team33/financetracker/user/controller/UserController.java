@@ -26,6 +26,11 @@ public class UserController {
         return userService.getAllUsers();
     }
 
+    @GetMapping("/preferences/currency")
+    public List<User> getUsersByCurrency(@RequestParam String currency, @RequestParam int minTransactions) {
+        return userService.getUsersByCurrencyAndMinTransactions(currency, minTransactions);
+    }
+
     @GetMapping("/{id}")
     public ResponseEntity<User> getUserById(@PathVariable Long id) {
         return ResponseEntity.ok(userService.getUserById(id));
