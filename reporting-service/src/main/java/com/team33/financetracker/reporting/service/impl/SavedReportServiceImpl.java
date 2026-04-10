@@ -1,12 +1,16 @@
 package com.team33.financetracker.reporting.service.impl;
 
-import com.team33.financetracker.reporting.dto.ReportAnalyticsDTO;
 import com.team33.financetracker.reporting.exception.BadRequestException;
+import com.team33.financetracker.reporting.exception.ResourceNotFoundException;
+import com.team33.financetracker.reporting.model.ReportStatus;
+import com.team33.financetracker.reporting.model.SavedReport;
 import com.team33.financetracker.reporting.repository.SavedReportRepository;
 import com.team33.financetracker.reporting.service.SavedReportService;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDate;
+import java.util.HashMap;
+import java.util.Map;
 
 @Service
 public class SavedReportServiceImpl implements SavedReportService {
@@ -18,25 +22,40 @@ public class SavedReportServiceImpl implements SavedReportService {
     }
 
     @Override
-    public ReportAnalyticsDTO getReportAnalytics(LocalDate startDate, LocalDate endDate) {
-        if (startDate.isAfter(endDate)) {
-            throw new BadRequestException("startDate cannot be after endDate");
+    @Transactional
+    public SavedReport regenerateFailedReport(Long id) {
+        SavedReport report = savedReportRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Report not found with id: " + id));
+
+        if (report.getStatus() != ReportStatus.FAILED) {
+            throw new BadRequestException("Only FAILED reports can be regenerated");
         }
 
-        Object[] row = savedReportRepository.getReportAnalyticsByDateRange(startDate, endDate);
+        report.setStatus(ReportStatus.GENERATED);
 
-        Long totalGenerated = row[0] == null ? 0L : ((Number) row[0]).longValue();
-        Long totalReports = row[1] == null ? 0L : ((Number) row[1]).longValue();
-        Double averagePeriodDays = row[2] == null ? 0.0 : ((Number) row[2]).doubleValue();
-        Long archivedCount = row[3] == null ? 0L : ((Number) row[3]).longValue();
-        Long failedCount = row[4] == null ? 0L : ((Number) row[4]).longValue();
+        Map<String, Object> config = report.getReportConfig();
+        if (config == null) {
+            config = new HashMap<>();
+        }
 
-        return new ReportAnalyticsDTO(
-                totalGenerated,
-                totalReports,
-                averagePeriodDays,
-                archivedCount,
-                failedCount
-        );
+        Object retryValue = config.get("retryAttempt");
+        int retryAttempt = 0;
+
+        if (retryValue instanceof Number) {
+            retryAttempt = ((Number) retryValue).intValue();
+        } else if (retryValue instanceof String) {
+            try {
+                retryAttempt = Integer.parseInt((String) retryValue);
+            } catch (NumberFormatException ignored) {
+                retryAttempt = 0;
+            }
+        }
+
+        config.put("retryAttempt", retryAttempt + 1);
+        config.put("generationStatus", "success");
+
+        report.setReportConfig(config);
+
+        return savedReportRepository.save(report);
     }
 }

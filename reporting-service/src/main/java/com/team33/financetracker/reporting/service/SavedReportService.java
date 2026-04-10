@@ -1,10 +1,8 @@
 package com.team33.financetracker.reporting.service;
 
-import com.team33.financetracker.reporting.dto.ReportAnalyticsDTO;
-
-import java.time.LocalDate;
+import com.team33.financetracker.reporting.model.SavedReport;
 
 public interface SavedReportService {
 
-    ReportAnalyticsDTO getReportAnalytics(LocalDate startDate, LocalDate endDate);
+    SavedReport regenerateFailedReport(Long id);
 }
