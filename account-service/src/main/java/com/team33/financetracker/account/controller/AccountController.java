@@ -24,15 +24,6 @@ public class AccountController {
         return accountService.getAllAccounts();
     }
 
-    @GetMapping("/{id}")
-    public Account getById(@PathVariable Long id) {
-        return accountService.getAccountById(id);
-    }
-
-    @DeleteMapping("/{id}")
-    public void delete(@PathVariable Long id) {
-        accountService.deleteAccount(id);
-    }
     @GetMapping("/search")
     public ResponseEntity<?> searchAccounts(
             @RequestParam com.team33.financetracker.account.model.AccountStatus status,
@@ -43,6 +34,16 @@ public class AccountController {
         } catch (IllegalArgumentException e) {
             return ResponseEntity.status(400).body(e.getMessage());
         }
+    }
+
+    @GetMapping("/{id}")
+    public Account getById(@PathVariable Long id) {
+        return accountService.getAccountById(id);
+    }
+
+    @DeleteMapping("/{id}")
+    public void delete(@PathVariable Long id) {
+        accountService.deleteAccount(id);
     }
 
 }
