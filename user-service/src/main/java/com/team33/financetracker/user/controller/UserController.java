@@ -1,5 +1,6 @@
 package com.team33.financetracker.user.controller;
 
+import com.team33.financetracker.user.dto.UserProfileDTO;
 import com.team33.financetracker.user.model.User;
 import com.team33.financetracker.user.service.UserService;
 import jakarta.validation.Valid;
@@ -45,5 +46,10 @@ public class UserController {
     public ResponseEntity<Void> deleteUser(@PathVariable Long id) {
         userService.deleteUser(id);
         return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping("/{id}/profile")
+    public ResponseEntity<UserProfileDTO> getUserProfile(@PathVariable Long id) {
+        return ResponseEntity.ok(userService.getUserProfile(id));
     }
 }

@@ -65,4 +65,5 @@ public class FinancialGoalService {
         FinancialGoal goal = getFinancialGoalById(id);
         financialGoalRepository.delete(goal);
     }
+
 }

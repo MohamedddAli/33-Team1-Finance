@@ -1,5 +1,7 @@
 package com.team33.financetracker.user.service;
 
+import com.team33.financetracker.user.dto.FinancialGoalDTO;
+import com.team33.financetracker.user.dto.UserProfileDTO;
 import com.team33.financetracker.user.exception.ResourceNotFoundException;
 import com.team33.financetracker.user.model.User;
 import com.team33.financetracker.user.model.UserStatus;
@@ -9,6 +11,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.stream.Collectors;
 
 @Service
 public class UserService {
@@ -54,5 +57,31 @@ public class UserService {
     public void deleteUser(Long id) {
         User user = getUserById(id);
         userRepository.delete(user);
+    }
+
+    @Transactional(readOnly = true)
+    public UserProfileDTO getUserProfile(Long id) {
+        User user = getUserById(id);
+        
+        List<FinancialGoalDTO> goalDTOs = user.getFinancialGoals().stream()
+                .map(goal -> new FinancialGoalDTO(
+                        goal.getLabel(),
+                        goal.getTargetAmount(),
+                        goal.getCurrentAmount(),
+                        goal.getDeadline(),
+                        goal.getIsPrimary(),
+                        goal.getMetadata()
+                ))
+                .collect(Collectors.toList());
+
+        return new UserProfileDTO(
+                user.getId(),
+                user.getName(),
+                user.getEmail(),
+                user.getPhone(),
+                user.getPreferences(),
+                goalDTOs,
+                goalDTOs.size()
+        );
     }
 }
