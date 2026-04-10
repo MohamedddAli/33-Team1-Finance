@@ -22,8 +22,8 @@ public class SavedReportController {
 
     @GetMapping("/analytics")
     public ResponseEntity<ReportAnalyticsDTO> getReportAnalytics(
-            @RequestParam java.time.LocalDate startDate,
-            @RequestParam java.time.LocalDate endDate
+            @RequestParam LocalDate startDate,
+            @RequestParam LocalDate endDate
     ) {
         ReportAnalyticsDTO dto = savedReportService.getReportAnalytics(startDate, endDate);
         return ResponseEntity.ok(dto);
