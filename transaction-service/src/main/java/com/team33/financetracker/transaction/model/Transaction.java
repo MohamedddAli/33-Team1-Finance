@@ -44,6 +44,7 @@ public class Transaction {
     private String metadata;
 
     @OneToMany(mappedBy = "transaction", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("splitOrder ASC")
     private java.util.List<TransactionSplit> splits = new java.util.ArrayList<>();
 
     public Transaction() {}

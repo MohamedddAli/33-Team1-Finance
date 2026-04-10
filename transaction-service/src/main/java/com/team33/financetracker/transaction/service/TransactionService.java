@@ -1,9 +1,8 @@
 package com.team33.financetracker.transaction.service;
 
+import com.team33.financetracker.transaction.dto.SplitRequestDTO;
 import com.team33.financetracker.transaction.dto.TransferEstimateDTO;
-import com.team33.financetracker.transaction.model.Transaction;
-import com.team33.financetracker.transaction.model.TransactionStatus;
-import com.team33.financetracker.transaction.model.TransactionType;
+import com.team33.financetracker.transaction.model.*;
 import com.team33.financetracker.transaction.repository.TransactionRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -112,6 +111,59 @@ public class TransactionService {
         }
 
         transaction.setStatus(TransactionStatus.VOIDED);
+
+        return transactionRepository.save(transaction);
+    }
+
+    @Transactional
+    public Transaction addSplits(Long transactionId, List<SplitRequestDTO> splitRequests) {
+        Transaction transaction = transactionRepository.findById(transactionId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Transaction not found"));
+
+        if (transaction.getStatus() != TransactionStatus.PENDING && transaction.getStatus() != TransactionStatus.APPROVED) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cannot add splits to completed or voided transactions");
+        }
+
+        double existingSplitsTotal = transaction.getSplits().stream()
+                .mapToDouble(TransactionSplit::getAmount)
+                .sum();
+
+        double newSplitsTotal = 0.0;
+        for (SplitRequestDTO req : splitRequests) {
+            if (req.getRecipientName() == null || req.getRecipientName().isEmpty()) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Split recipientName is required");
+            }
+            if (req.getDescription() == null || req.getDescription().isEmpty()) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Split description is required");
+            }
+            if (req.getAmount() == null || req.getAmount() <= 0) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Split amount must be positive");
+            }
+            newSplitsTotal += req.getAmount();
+        }
+
+        if (existingSplitsTotal + newSplitsTotal > transaction.getAmount().doubleValue()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Sum of split amounts cannot exceed transaction amount");
+        }
+
+        int currentMaxOrder = transaction.getSplits().stream()
+                .mapToInt(TransactionSplit::getSplitOrder)
+                .max()
+                .orElse(0);
+
+        for (SplitRequestDTO req : splitRequests) {
+            currentMaxOrder++;
+            TransactionSplit split = new TransactionSplit();
+            split.setSplitOrder(currentMaxOrder);
+            split.setRecipientName(req.getRecipientName());
+            split.setAmount(req.getAmount());
+            split.setDescription(req.getDescription());
+            split.setMetadata(req.getMetadata());
+            split.setStatus(SplitStatus.PENDING);
+            split.setTransaction(transaction);
+
+            transaction.getSplits().add(split);
+        }
 
         return transactionRepository.save(transaction);
     }
