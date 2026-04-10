@@ -1,5 +1,5 @@
 package com.team33.financetracker.account.service;
-
+import com.team33.financetracker.account.model.AccountStatus;
 import com.team33.financetracker.account.model.Account;
 import com.team33.financetracker.account.repository.AccountRepository;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -31,4 +31,12 @@ public class AccountService {
     public void deleteAccount(Long id) {
         accountRepository.deleteById(id);
     }
+
+    public List<Account> searchAccounts(AccountStatus status, Double min, Double max) {
+        if (min > max) {
+            throw new IllegalArgumentException("Min balance cannot be greater than max balance");
+        }
+        return accountRepository.findByStatusAndBalanceBetweenOrderByBalanceDesc(status, min, max);
+    }
+
 }

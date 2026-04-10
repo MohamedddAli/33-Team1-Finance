@@ -33,4 +33,16 @@ public class AccountController {
     public void delete(@PathVariable Long id) {
         accountService.deleteAccount(id);
     }
+    @GetMapping("/search")
+    public ResponseEntity<?> searchAccounts(
+            @RequestParam com.team33.financetracker.account.model.AccountStatus status,
+            @RequestParam Double minBalance,
+            @RequestParam Double maxBalance) {
+        try {
+            return ResponseEntity.ok(accountService.searchAccounts(status, minBalance, maxBalance));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(400).body(e.getMessage());
+        }
+    }
+
 }
