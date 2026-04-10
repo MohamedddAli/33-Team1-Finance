@@ -1,6 +1,7 @@
 package com.team33.financetracker.account.controller;
 
 import com.team33.financetracker.account.model.Account;
+import com.team33.financetracker.account.model.AccountStatus;
 import com.team33.financetracker.account.service.AccountService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
@@ -15,7 +16,44 @@ public class AccountController {
     @Autowired
     private AccountService accountService;
 
-    // Feature 3: Update JSONB Details
+    // 1. SEARCH (Move to top)
+    @GetMapping("/search")
+    public ResponseEntity<?> searchAccounts(
+            @RequestParam com.team33.financetracker.account.model.AccountStatus status,
+            @RequestParam Double minBalance,
+            @RequestParam Double maxBalance) {
+        try {
+            return ResponseEntity.ok(accountService.searchAccounts(status, minBalance, maxBalance));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(400).body(e.getMessage());
+        }
+    }
+
+    // 2. REPORT (Move to top)
+    @GetMapping("/reports/top-balance")
+    public ResponseEntity<?> getTopBalanceReport(@RequestParam(defaultValue = "5") int limit) {
+        return ResponseEntity.ok(accountService.getTopAccounts(limit));
+    }
+
+    // 3. BASELINE CRUD (POST)
+    @PostMapping
+    public Account create(@RequestBody Account account) {
+        return accountService.createAccount(account);
+    }
+
+    // 4. BASELINE CRUD (GET ALL)
+    @GetMapping
+    public List<Account> getAll() {
+        return accountService.getAllAccounts();
+    }
+
+    // 5. BASELINE CRUD (GET BY ID) - MUST be below /search
+    @GetMapping("/{id}")
+    public Account getById(@PathVariable Long id) {
+        return accountService.getAccountById(id);
+    }
+
+    // 6. UPDATE JSONB
     @PutMapping("/{id}/details")
     public ResponseEntity<?> updateDetails(@PathVariable Long id, @RequestBody Map<String, Object> details) {
         try {
@@ -25,16 +63,9 @@ public class AccountController {
         }
     }
 
-    // CRUD Endpoints
-    @PostMapping
-    public Account create(@RequestBody Account account) { return accountService.createAccount(account); }
-
-    @GetMapping
-    public List<Account> getAll() { return accountService.getAllAccounts(); }
-
-    @GetMapping("/{id}")
-    public Account getById(@PathVariable Long id) { return accountService.getAccountById(id); }
-
+    // 7. DELETE
     @DeleteMapping("/{id}")
-    public void delete(@PathVariable Long id) { accountService.deleteAccount(id); }
+    public void delete(@PathVariable Long id) {
+        accountService.deleteAccount(id);
+    }
 }
