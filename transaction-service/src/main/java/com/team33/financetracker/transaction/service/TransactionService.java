@@ -128,19 +128,7 @@ public class TransactionService {
                 .mapToDouble(TransactionSplit::getAmount)
                 .sum();
 
-        double newSplitsTotal = 0.0;
-        for (SplitRequestDTO req : splitRequests) {
-            if (req.getRecipientName() == null || req.getRecipientName().isEmpty()) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Split recipientName is required");
-            }
-            if (req.getDescription() == null || req.getDescription().isEmpty()) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Split description is required");
-            }
-            if (req.getAmount() == null || req.getAmount() <= 0) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Split amount must be positive");
-            }
-            newSplitsTotal += req.getAmount();
-        }
+        double newSplitsTotal = getNewSplitsTotal(splitRequests);
 
         if (existingSplitsTotal + newSplitsTotal > transaction.getAmount().doubleValue()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Sum of split amounts cannot exceed transaction amount");
@@ -166,5 +154,22 @@ public class TransactionService {
         }
 
         return transactionRepository.save(transaction);
+    }
+
+    private double getNewSplitsTotal(List<SplitRequestDTO> splitRequests) {
+        double newSplitsTotal = 0.0;
+        for (SplitRequestDTO req : splitRequests) {
+            if (req.getRecipientName() == null || req.getRecipientName().isEmpty()) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Split recipientName is required");
+            }
+            if (req.getDescription() == null || req.getDescription().isEmpty()) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Split description is required");
+            }
+            if (req.getAmount() == null || req.getAmount() <= 0) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Split amount must be positive");
+            }
+            newSplitsTotal += req.getAmount();
+        }
+        return newSplitsTotal;
     }
 }
