@@ -60,31 +60,6 @@ public class TransactionService {
         return transactionRepository.save(transaction);
     }
 
-    @Transactional
-    public Transaction voidTransaction(Long transactionId) {
-        Transaction transaction = transactionRepository.findById(transactionId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Transaction not found"));
-
-        if (transaction.getStatus() != TransactionStatus.PENDING && transaction.getStatus() != TransactionStatus.APPROVED) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Only PENDING or APPROVED transactions can be voided");
-        }
-
-        if (transaction.getStatus() == TransactionStatus.APPROVED) {
-            if (transaction.getType() == TransactionType.INCOME) {
-                transactionRepository.updateAccountBalance(transaction.getAccountId(), transaction.getAmount().negate());
-            } else if (transaction.getType() == TransactionType.EXPENSE) {
-                transactionRepository.updateAccountBalance(transaction.getAccountId(), transaction.getAmount());
-            } else if (transaction.getType() == TransactionType.TRANSFER) {
-                transactionRepository.updateAccountBalance(transaction.getAccountId(), transaction.getAmount());
-                transactionRepository.updateAccountBalance(transaction.getToAccountId(), transaction.getAmount().negate());
-            }
-        }
-
-        transaction.setStatus(TransactionStatus.VOIDED);
-
-        return transactionRepository.save(transaction);
-    }
-
     public TransferEstimateDTO estimateTransfer(Long accountId, Long toAccountId, BigDecimal amount) {
         if (transactionRepository.countAccountById(accountId) == 0) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Source account not found");
@@ -114,5 +89,30 @@ public class TransactionService {
         BigDecimal netTransfer = amount.subtract(transferFee);
 
         return new TransferEstimateDTO(amount, transferFee, netTransfer, feePercentage);
+    }
+
+    @Transactional
+    public Transaction voidTransaction(Long transactionId) {
+        Transaction transaction = transactionRepository.findById(transactionId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Transaction not found"));
+
+        if (transaction.getStatus() != TransactionStatus.PENDING && transaction.getStatus() != TransactionStatus.APPROVED) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Only PENDING or APPROVED transactions can be voided");
+        }
+
+        if (transaction.getStatus() == TransactionStatus.APPROVED) {
+            if (transaction.getType() == TransactionType.INCOME) {
+                transactionRepository.updateAccountBalance(transaction.getAccountId(), transaction.getAmount().negate());
+            } else if (transaction.getType() == TransactionType.EXPENSE) {
+                transactionRepository.updateAccountBalance(transaction.getAccountId(), transaction.getAmount());
+            } else if (transaction.getType() == TransactionType.TRANSFER) {
+                transactionRepository.updateAccountBalance(transaction.getAccountId(), transaction.getAmount());
+                transactionRepository.updateAccountBalance(transaction.getToAccountId(), transaction.getAmount().negate());
+            }
+        }
+
+        transaction.setStatus(TransactionStatus.VOIDED);
+
+        return transactionRepository.save(transaction);
     }
 }
