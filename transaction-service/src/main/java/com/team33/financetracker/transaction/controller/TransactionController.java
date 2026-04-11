@@ -1,5 +1,6 @@
 package com.team33.financetracker.transaction.controller;
 
+import com.team33.financetracker.transaction.dto.TransactionDetailsDTO;
 import com.team33.financetracker.transaction.dto.TransactionUpdateDTO;
 import com.team33.financetracker.transaction.dto.TransferEstimateDTO;
 import com.team33.financetracker.transaction.dto.TransferEstimateRequest;
@@ -73,5 +74,10 @@ public class TransactionController {
     public ResponseEntity<Void> deleteTransaction(@PathVariable("id") Long id) {
         transactionService.deleteTransaction(id);
         return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping("/{transactionId}/details")
+    public ResponseEntity<TransactionDetailsDTO> getTransactionDetails(@PathVariable Long transactionId) {
+        return ResponseEntity.ok(transactionService.getTransactionDetails(transactionId));
     }
 }
