@@ -35,7 +35,9 @@ public class Account {
     @Column(nullable = false)
     private AccountStatus status = AccountStatus.ACTIVE;
 
+    @Column(nullable = false)
     private Double rating = 0.0;
+    @Column(nullable = false)
     private Integer totalRatings = 0;
 
     @JdbcTypeCode(SqlTypes.JSON)
