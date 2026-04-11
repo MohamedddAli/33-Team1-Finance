@@ -1,5 +1,6 @@
 package com.team33.financetracker.user.service;
 
+import com.team33.financetracker.user.dto.TopSaverDTO;
 import com.team33.financetracker.user.exception.ResourceNotFoundException;
 import com.team33.financetracker.user.model.User;
 import com.team33.financetracker.user.model.UserStatus;
@@ -11,8 +12,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.util.HashMap;
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.List;
+import java.util.stream.Collectors;
+import java.util.HashMap;
 import java.util.Map;
 
 @Service
@@ -61,6 +65,19 @@ public class UserService {
         userRepository.delete(user);
     }
 
+    public List<TopSaverDTO> getTopSavers(LocalDateTime startDate, LocalDateTime endDate, int limit) {
+        if (startDate.isAfter(endDate)) {
+            throw new IllegalArgumentException("startDate cannot be after endDate");
+        }
+        return userRepository.findTopSaversNative(startDate, endDate, limit).stream()
+                .map(result -> new TopSaverDTO(
+                        ((Number) result[0]).longValue(),
+                        (String) result[1],
+                        (BigDecimal) result[2],
+                        ((Number) result[3]).longValue()
+                ))
+                .collect(Collectors.toList());
+    }
     public List<User> searchByPreference(String key, String value) {
         return userRepository.findByPreference(key, value);
     }

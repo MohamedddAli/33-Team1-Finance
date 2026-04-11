@@ -1,16 +1,19 @@
 package com.team33.financetracker.user.controller;
 
+import com.team33.financetracker.user.dto.TopSaverDTO;
 import com.team33.financetracker.user.model.User;
 import com.team33.financetracker.user.service.UserService;
 import dto.UserTransactionSummaryDTO;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestBody;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 
@@ -51,6 +54,16 @@ public class UserController {
         return ResponseEntity.noContent().build();
     }
 
+    @GetMapping("/reports/top-savers")
+    public ResponseEntity<List<TopSaverDTO>> getTopSavers(
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
+            @RequestParam(defaultValue = "10") int limit) {
+        try {
+            return ResponseEntity.ok(userService.getTopSavers(startDate.atStartOfDay(), endDate.atTime(23, 59, 59), limit));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().build();
+        }
     @GetMapping("/preferences/search")
     public ResponseEntity<List<User>> searchByPreference(@RequestParam String key, @RequestParam String value) {
         if (key == null || key.isBlank() || value == null || value.isBlank()) {
