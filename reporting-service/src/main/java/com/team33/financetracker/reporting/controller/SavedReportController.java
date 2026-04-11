@@ -1,7 +1,10 @@
 package com.team33.financetracker.reporting.controller;
 
+import com.team33.financetracker.reporting.dto.GenerateReportRequest;
+import com.team33.financetracker.reporting.dto.ReportDetailsDto;
 import com.team33.financetracker.reporting.model.ReportType;
 import com.team33.financetracker.reporting.model.SavedReport;
+import com.team33.financetracker.reporting.service.ReportTemplateUsageService;
 import com.team33.financetracker.reporting.service.SavedReportService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -16,62 +19,69 @@ import java.util.Optional;
 public class SavedReportController {
 
     private final SavedReportService savedReportService;
+    private final ReportTemplateUsageService reportTemplateUsageService;
 
-    public SavedReportController(SavedReportService savedReportService) {
+    public SavedReportController(SavedReportService savedReportService,
+                                 ReportTemplateUsageService reportTemplateUsageService) {
         this.savedReportService = savedReportService;
+        this.reportTemplateUsageService = reportTemplateUsageService;
     }
 
     @GetMapping
-    public List<SavedReport> getAllReports() {
-        return savedReportService.getAllReports();
-    }
+    public List<SavedReport> getAllReports() { return savedReportService.getAllReports(); }
 
     @GetMapping("/{id}")
     public ResponseEntity<SavedReport> getReportById(@PathVariable Long id) {
         Optional<SavedReport> report = savedReportService.getReportById(id);
-
         if (report.isPresent()) {
             return ResponseEntity.ok(report.get());
         }
-
         return ResponseEntity.notFound().build();
+    }
+
+    @GetMapping("/{id}/details")
+    public ReportDetailsDto getReportDetails(@PathVariable Long id) {
+        return savedReportService.getReportDetails(id);
     }
 
     @PostMapping
     public ResponseEntity<SavedReport> createReport(@RequestBody SavedReport savedReport) {
-        SavedReport createdReport = savedReportService.createReport(savedReport);
-        return new ResponseEntity<>(createdReport, HttpStatus.CREATED);
+        return new ResponseEntity<>(savedReportService.createReport(savedReport), HttpStatus.CREATED);
     }
 
     @PutMapping("/{id}")
     public ResponseEntity<SavedReport> updateReport(@PathVariable Long id, @RequestBody SavedReport savedReport) {
         SavedReport updatedReport = savedReportService.updateReport(id, savedReport);
-
         if (updatedReport != null) {
             return ResponseEntity.ok(updatedReport);
         }
-
         return ResponseEntity.notFound().build();
     }
 
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> deleteReport(@PathVariable Long id) {
         Optional<SavedReport> report = savedReportService.getReportById(id);
-
         if (report.isPresent()) {
             savedReportService.deleteReport(id);
             return ResponseEntity.noContent().build();
         }
-
         return ResponseEntity.notFound().build();
     }
 
     @GetMapping("/search")
-    public List<SavedReport> searchReports(
-            @RequestParam ReportType reportType,
-            @RequestParam LocalDate startDate,
-            @RequestParam LocalDate endDate
-    ) {
+    public List<SavedReport> searchReports(@RequestParam ReportType reportType,
+                                           @RequestParam LocalDate startDate,
+                                           @RequestParam LocalDate endDate) {
         return savedReportService.getReportsByTypeAndDateRange(reportType, startDate, endDate);
+    }
+
+    @PostMapping("/generate")
+    public ResponseEntity<SavedReport> generateReport(@RequestBody GenerateReportRequest request) {
+        return new ResponseEntity<>(savedReportService.generateReportForPeriod(request), HttpStatus.CREATED);
+    }
+
+    @PostMapping("/{reportId}/templates/{templateId}")
+    public ReportDetailsDto applyTemplateToReport(@PathVariable Long reportId, @PathVariable Long templateId) {
+        return reportTemplateUsageService.applyTemplateToReport(reportId, templateId);
     }
 }
