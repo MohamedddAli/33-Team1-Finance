@@ -129,8 +129,7 @@ public class BudgetService {
 
     @Transactional
     public Budget updateBudgetMetadata(Long budgetId, Map<String, Object> incomingMetadata) {
-        Budget budget = budgetRepository.findById(budgetId)
-                .orElseThrow(() -> new ResourceNotFoundException("Budget with id " + budgetId + " was not found"));
+        Budget budget = findBudgetOrThrow(budgetId);
 
         Map<String, Object> mergedMetadata = new LinkedHashMap<>();
         if (budget.getMetadata() != null) {
@@ -168,33 +167,9 @@ public class BudgetService {
         return budgetAnalyticsRepository.findBudgetsByMetadata(key.trim(), normalizedOperator, value.trim());
     }
 
-    private String normalizeStatus(String status) {
-        if (status == null || status.isBlank()) {
-            return null;
-        }
-
-        return status.trim().toUpperCase(Locale.ROOT);
-    }
-
-    private String normalizeMetadataOperator(String operator) {
-        if (operator == null || operator.isBlank()) {
-            throw new BadRequestException("operator is required");
-        }
-
-        String normalizedOperator = operator.trim().toLowerCase(Locale.ROOT);
-        if (!SUPPORTED_METADATA_OPERATORS.contains(normalizedOperator)) {
-            throw new BadRequestException("operator must be one of: eq, gt, lt");
-        }
-
-        return normalizedOperator;
-    }
-
-    private void validateNumericValue(String value) {
-        try {
-            new BigDecimal(value.trim());
-        } catch (NumberFormatException exception) {
-            throw new BadRequestException("value must be numeric for gt/lt operator");
-        }
+    private Budget findBudgetOrThrow(Long id) {
+        return budgetRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Budget with id " + id + " was not found"));
     }
 
     private void validateBatchRequest(BatchBudgetCreateRequest request) {
@@ -239,11 +214,6 @@ public class BudgetService {
         }
     }
 
-    private Budget findBudgetOrThrow(Long id) {
-        return budgetRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Budget with id " + id + " was not found"));
-    }
-
     private void validateBudget(Budget budget) {
         if (budget == null) {
             throw new BadRequestException("Request body is required");
@@ -274,6 +244,35 @@ public class BudgetService {
         }
         if (budget.getStatus() == null) {
             throw new BadRequestException("status is required");
+        }
+    }
+
+    private String normalizeStatus(String status) {
+        if (status == null || status.isBlank()) {
+            return null;
+        }
+
+        return status.trim().toUpperCase(Locale.ROOT);
+    }
+
+    private String normalizeMetadataOperator(String operator) {
+        if (operator == null || operator.isBlank()) {
+            throw new BadRequestException("operator is required");
+        }
+
+        String normalizedOperator = operator.trim().toLowerCase(Locale.ROOT);
+        if (!SUPPORTED_METADATA_OPERATORS.contains(normalizedOperator)) {
+            throw new BadRequestException("operator must be one of: eq, gt, lt");
+        }
+
+        return normalizedOperator;
+    }
+
+    private void validateNumericValue(String value) {
+        try {
+            new BigDecimal(value.trim());
+        } catch (NumberFormatException exception) {
+            throw new BadRequestException("value must be numeric for gt/lt operator");
         }
     }
 
