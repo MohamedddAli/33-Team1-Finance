@@ -1,0 +1,80 @@
+package com.team33.financetracker.account.service;
+
+import com.team33.financetracker.account.dto.AccountSummaryDTO;
+import com.team33.financetracker.account.dto.TopAccountDTO;
+import com.team33.financetracker.account.model.AccountStatus;
+import com.team33.financetracker.account.model.Account;
+import com.team33.financetracker.account.model.AccountStatus;
+import com.team33.financetracker.account.repository.AccountRepository;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Map;
+import java.util.HashMap;
+
+@Service
+public class AccountService {
+
+    @Autowired
+    private AccountRepository accountRepository;
+
+    // Feature 2: Top Report
+    public List<TopAccountDTO> getTopAccounts(int limit) {
+        return accountRepository.findTopBalanceAccounts(limit).stream()
+                .map(row -> new TopAccountDTO(((Number) row[0]).longValue(), (String) row[1], (Double) row[2]))
+                .toList();
+    }
+
+    // Feature 3: JSONB Update
+    public Account updateAccountDetails(Long id, Map<String, Object> newDetails) {
+        Account account = accountRepository.findById(id).orElseThrow(() -> new RuntimeException("Not found"));
+        Map<String, Object> existing = account.getAccountDetails();
+        if (existing == null) existing = new HashMap<>();
+        existing.putAll(newDetails);
+        account.setAccountDetails(existing);
+        return accountRepository.save(account);
+    }
+
+    // Baseline CRUD
+    public Account createAccount(Account account) { return accountRepository.save(account); }
+    public List<Account> getAllAccounts() { return accountRepository.findAll(); }
+    public Account getAccountById(Long id) { return accountRepository.findById(id).orElse(null); }
+    public void deleteAccount(Long id) { accountRepository.deleteById(id); }
+    // 4. DELETE
+    public void deleteAccount(Long id) {
+        accountRepository.deleteById(id);
+    }
+
+    // S2-F3
+    public AccountSummaryDTO getTransactionSummary(Long accountId, LocalDate startDate, LocalDate endDate) {
+        Account account = accountRepository.findById(accountId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+                        "Account not found with id: " + accountId));
+
+        Object[] row = accountRepository.getTransactionSummary(accountId, startDate, endDate);
+
+        double totalDeposits    = row[0] != null ? ((Number) row[0]).doubleValue() : 0.0;
+        double totalWithdrawals = row[1] != null ? ((Number) row[1]).doubleValue() : 0.0;
+        long transactionCount   = row[2] != null ? ((Number) row[2]).longValue()   : 0L;
+        double netChange        = totalDeposits - totalWithdrawals;
+
+        return new AccountSummaryDTO(
+                account.getId(),
+                account.getName(),
+                totalDeposits,
+                totalWithdrawals,
+                netChange,
+                transactionCount
+        );
+    }
+    public List<Account> searchAccounts(AccountStatus status, Double min, Double max) {
+        if (min > max) {
+            throw new IllegalArgumentException("Min balance cannot be greater than max balance");
+        }
+        return accountRepository.findByStatusAndBalanceBetweenOrderByBalanceDesc(status, min, max);
+    }
+
+}

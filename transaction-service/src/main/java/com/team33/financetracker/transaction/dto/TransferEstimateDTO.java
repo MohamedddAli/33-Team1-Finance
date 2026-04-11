@@ -1,0 +1,30 @@
+package com.team33.financetracker.transaction.dto;
+
+public class TransferEstimateDTO {
+
+    private Double amount;
+    private Double transferFee;
+    private Double netTransfer;
+    private Double feePercentage;
+
+    public TransferEstimateDTO() {}
+
+    public TransferEstimateDTO(Double amount, Double transferFee, Double netTransfer, Double feePercentage) {
+        this.amount = amount;
+        this.transferFee = transferFee;
+        this.netTransfer = netTransfer;
+        this.feePercentage = feePercentage;
+    }
+
+    public Double getAmount() { return amount; }
+    public void setAmount(Double amount) { this.amount = amount; }
+
+    public Double getTransferFee() { return transferFee; }
+    public void setTransferFee(Double transferFee) { this.transferFee = transferFee; }
+
+    public Double getNetTransfer() { return netTransfer; }
+    public void setNetTransfer(Double netTransfer) { this.netTransfer = netTransfer; }
+
+    public Double getFeePercentage() { return feePercentage; }
+    public void setFeePercentage(Double feePercentage) { this.feePercentage = feePercentage; }
+}
