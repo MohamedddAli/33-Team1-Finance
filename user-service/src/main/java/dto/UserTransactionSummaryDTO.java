@@ -1,0 +1,78 @@
+package dto;
+
+public class UserTransactionSummaryDTO {
+    private Long userId;
+    private String name;
+    private Long totalTransactions;
+    private Long completedTransactions;
+    private Long voidedTransactions;
+    private Double totalIncome;
+    private Double totalExpenses;
+
+    public UserTransactionSummaryDTO(Long userId, String name, Long totalTransactions, Long completedTransactions, Long voidedTransactions, Double totalIncome, Double totalExpenses) {
+        this.userId = userId;
+        this.name = name;
+        this.totalTransactions = totalTransactions;
+        this.completedTransactions = completedTransactions;
+        this.voidedTransactions = voidedTransactions;
+        this.totalIncome = totalIncome;
+        this.totalExpenses = totalExpenses;
+    }
+
+    public Long getUserId() {
+        return userId;
+    }
+
+    public void setUserId(Long userId) {
+        this.userId = userId;
+    }
+
+    public String getName() {
+        return name;
+    }
+
+    public void setName(String name) {
+        this.name = name;
+    }
+
+    public Long getTotalTransactions() {
+        return totalTransactions;
+    }
+
+    public void setTotalTransactions(Long totalTransactions) {
+        this.totalTransactions = totalTransactions;
+    }
+
+    public Long getCompletedTransactions() {
+        return completedTransactions;
+    }
+
+    public void setCompletedTransactions(Long completedTransactions) {
+        this.completedTransactions = completedTransactions;
+    }
+
+    public Long getVoidedTransactions() {
+        return voidedTransactions;
+    }
+
+    public void setVoidedTransactions(Long voidedTransactions) {
+        this.voidedTransactions = voidedTransactions;
+    }
+
+    public Double getTotalIncome() {
+        return totalIncome;
+    }
+
+    public void setTotalIncome(Double totalIncome) {
+        this.totalIncome = totalIncome;
+    }
+
+    public Double getTotalExpenses() {
+        return totalExpenses;
+    }
+
+    public void setTotalExpenses(Double totalExpenses) {
+        this.totalExpenses = totalExpenses;
+    }
+
+}
