@@ -1,5 +1,6 @@
 package com.team33.financetracker.transaction.controller;
 
+import com.team33.financetracker.transaction.dto.TransactionAnalyticsDTO;
 import com.team33.financetracker.transaction.dto.TransactionDetailsDTO;
 import com.team33.financetracker.transaction.dto.TransactionUpdateDTO;
 import com.team33.financetracker.transaction.dto.TransferEstimateDTO;
@@ -74,6 +75,13 @@ public class TransactionController {
     public ResponseEntity<Void> deleteTransaction(@PathVariable("id") Long id) {
         transactionService.deleteTransaction(id);
         return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping("/analytics")
+    public ResponseEntity<TransactionAnalyticsDTO> getAnalytics(
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate) {
+        return ResponseEntity.ok(transactionService.getAnalytics(startDate, endDate));
     }
 
     @GetMapping("/metadata/search")
