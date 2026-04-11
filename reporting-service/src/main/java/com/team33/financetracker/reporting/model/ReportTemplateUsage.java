@@ -29,11 +29,7 @@ public class ReportTemplateUsage {
     @JsonIgnoreProperties({"reportTemplateUsages"})
     private ReportTemplate reportTemplate;
 
-    @PrePersist
-    public void prePersist() {
-        if (appliedAt == null) {
-            appliedAt = LocalDateTime.now();
-        }
+    public ReportTemplateUsage() {
     }
 
     public Long getId() {
@@ -52,11 +48,12 @@ public class ReportTemplateUsage {
         return savedReport;
     }
 
-    @PrePersist
-    void prePersist() {
-        if (appliedAt == null) {
-            appliedAt = LocalDateTime.now();
-        }
+    public ReportTemplate getReportTemplate() {
+        return reportTemplate;
+    }
+
+    public void setId(Long id) {
+        this.id = id;
     }
 
     public void setPagesGenerated(Double pagesGenerated) {
@@ -69,5 +66,9 @@ public class ReportTemplateUsage {
 
     public void setSavedReport(SavedReport savedReport) {
         this.savedReport = savedReport;
+    }
+
+    public void setReportTemplate(ReportTemplate reportTemplate) {
+        this.reportTemplate = reportTemplate;
     }
 }

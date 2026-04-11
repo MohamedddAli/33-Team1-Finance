@@ -1,13 +1,14 @@
 package com.team33.financetracker.reporting.service.impl;
 
-import com.team33.financetracker.reporting.dto.ReportAnalyticsDTO;
-import com.team33.financetracker.reporting.exception.BadRequestException;
+import com.team33.financetracker.reporting.dto.UserReportSummaryDTO;
+import com.team33.financetracker.reporting.exception.ResourceNotFoundException;
 import com.team33.financetracker.reporting.repository.SavedReportRepository;
 import com.team33.financetracker.reporting.service.SavedReportService;
 import org.springframework.stereotype.Service;
 
-import java.time.LocalDate;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 @Service
 public class SavedReportServiceImpl implements SavedReportService {
@@ -19,31 +20,31 @@ public class SavedReportServiceImpl implements SavedReportService {
     }
 
     @Override
-    public ReportAnalyticsDTO getReportAnalytics(LocalDate startDate, LocalDate endDate) {
-        if (startDate.isAfter(endDate)) {
-            throw new BadRequestException("startDate cannot be after endDate");
+    public UserReportSummaryDTO getUserReportSummary(Long userId) {
+        long userExists = savedReportRepository.countUserById(userId);
+        if (userExists == 0) {
+            throw new ResourceNotFoundException("User not found with id: " + userId);
         }
 
-        List<Object[]> rows = savedReportRepository.getReportAnalyticsByDateRange(startDate, endDate);
+        long totalReports = savedReportRepository.countAllReportsByUserId(userId);
+        List<Object[]> rows = savedReportRepository.getGeneratedReportCountsGroupedByType(userId);
 
-        if (rows == null || rows.isEmpty()) {
-            return new ReportAnalyticsDTO(0L, 0L, 0.0, 0L, 0L);
+        Map<String, Integer> typeBreakdown = new HashMap<>();
+        long generatedCount = 0;
+
+        for (Object[] row : rows) {
+            String reportType = String.valueOf(row[0]);
+            int count = ((Number) row[1]).intValue();
+
+            typeBreakdown.put(reportType, count);
+            generatedCount += count;
         }
 
-        Object[] row = rows.get(0);
-
-        Long totalGenerated = row[0] == null ? 0L : ((Number) row[0]).longValue();
-        Long totalReports = row[1] == null ? 0L : ((Number) row[1]).longValue();
-        Double averagePeriodDays = row[2] == null ? 0.0 : ((Number) row[2]).doubleValue();
-        Long archivedCount = row[3] == null ? 0L : ((Number) row[3]).longValue();
-        Long failedCount = row[4] == null ? 0L : ((Number) row[4]).longValue();
-
-        return new ReportAnalyticsDTO(
-                totalGenerated,
+        return new UserReportSummaryDTO(
+                userId,
                 totalReports,
-                averagePeriodDays,
-                archivedCount,
-                failedCount
+                generatedCount,
+                typeBreakdown
         );
     }
 }
