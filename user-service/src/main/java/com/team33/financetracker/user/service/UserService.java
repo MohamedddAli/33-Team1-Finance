@@ -60,6 +60,20 @@ public class UserService {
         User user = getUserById(id);
         userRepository.delete(user);
     }
+
+    @Transactional
+    public void deactivateUser(Long userId) {
+        User user = userRepository.findById(userId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+        Long activeBudgets = userRepository.countActiveBudgets(userId);
+        if (activeBudgets > 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unable to deactivate a user with active budgets");
+        }
+
+        user.setStatus(UserStatus.DEACTIVATED);
+        userRepository.voidPendingTransactions(userId);
+        userRepository.save(user);
+
+    }
     public UserTransactionSummaryDTO getUserTransactionSummary(Long userId) {
         User user = userRepository.findById(userId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
         List<Object[]> results = userRepository.getUserTransactionSummary(userId);

@@ -50,6 +50,11 @@ public class UserController {
         userService.deleteUser(id);
         return ResponseEntity.noContent().build();
     }
+
+    @PutMapping("/{id}/deactivate")
+    public ResponseEntity<Void> deactivateUser(@PathVariable Long id) {
+        userService.deactivateUser(id);
+        return ResponseEntity.ok().build();
     @GetMapping("/{id}/transaction-summary")
     public ResponseEntity<UserTransactionSummaryDTO> getTransactionSummary(@PathVariable Long id) {
         UserTransactionSummaryDTO summary = userService.getUserTransactionSummary(id);
