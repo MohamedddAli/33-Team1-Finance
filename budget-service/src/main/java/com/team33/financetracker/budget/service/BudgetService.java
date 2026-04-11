@@ -169,6 +169,48 @@ public class BudgetService {
     }
 
     @Transactional(readOnly = true)
+    public List<Budget> getAllBudgets() {
+        return budgetRepository.findAll();
+    }
+
+    @Transactional(readOnly = true)
+    public Budget getBudgetById(Long id) {
+        return findBudgetOrThrow(id);
+    }
+
+    @Transactional
+    public Budget createBudget(Budget budget) {
+        validateBudget(budget);
+        if (budget.getSpentAmount() == null) {
+            budget.setSpentAmount(0.0);
+        }
+        budget.setMetadata(defaultMetadata(budget.getMetadata()));
+        return budgetRepository.save(budget);
+    }
+
+    @Transactional
+    public Budget updateBudget(Long id, Budget budget) {
+        validateBudget(budget);
+        Budget existingBudget = findBudgetOrThrow(id);
+        existingBudget.setUserId(budget.getUserId());
+        existingBudget.setCategory(budget.getCategory());
+        existingBudget.setBudgetAmount(budget.getBudgetAmount());
+        existingBudget.setSpentAmount(budget.getSpentAmount() == null ? 0.0 : budget.getSpentAmount());
+        existingBudget.setPeriod(budget.getPeriod());
+        existingBudget.setStartDate(budget.getStartDate());
+        existingBudget.setEndDate(budget.getEndDate());
+        existingBudget.setStatus(budget.getStatus());
+        existingBudget.setMetadata(defaultMetadata(budget.getMetadata()));
+        return budgetRepository.save(existingBudget);
+    }
+
+    @Transactional
+    public void deleteBudget(Long id) {
+        Budget budget = findBudgetOrThrow(id);
+        budgetRepository.delete(budget);
+    }
+
+    @Transactional(readOnly = true)
     public Budget getActiveBudget(Long userId, String category) {
         if (!userQueryRepository.existsById(userId)) {
             throw new ResourceNotFoundException("User with id " + userId + " was not found");
