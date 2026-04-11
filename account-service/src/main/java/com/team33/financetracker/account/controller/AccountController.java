@@ -1,6 +1,6 @@
 package com.team33.financetracker.account.controller;
 
-import com.team33.financetracker.account.dto.FreezeAccountRequest;
+import com.team33.financetracker.account.dto.AccountStatementAlertDTO;
 import com.team33.financetracker.account.model.Account;
 import com.team33.financetracker.account.model.AccountStatus;
 import com.team33.financetracker.account.service.AccountService;
@@ -84,12 +84,9 @@ public class AccountController {
         accountService.deleteAccount(id);
     }
 
-    // S2-F4
-    @PutMapping("/{id}/freeze")
-    public ResponseEntity<Void> freezeAccount(
-            @PathVariable Long id,
-            @RequestBody FreezeAccountRequest request) {
-        accountService.freezeAccount(id, request.getStatus());
-        return ResponseEntity.ok().build();
+    // S2-F9
+    @GetMapping("/statements/expired")
+    public ResponseEntity<List<AccountStatementAlertDTO>> getAccountsWithExpiredStatements() {
+        return ResponseEntity.ok(accountService.getAccountsWithExpiredStatements());
     }
 }

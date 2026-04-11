@@ -1,25 +1,27 @@
 package com.team33.financetracker.account.service;
 
-import com.team33.financetracker.account.dto.AccountSummaryDTO;
-import com.team33.financetracker.account.dto.TopAccountDTO;
-import com.team33.financetracker.account.model.AccountStatus;
+import com.team33.financetracker.account.dto.AccountStatementAlertDTO;
 import com.team33.financetracker.account.model.Account;
-import com.team33.financetracker.account.model.AccountStatus;
+import com.team33.financetracker.account.model.AccountStatement;
 import com.team33.financetracker.account.repository.AccountRepository;
+import com.team33.financetracker.account.repository.AccountStatementRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
+import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
-import java.util.HashMap;
+import java.util.stream.Collectors;
 
 @Service
 public class AccountService {
 
     @Autowired
     private AccountRepository accountRepository;
+
+    @Autowired
+    private AccountStatementRepository accountStatementRepository;
 
     // CREATE
     public Account createAccount(Account account) {
@@ -41,22 +43,28 @@ public class AccountService {
         accountRepository.deleteById(id);
     }
 
-    // S2-F4
-    @Transactional
-    public void freezeAccount(Long accountId, String requestedStatus) {
-        Account account = accountRepository.findById(accountId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
-                        "Account not found with id: " + accountId));
+    // S2-F9
+    public List<AccountStatementAlertDTO> getAccountsWithExpiredStatements() {
+        List<Account> accounts = accountRepository.findAccountsWithExpiredStatements();
+        List<AccountStatementAlertDTO> result = new ArrayList<>();
 
-        if ("FROZEN".equalsIgnoreCase(requestedStatus)) {
-            Long pendingCount = accountRepository.countPendingTransactions(accountId);
-            if (pendingCount != null && pendingCount > 0) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                        "Cannot freeze account: there are " + pendingCount + " pending transaction(s).");
+        for (Account account : accounts) {
+            List<AccountStatement> expiredStatements = account.getAccountStatements()
+                    .stream()
+                    .filter(s -> s.getExpiryDate() != null &&
+                            s.getExpiryDate().isBefore(LocalDate.now()))
+                    .collect(Collectors.toList());
+
+            if (!expiredStatements.isEmpty()) {
+                result.add(new AccountStatementAlertDTO(
+                        account.getId(),
+                        account.getName(),
+                        account.getStatus().toString(),
+                        expiredStatements,
+                        expiredStatements.size()
+                ));
             }
         }
-
-        account.setStatus(AccountStatus.valueOf(requestedStatus.toUpperCase()));
-        accountRepository.save(account);
+        return result;
     }
 }
