@@ -76,6 +76,13 @@ public class TransactionController {
         return ResponseEntity.noContent().build();
     }
 
+    @GetMapping("/metadata/search")
+    public ResponseEntity<List<Transaction>> filterByMetadata(
+            @RequestParam(required = false) String key,
+            @RequestParam(required = false) String value) {
+        return ResponseEntity.ok(transactionService.filterByMetadata(key, value));
+    }
+
     @PutMapping("/{id}/complete")
     public ResponseEntity<Transaction> completeTransaction(@PathVariable("id") Long id) {
         return ResponseEntity.ok(transactionService.completeTransaction(id));

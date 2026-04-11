@@ -54,4 +54,13 @@ public interface TransactionRepository extends JpaRepository<Transaction, Long> 
             @Param("amount") Double amount,
             @Param("txDate") LocalDate txDate
     );
+
+    @Query(value =
+            "SELECT * FROM transactions " +
+            "WHERE metadata ->> :key = :value",
+            nativeQuery = true)
+    List<Transaction> findByMetadataField(
+            @Param("key") String key,
+            @Param("value") String value
+    );
 }

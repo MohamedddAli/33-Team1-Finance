@@ -208,6 +208,15 @@ public class TransactionService {
         transactionRepository.delete(transaction);
     }
 
+    public List<Transaction> filterByMetadata(String key, String value) {
+        if (key == null || key.isBlank() || value == null || value.isBlank()) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Both 'key' and 'value' query parameters are required");
+        }
+        return transactionRepository.findByMetadataField(key, value);
+    }
+
     @Transactional
     public Transaction completeTransaction(Long transactionId) {
         Transaction transaction = transactionRepository.findById(transactionId)
