@@ -3,7 +3,9 @@ package com.team33.financetracker.reporting.controller;
 import com.team33.financetracker.reporting.dto.ReportAnalyticsDTO;
 import com.team33.financetracker.reporting.model.ReportType;
 import com.team33.financetracker.reporting.model.SavedReport;
+import com.team33.financetracker.reporting.service.ReportTemplateUsageService;
 import com.team33.financetracker.reporting.service.SavedReportService;
+import com.team33.financetracker.reporting.service.TemplateUsageReportService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -17,9 +19,17 @@ import java.util.Optional;
 public class SavedReportController {
 
     private final SavedReportService savedReportService;
+    private final ReportTemplateUsageService reportTemplateUsageService;
+    private final TemplateUsageReportService templateUsageReportService;
 
-    public SavedReportController(SavedReportService savedReportService) {
+    public SavedReportController(
+            SavedReportService savedReportService,
+            ReportTemplateUsageService reportTemplateUsageService,
+            TemplateUsageReportService templateUsageReportService
+    ) {
         this.savedReportService = savedReportService;
+        this.reportTemplateUsageService = reportTemplateUsageService;
+        this.templateUsageReportService = templateUsageReportService;
     }
 
     @GetMapping
@@ -30,40 +40,43 @@ public class SavedReportController {
     @GetMapping("/{id}")
     public ResponseEntity<SavedReport> getReportById(@PathVariable Long id) {
         Optional<SavedReport> report = savedReportService.getReportById(id);
-
         if (report.isPresent()) {
             return ResponseEntity.ok(report.get());
         }
-
         return ResponseEntity.notFound().build();
+    }
+
+    @GetMapping("/{id}/details")
+    public ReportDetailsDto getReportDetails(@PathVariable Long id) {
+        return savedReportService.getReportDetails(id);
+    }
+
+    @GetMapping("/templates/top-used")
+    public List<TemplateUsageDto> getTopUsedTemplates(@RequestParam int limit) {
+        return templateUsageReportService.getTopUsedTemplates(limit);
     }
 
     @PostMapping
     public ResponseEntity<SavedReport> createReport(@RequestBody SavedReport savedReport) {
-        SavedReport createdReport = savedReportService.createReport(savedReport);
-        return new ResponseEntity<>(createdReport, HttpStatus.CREATED);
+        return new ResponseEntity<>(savedReportService.createReport(savedReport), HttpStatus.CREATED);
     }
 
     @PutMapping("/{id}")
     public ResponseEntity<SavedReport> updateReport(@PathVariable Long id, @RequestBody SavedReport savedReport) {
         SavedReport updatedReport = savedReportService.updateReport(id, savedReport);
-
         if (updatedReport != null) {
             return ResponseEntity.ok(updatedReport);
         }
-
         return ResponseEntity.notFound().build();
     }
 
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> deleteReport(@PathVariable Long id) {
         Optional<SavedReport> report = savedReportService.getReportById(id);
-
         if (report.isPresent()) {
             savedReportService.deleteReport(id);
             return ResponseEntity.noContent().build();
         }
-
         return ResponseEntity.notFound().build();
     }
 

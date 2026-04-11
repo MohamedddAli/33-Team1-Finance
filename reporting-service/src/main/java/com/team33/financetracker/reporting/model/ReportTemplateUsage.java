@@ -6,7 +6,10 @@ import jakarta.persistence.*;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "report_template_usages")
+@Table(
+        name = "report_template_usages",
+        uniqueConstraints = @UniqueConstraint(columnNames = {"saved_report_id", "report_template_id"})
+)
 public class ReportTemplateUsage {
 
     @Id
@@ -24,8 +27,10 @@ public class ReportTemplateUsage {
     @JsonIgnoreProperties({"reportTemplateUsages"})
     private SavedReport savedReport;
 
-    public ReportTemplateUsage() {
-    }
+    @ManyToOne(optional = false)
+    @JoinColumn(name = "report_template_id", nullable = false)
+    @JsonIgnoreProperties("reportTemplateUsages")
+    private ReportTemplate reportTemplate;
 
     @PrePersist
     public void prePersist() {
@@ -50,8 +55,11 @@ public class ReportTemplateUsage {
         return savedReport;
     }
 
-    public void setId(Long id) {
-        this.id = id;
+    @PrePersist
+    void prePersist() {
+        if (appliedAt == null) {
+            appliedAt = LocalDateTime.now();
+        }
     }
 
     public void setPagesGenerated(Double pagesGenerated) {

@@ -63,4 +63,20 @@ public interface TransactionRepository extends JpaRepository<Transaction, Long> 
             @Param("key") String key,
             @Param("value") String value
     );
+
+    @Query(value =
+            "SELECT " +
+            "  COUNT(*) AS total_transactions, " +
+            "  COUNT(*) FILTER (WHERE status = 'COMPLETED') AS completed_transactions, " +
+            "  COUNT(*) FILTER (WHERE status = 'VOIDED') AS voided_transactions, " +
+            "  COALESCE(SUM(CASE WHEN status = 'COMPLETED' AND type = 'INCOME'  THEN amount ELSE 0 END), 0) AS total_income, " +
+            "  COALESCE(SUM(CASE WHEN status = 'COMPLETED' AND type = 'EXPENSE' THEN amount ELSE 0 END), 0) AS total_expenses " +
+            "FROM transactions " +
+            "WHERE transaction_date >= :startDate " +
+            "  AND transaction_date <= :endDate",
+            nativeQuery = true)
+    Object[] aggregateAnalytics(
+            @Param("startDate") LocalDateTime startDate,
+            @Param("endDate") LocalDateTime endDate
+    );
 }
