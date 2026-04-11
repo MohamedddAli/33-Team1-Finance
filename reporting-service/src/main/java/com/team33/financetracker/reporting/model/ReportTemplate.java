@@ -1,22 +1,15 @@
 package com.team33.financetracker.reporting.model;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
-import jakarta.persistence.CascadeType;
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
-import jakarta.persistence.OneToMany;
-import jakarta.persistence.PrePersist;
-import jakarta.persistence.Table;
+import jakarta.persistence.*;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 @Entity
 @Table(name = "report_templates")
@@ -29,60 +22,112 @@ public class ReportTemplate {
     @Column(nullable = false, unique = true)
     private String code;
 
-    @Enumerated(EnumType.STRING)
     @Column(name = "template_type", nullable = false)
-    private TemplateType templateType;
-
-    @Column(nullable = false)
-    private boolean active = true;
-
-    @Column(name = "expiry_date", nullable = false)
-    private LocalDate expiryDate;
+    private String templateType;
 
     @Column(name = "max_pages", nullable = false)
-    private Integer maxPages;
+    private Double maxPages;
 
     @Column(name = "max_uses", nullable = false)
     private Integer maxUses;
 
-    @Column(name = "current_uses", nullable = false)
+    @Column(name = "current_uses")
     private Integer currentUses = 0;
 
-    @Column(name = "created_at", nullable = false, updatable = false)
-    private LocalDateTime createdAt;
+    @Column(name = "expiry_date", nullable = false)
+    private LocalDateTime expiryDate;
+
+    @Column(nullable = false)
+    private Boolean active = true;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(columnDefinition = "jsonb")
+    private Map<String, Object> metadata = new HashMap<>();
 
     @JsonIgnore
-    @OneToMany(mappedBy = "reportTemplate", cascade = CascadeType.ALL)
+    @OneToMany(mappedBy = "reportTemplate", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
     private List<ReportTemplateUsage> reportTemplateUsages = new ArrayList<>();
 
-    @PrePersist
-    void prePersist() {
-        if (createdAt == null) {
-            createdAt = LocalDateTime.now();
-        }
-        if (currentUses == null) {
-            currentUses = 0;
-        }
+    public ReportTemplate() {
     }
 
-    public Long getId() { return id; }
-    public void setId(Long id) { this.id = id; }
-    public String getCode() { return code; }
-    public void setCode(String code) { this.code = code; }
-    public TemplateType getTemplateType() { return templateType; }
-    public void setTemplateType(TemplateType templateType) { this.templateType = templateType; }
-    public boolean isActive() { return active; }
-    public void setActive(boolean active) { this.active = active; }
-    public LocalDate getExpiryDate() { return expiryDate; }
-    public void setExpiryDate(LocalDate expiryDate) { this.expiryDate = expiryDate; }
-    public Integer getMaxPages() { return maxPages; }
-    public void setMaxPages(Integer maxPages) { this.maxPages = maxPages; }
-    public Integer getMaxUses() { return maxUses; }
-    public void setMaxUses(Integer maxUses) { this.maxUses = maxUses; }
-    public Integer getCurrentUses() { return currentUses; }
-    public void setCurrentUses(Integer currentUses) { this.currentUses = currentUses; }
-    public LocalDateTime getCreatedAt() { return createdAt; }
-    public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
-    public List<ReportTemplateUsage> getReportTemplateUsages() { return reportTemplateUsages; }
-    public void setReportTemplateUsages(List<ReportTemplateUsage> reportTemplateUsages) { this.reportTemplateUsages = reportTemplateUsages; }
+    public Long getId() {
+        return id;
+    }
+
+    public String getCode() {
+        return code;
+    }
+
+    public String getTemplateType() {
+        return templateType;
+    }
+
+    public Double getMaxPages() {
+        return maxPages;
+    }
+
+    public Integer getMaxUses() {
+        return maxUses;
+    }
+
+    public Integer getCurrentUses() {
+        return currentUses;
+    }
+
+    public LocalDateTime getExpiryDate() {
+        return expiryDate;
+    }
+
+    public Boolean getActive() {
+        return active;
+    }
+
+    public Map<String, Object> getMetadata() {
+        return metadata;
+    }
+
+    public List<ReportTemplateUsage> getReportTemplateUsages() {
+        return reportTemplateUsages;
+    }
+
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    public void setCode(String code) {
+        this.code = code;
+    }
+
+    public void setTemplateType(String templateType) {
+        this.templateType = templateType;
+    }
+
+    public void setMaxPages(Double maxPages) {
+        this.maxPages = maxPages;
+    }
+
+    public void setMaxUses(Integer maxUses) {
+        this.maxUses = maxUses;
+    }
+
+    public void setCurrentUses(Integer currentUses) {
+        this.currentUses = currentUses;
+    }
+
+    public void setExpiryDate(LocalDateTime expiryDate) {
+        this.expiryDate = expiryDate;
+    }
+
+    public void setActive(Boolean active) {
+        this.active = active;
+    }
+
+    public void setMetadata(Map<String, Object> metadata) {
+        this.metadata = metadata;
+    }
+
+    public void setReportTemplateUsages(List<ReportTemplateUsage> reportTemplateUsages) {
+        this.reportTemplateUsages = reportTemplateUsages;
+    }
 }
