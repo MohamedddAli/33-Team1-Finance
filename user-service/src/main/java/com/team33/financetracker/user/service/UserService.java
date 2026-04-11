@@ -1,5 +1,7 @@
 package com.team33.financetracker.user.service;
 
+import com.team33.financetracker.user.dto.FinancialGoalDTO;
+import com.team33.financetracker.user.dto.UserProfileDTO;
 import com.team33.financetracker.user.dto.TopSaverDTO;
 import com.team33.financetracker.user.exception.ResourceNotFoundException;
 import com.team33.financetracker.user.model.User;
@@ -65,6 +67,31 @@ public class UserService {
         userRepository.delete(user);
     }
 
+    @Transactional(readOnly = true)
+    public UserProfileDTO getUserProfile(Long id) {
+        User user = getUserById(id);
+        
+        List<FinancialGoalDTO> goalDTOs = user.getFinancialGoals().stream()
+                .map(goal -> new FinancialGoalDTO(
+                        goal.getLabel(),
+                        goal.getTargetAmount(),
+                        goal.getCurrentAmount(),
+                        goal.getDeadline(),
+                        goal.getIsPrimary(),
+                        goal.getMetadata()
+                ))
+                .collect(Collectors.toList());
+
+        return new UserProfileDTO(
+                user.getId(),
+                user.getName(),
+                user.getEmail(),
+                user.getPhone(),
+                user.getPreferences(),
+                goalDTOs,
+                goalDTOs.size()
+        );
+    }
     public List<TopSaverDTO> getTopSavers(LocalDateTime startDate, LocalDateTime endDate, int limit) {
         if (startDate.isAfter(endDate)) {
             throw new IllegalArgumentException("startDate cannot be after endDate");

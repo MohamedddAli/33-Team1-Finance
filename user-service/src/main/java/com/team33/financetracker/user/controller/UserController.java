@@ -1,5 +1,6 @@
 package com.team33.financetracker.user.controller;
 
+import com.team33.financetracker.user.dto.UserProfileDTO;
 import com.team33.financetracker.user.dto.TopSaverDTO;
 import com.team33.financetracker.user.model.User;
 import com.team33.financetracker.user.service.FinancialGoalService;
@@ -57,6 +58,9 @@ public class UserController {
         return ResponseEntity.noContent().build();
     }
 
+    @GetMapping("/{id}/profile")
+    public ResponseEntity<UserProfileDTO> getUserProfile(@PathVariable Long id) {
+        return ResponseEntity.ok(userService.getUserProfile(id));
     @PutMapping("/{userId}/goals/{goalId}/primary")
     public ResponseEntity<User> setPrimaryGoal(@PathVariable Long userId, @PathVariable Long goalId) {
         return ResponseEntity.ok(financialGoalService.setPrimaryGoal(userId, goalId));
