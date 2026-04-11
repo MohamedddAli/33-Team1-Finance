@@ -35,7 +35,7 @@ public class ReportTemplateService {
             ReportTemplate template = existingTemplate.get();
             template.setCode(updatedTemplate.getCode());
             template.setTemplateType(updatedTemplate.getTemplateType());
-            template.setActive(updatedTemplate.isActive());
+            template.setActive(updatedTemplate.getActive());
             template.setExpiryDate(updatedTemplate.getExpiryDate());
             template.setMaxPages(updatedTemplate.getMaxPages());
             template.setMaxUses(updatedTemplate.getMaxUses());

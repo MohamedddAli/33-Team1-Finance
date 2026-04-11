@@ -2,10 +2,10 @@ package com.team33.financetracker.reporting.service;
 
 import com.team33.financetracker.reporting.dto.ReportDetailsDto;
 import com.team33.financetracker.reporting.dto.ReportTemplateUsageRequest;
+import com.team33.financetracker.reporting.model.ReportStatus;
 import com.team33.financetracker.reporting.model.ReportTemplate;
 import com.team33.financetracker.reporting.model.ReportTemplateUsage;
 import com.team33.financetracker.reporting.model.SavedReport;
-import com.team33.financetracker.reporting.model.SavedReportStatus;
 import com.team33.financetracker.reporting.model.TemplateType;
 import com.team33.financetracker.reporting.repository.ReportTemplateRepository;
 import com.team33.financetracker.reporting.repository.ReportTemplateUsageRepository;
@@ -15,7 +15,6 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
@@ -50,7 +49,7 @@ public class ReportTemplateUsageService {
         ReportTemplateUsage usage = new ReportTemplateUsage();
         usage.setSavedReport(savedReport);
         usage.setReportTemplate(reportTemplate);
-        usage.setPagesGenerated(request.getPagesGenerated());
+        usage.setPagesGenerated(request.getPagesGenerated() != null ? request.getPagesGenerated().doubleValue() : null);
         usage.setAppliedAt(request.getAppliedAt());
         return reportTemplateUsageRepository.save(usage);
     }
@@ -66,7 +65,7 @@ public class ReportTemplateUsageService {
         ReportTemplateUsage usage = existingUsage.get();
         usage.setSavedReport(savedReport);
         usage.setReportTemplate(reportTemplate);
-        usage.setPagesGenerated(request.getPagesGenerated());
+        usage.setPagesGenerated(request.getPagesGenerated() != null ? request.getPagesGenerated().doubleValue() : null);
         usage.setAppliedAt(request.getAppliedAt());
         return reportTemplateUsageRepository.save(usage);
     }
@@ -89,7 +88,7 @@ public class ReportTemplateUsageService {
         ReportTemplateUsage usage = new ReportTemplateUsage();
         usage.setSavedReport(report);
         usage.setReportTemplate(template);
-        usage.setPagesGenerated(pagesGenerated);
+        usage.setPagesGenerated(pagesGenerated.doubleValue());
         usage.setAppliedAt(LocalDateTime.now());
 
         template.setCurrentUses(template.getCurrentUses() + 1);
@@ -99,23 +98,23 @@ public class ReportTemplateUsageService {
         return savedReportService.getReportDetails(reportId);
     }
 
-    private void validateReportStatus(SavedReportStatus status) {
-        if (status == SavedReportStatus.GENERATED || status == SavedReportStatus.ARCHIVED) {
+    private void validateReportStatus(ReportStatus status) {
+        if (status == ReportStatus.GENERATED || status == ReportStatus.ARCHIVED) {
             throw new ResponseStatusException(BAD_REQUEST, "cannot apply template to a generated/archived report");
         }
-        if (status != SavedReportStatus.PENDING) {
+        if (status != ReportStatus.PENDING) {
             throw new ResponseStatusException(BAD_REQUEST, "cannot apply template to a non-pending report");
         }
     }
 
     private void validateTemplate(ReportTemplate template) {
-        if (!template.isActive()) {
+        if (template.getActive() == null || !template.getActive()) {
             throw new ResponseStatusException(BAD_REQUEST, "template is not active");
         }
-        if (!template.getExpiryDate().isAfter(LocalDate.now())) {
+        if (template.getExpiryDate() == null || !template.getExpiryDate().isAfter(LocalDateTime.now())) {
             throw new ResponseStatusException(BAD_REQUEST, "template is expired");
         }
-        if (template.getCurrentUses() >= template.getMaxUses()) {
+        if (template.getCurrentUses() != null && template.getMaxUses() != null && template.getCurrentUses() >= template.getMaxUses()) {
             throw new ResponseStatusException(BAD_REQUEST, "template usage limit reached");
         }
     }
@@ -123,9 +122,10 @@ public class ReportTemplateUsageService {
     private BigDecimal calculatePagesGenerated(SavedReport report, ReportTemplate template) {
         long days = ChronoUnit.DAYS.between(report.getPeriodStart(), report.getPeriodEnd());
         BigDecimal duration = BigDecimal.valueOf(days);
-        BigDecimal divisor = template.getTemplateType() == TemplateType.SUMMARY ? BigDecimal.valueOf(7.0) : BigDecimal.ONE;
+        TemplateType templateType = template.getTemplateType() != null ? TemplateType.valueOf(template.getTemplateType().toUpperCase()) : null;
+        BigDecimal divisor = templateType == TemplateType.SUMMARY ? BigDecimal.valueOf(7.0) : BigDecimal.ONE;
         BigDecimal calculated = duration.divide(divisor, 1, RoundingMode.HALF_UP);
-        BigDecimal maxPages = BigDecimal.valueOf(template.getMaxPages()).setScale(1, RoundingMode.HALF_UP);
+        BigDecimal maxPages = BigDecimal.valueOf(template.getMaxPages() != null ? template.getMaxPages() : 0.0).setScale(1, RoundingMode.HALF_UP);
         return calculated.min(maxPages);
     }
 }
