@@ -20,7 +20,7 @@ public interface BudgetRepository extends JpaRepository<Budget, Long> {
                 b.category AS category,
                 b.budget_amount AS budgetAmount,
                 b.spent_amount AS spentAmount,
-                ROUND((((b.spent_amount - b.budget_amount) / NULLIF(b.budget_amount, 0)) * 100), 2) AS overspendPercentage,
+                ROUND(CAST(((b.spent_amount - b.budget_amount) / NULLIF(b.budget_amount, 0)) * 100 AS numeric), 2) AS overspendPercentage,
                 COALESCE((b.metadata ->> 'warningSent')::boolean, false) AS warningSent
             FROM budgets b
             JOIN users u ON u.id = b.user_id
