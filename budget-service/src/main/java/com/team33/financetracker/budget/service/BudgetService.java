@@ -11,6 +11,12 @@ import java.math.BigDecimal;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import com.team33.financetracker.budget.exception.BadRequestException;
+import com.team33.financetracker.budget.exception.ResourceNotFoundException;
+import com.team33.financetracker.budget.model.Budget;
+import com.team33.financetracker.budget.repository.BudgetRepository;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -30,6 +36,9 @@ public class BudgetService {
         this.budgetRepository = budgetRepository;
         this.userQueryRepository = userQueryRepository;
         this.budgetAnalyticsRepository = budgetAnalyticsRepository;
+
+    public BudgetService(BudgetRepository budgetRepository) {
+        this.budgetRepository = budgetRepository;
     }
 
     @Transactional(readOnly = true)
@@ -158,4 +167,5 @@ public class BudgetService {
 
         return status.trim().toUpperCase(Locale.ROOT);
     }
+}
 }

@@ -22,3 +22,7 @@ public interface BudgetRepository extends JpaRepository<Budget, Long> {
             @Param("category") String category
     );
 }
+import org.springframework.data.jpa.repository.JpaRepository;
+
+public interface BudgetRepository extends JpaRepository<Budget, Long> {
+}
