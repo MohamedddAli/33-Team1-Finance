@@ -2,6 +2,8 @@ package com.team33.financetracker.user.repository;
 
 import com.team33.financetracker.user.model.User;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -21,4 +23,9 @@ public interface UserRepository extends JpaRepository<User, Long> {
             "LEFT JOIN transactions t ON u.id = t.user_id " + "WHERE u.id = :userId " + "GROUP BY u.id, u.name", nativeQuery = true)
     List<Object[]> getUserTransactionSummary(@Param("userId") Long userId);
 
+    @Query(value = "SELECT * FROM users WHERE " + "(:name IS NULL OR LOWER(name) LIKE LOWER(CONCAT('%', :name, '%'))) AND " + "(:email IS NULL OR LOWER(email) LIKE LOWER(CONCAT('%', :email, '%'))) AND " + "(:role IS NULL OR role = CAST(:role AS text))",
+            nativeQuery = true)
+    List<User> searchUsers(@Param("name") String name,
+                           @Param("email") String email,
+                           @Param("role") String role);
 }

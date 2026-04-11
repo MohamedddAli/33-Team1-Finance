@@ -11,7 +11,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 @Service
 public class UserService {
@@ -78,4 +80,20 @@ public class UserService {
                 ((Number) result[6]).doubleValue()   // total Expenses
         );
     }
+    @Transactional
+    public User updateUserPreferences(Long userId, Map<String, Object> newPreferences) {
+        //404
+        User user = userRepository.findById(userId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+
+        Map<String, Object> existingPreferences = user.getPreferences();
+        if (existingPreferences == null) {
+            existingPreferences = new HashMap<>();
+        }
+        existingPreferences.putAll(newPreferences);
+        user.setPreferences(existingPreferences);
+        return userRepository.save(user);
+    public List<User> searchUsers(String name, String email, String role) {
+        return userRepository.searchUsers(name, email, role);
+    }
+
 }
