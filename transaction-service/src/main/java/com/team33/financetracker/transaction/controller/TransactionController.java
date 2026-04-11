@@ -1,6 +1,5 @@
 package com.team33.financetracker.transaction.controller;
 
-import com.team33.financetracker.transaction.dto.SplitRequestDTO;
 import com.team33.financetracker.transaction.dto.TransferEstimateDTO;
 import com.team33.financetracker.transaction.dto.TransferEstimateRequest;
 import com.team33.financetracker.transaction.model.Transaction;
@@ -9,8 +8,10 @@ import com.team33.financetracker.transaction.service.TransactionService;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-
 import java.time.LocalDate;
+import com.team33.financetracker.transaction.dto.TransactionUpdateDTO;
+import org.springframework.web.bind.annotation.*;
+
 import java.util.List;
 
 @RestController
@@ -49,10 +50,29 @@ public class TransactionController {
         return ResponseEntity.ok(transactionService.voidTransaction(transactionId));
     }
 
-    @PostMapping("/{transactionId}/splits")
-    public ResponseEntity<Transaction> addSplits(
-            @PathVariable Long transactionId,
-            @RequestBody List<SplitRequestDTO> splitRequests) {
-        return ResponseEntity.ok(transactionService.addSplits(transactionId, splitRequests));
+    @PostMapping
+    public ResponseEntity<Transaction> createTransaction(@RequestBody Transaction transaction) {
+        return ResponseEntity.ok(transactionService.createTransaction(transaction));
+    }
+
+    @GetMapping("/{id}")
+    public ResponseEntity<Transaction> getTransactionById(@PathVariable("id") Long id) {
+        return ResponseEntity.ok(transactionService.getTransactionById(id));
+    }
+
+    @GetMapping
+    public ResponseEntity<List<Transaction>> getAllTransactions() {
+        return ResponseEntity.ok(transactionService.getAllTransactions());
+    }
+
+    @PutMapping("/{id}")
+    public ResponseEntity<Transaction> updateTransaction(@PathVariable("id") Long id, @RequestBody TransactionUpdateDTO dto) {
+        return ResponseEntity.ok(transactionService.updateTransaction(id, dto));
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> deleteTransaction(@PathVariable("id") Long id) {
+        transactionService.deleteTransaction(id);
+        return ResponseEntity.noContent().build();
     }
 }

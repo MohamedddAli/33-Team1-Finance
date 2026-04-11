@@ -6,8 +6,6 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
-
-import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -28,13 +26,13 @@ public interface TransactionRepository extends JpaRepository<Transaction, Long> 
 
     @Modifying
     @Query(value = "UPDATE accounts SET balance = balance + :amount WHERE id = :accountId", nativeQuery = true)
-    void updateAccountBalance(@Param("accountId") Long accountId, @Param("amount") BigDecimal amount);
+    void updateAccountBalance(@Param("accountId") Long accountId, @Param("amount") Double amount);
 
     @Query(value = "SELECT COUNT(*) FROM accounts WHERE id = :accountId", nativeQuery = true)
     int countAccountById(@Param("accountId") Long accountId);
 
     @Query(value = "SELECT COUNT(*) FROM transactions WHERE status IN ('PENDING', 'APPROVED') " +
                    "AND amount BETWEEN :minAmount AND :maxAmount", nativeQuery = true)
-    int countSimilarActiveTransactions(@Param("minAmount") BigDecimal minAmount,
-                                       @Param("maxAmount") BigDecimal maxAmount);
+    int countSimilarActiveTransactions(@Param("minAmount") Double minAmount,
+                                       @Param("maxAmount") Double maxAmount);
 }
