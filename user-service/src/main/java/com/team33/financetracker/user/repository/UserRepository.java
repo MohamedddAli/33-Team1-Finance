@@ -17,6 +17,8 @@ public interface UserRepository extends JpaRepository<User, Long> {
     Optional<User> findByEmail(String email);
     Optional<User> findByPhone(String phone);
 
+    @Query(value = "SELECT * FROM users WHERE preferences ->> :key = :value", nativeQuery = true)
+    List<User> findByPreference(@Param("key") String key, @Param("value") String value);
     @Query(value = "SELECT COUNT(*) FROM budgets WHERE user_id = :userId AND status = 'ACTIVE'", nativeQuery = true)
     Long countActiveBudgets(@Param("userId") Long userId);
 

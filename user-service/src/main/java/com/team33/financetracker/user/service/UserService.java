@@ -61,6 +61,9 @@ public class UserService {
         userRepository.delete(user);
     }
 
+    public List<User> searchByPreference(String key, String value) {
+        return userRepository.findByPreference(key, value);
+    }
     @Transactional
     public void deactivateUser(Long userId) {
         User user = userRepository.findById(userId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));

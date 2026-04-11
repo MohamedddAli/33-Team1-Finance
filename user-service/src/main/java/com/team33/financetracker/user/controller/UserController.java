@@ -51,6 +51,12 @@ public class UserController {
         return ResponseEntity.noContent().build();
     }
 
+    @GetMapping("/preferences/search")
+    public ResponseEntity<List<User>> searchByPreference(@RequestParam String key, @RequestParam String value) {
+        if (key == null || key.isBlank() || value == null || value.isBlank()) {
+            return ResponseEntity.badRequest().build();
+        }
+        return ResponseEntity.ok(userService.searchByPreference(key, value));
     @PutMapping("/{id}/deactivate")
     public ResponseEntity<Void> deactivateUser(@PathVariable Long id) {
         userService.deactivateUser(id);
