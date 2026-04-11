@@ -1,6 +1,6 @@
 package com.team33.financetracker.account.controller;
 
-import com.team33.financetracker.account.dto.AccountSummaryDTO;
+import com.team33.financetracker.account.dto.FreezeAccountRequest;
 import com.team33.financetracker.account.model.Account;
 import com.team33.financetracker.account.model.AccountStatus;
 import com.team33.financetracker.account.service.AccountService;
@@ -84,12 +84,12 @@ public class AccountController {
         accountService.deleteAccount(id);
     }
 
-    // S2-F5
-    @GetMapping("/details/search")
-    public ResponseEntity<List<Account>> filterByDetailField(
-            @RequestParam String key,
-            @RequestParam String value,
-            @RequestParam(required = false) String status) {
-        return ResponseEntity.ok(accountService.filterByDetailField(key, value, status));
+    // S2-F4
+    @PutMapping("/{id}/freeze")
+    public ResponseEntity<Void> freezeAccount(
+            @PathVariable Long id,
+            @RequestBody FreezeAccountRequest request) {
+        accountService.freezeAccount(id, request.getStatus());
+        return ResponseEntity.ok().build();
     }
 }

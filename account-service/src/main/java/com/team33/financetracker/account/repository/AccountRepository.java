@@ -7,20 +7,15 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 import java.time.LocalDate;
-import java.util.List;
 
 @Repository
 public interface AccountRepository extends JpaRepository<Account, Long> {
 
-    // S2-F5
+    // S2-F4
     @Query(value = """
-        SELECT * FROM accounts
-        WHERE account_details ->> :key = :value
-        AND (:status IS NULL OR status = :status)
+        SELECT COUNT(*) FROM transactions
+        WHERE account_id = :accountId
+          AND status = 'PENDING'
         """, nativeQuery = true)
-    List<Account> findByDetailField(
-            @Param("key") String key,
-            @Param("value") String value,
-            @Param("status") String status
-    );
+    Long countPendingTransactions(@Param("accountId") Long accountId);
 }

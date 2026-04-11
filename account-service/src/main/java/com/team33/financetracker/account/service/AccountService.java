@@ -9,6 +9,7 @@ import com.team33.financetracker.account.repository.AccountRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 import java.util.List;
 import java.util.Map;
@@ -40,8 +41,22 @@ public class AccountService {
         accountRepository.deleteById(id);
     }
 
-    // S2-F5
-    public List<Account> filterByDetailField(String key, String value, String status) {
-        return accountRepository.findByDetailField(key, value, status);
+    // S2-F4
+    @Transactional
+    public void freezeAccount(Long accountId, String requestedStatus) {
+        Account account = accountRepository.findById(accountId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+                        "Account not found with id: " + accountId));
+
+        if ("FROZEN".equalsIgnoreCase(requestedStatus)) {
+            Long pendingCount = accountRepository.countPendingTransactions(accountId);
+            if (pendingCount != null && pendingCount > 0) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "Cannot freeze account: there are " + pendingCount + " pending transaction(s).");
+            }
+        }
+
+        account.setStatus(AccountStatus.valueOf(requestedStatus.toUpperCase()));
+        accountRepository.save(account);
     }
 }
