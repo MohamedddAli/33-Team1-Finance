@@ -1,6 +1,7 @@
 package com.team33.financetracker.reporting.controller;
 
-import com.team33.financetracker.reporting.dto.ArchiveReportRequest;
+import com.team33.financetracker.reporting.dto.ReportAnalyticsDTO;
+import com.team33.financetracker.reporting.model.ReportType;
 import com.team33.financetracker.reporting.model.SavedReport;
 import com.team33.financetracker.reporting.service.SavedReportService;
 import org.springframework.http.ResponseEntity;
@@ -21,7 +22,15 @@ public class SavedReportController {
             @PathVariable Long id,
             @RequestBody ArchiveReportRequest request
     ) {
-        SavedReport archivedReport = savedReportService.archiveReport(id, request);
-        return ResponseEntity.ok(archivedReport);
+        return savedReportService.getReportsByTypeAndDateRange(reportType, startDate, endDate);
+    }
+
+    @GetMapping("/analytics")
+    public ResponseEntity<ReportAnalyticsDTO> getReportAnalytics(
+            @RequestParam LocalDate startDate,
+            @RequestParam LocalDate endDate
+    ) {
+        ReportAnalyticsDTO dto = savedReportService.getReportAnalytics(startDate, endDate);
+        return ResponseEntity.ok(dto);
     }
 }

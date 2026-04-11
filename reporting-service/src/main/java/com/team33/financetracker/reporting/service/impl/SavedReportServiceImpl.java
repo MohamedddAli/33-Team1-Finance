@@ -1,18 +1,13 @@
 package com.team33.financetracker.reporting.service.impl;
 
-import com.team33.financetracker.reporting.dto.ArchiveReportRequest;
+import com.team33.financetracker.reporting.dto.ReportAnalyticsDTO;
 import com.team33.financetracker.reporting.exception.BadRequestException;
-import com.team33.financetracker.reporting.exception.ResourceNotFoundException;
-import com.team33.financetracker.reporting.model.ReportStatus;
-import com.team33.financetracker.reporting.model.SavedReport;
 import com.team33.financetracker.reporting.repository.SavedReportRepository;
 import com.team33.financetracker.reporting.service.SavedReportService;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDateTime;
-import java.util.HashMap;
-import java.util.Map;
+import java.time.LocalDate;
+import java.util.List;
 
 @Service
 public class SavedReportServiceImpl implements SavedReportService {
@@ -24,27 +19,31 @@ public class SavedReportServiceImpl implements SavedReportService {
     }
 
     @Override
-    @Transactional
-    public SavedReport archiveReport(Long id, ArchiveReportRequest request) {
-        SavedReport report = savedReportRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("404 Not Found"));
-
-        if (report.getStatus() != ReportStatus.GENERATED) {
-            throw new BadRequestException("already ARCHIVED");
+    public ReportAnalyticsDTO getReportAnalytics(LocalDate startDate, LocalDate endDate) {
+        if (startDate.isAfter(endDate)) {
+            throw new BadRequestException("startDate cannot be after endDate");
         }
 
-        report.setStatus(ReportStatus.ARCHIVED);
+        List<Object[]> rows = savedReportRepository.getReportAnalyticsByDateRange(startDate, endDate);
 
-        Map<String, Object> config = report.getReportConfig();
-        if (config == null) {
-            config = new HashMap<>();
+        if (rows == null || rows.isEmpty()) {
+            return new ReportAnalyticsDTO(0L, 0L, 0.0, 0L, 0L);
         }
 
-        config.put("archiveReason", request.getReason());
-        config.put("archivedAt", LocalDateTime.now().toString());
+        Object[] row = rows.get(0);
 
-        report.setReportConfig(config);
+        Long totalGenerated = row[0] == null ? 0L : ((Number) row[0]).longValue();
+        Long totalReports = row[1] == null ? 0L : ((Number) row[1]).longValue();
+        Double averagePeriodDays = row[2] == null ? 0.0 : ((Number) row[2]).doubleValue();
+        Long archivedCount = row[3] == null ? 0L : ((Number) row[3]).longValue();
+        Long failedCount = row[4] == null ? 0L : ((Number) row[4]).longValue();
 
-        return savedReportRepository.save(report);
+        return new ReportAnalyticsDTO(
+                totalGenerated,
+                totalReports,
+                averagePeriodDays,
+                archivedCount,
+                failedCount
+        );
     }
 }
