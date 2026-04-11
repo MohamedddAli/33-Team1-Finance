@@ -26,7 +26,7 @@ public class BudgetAnalyticsRepository {
                        b.category,
                        b.budget_amount,
                        COALESCE(b.spent_amount, 0),
-                       ROUND((COALESCE(b.spent_amount, 0) / NULLIF(b.budget_amount, 0)) * 100, 2),
+                       ROUND(((COALESCE(b.spent_amount, 0) / NULLIF(b.budget_amount, 0)) * 100)::numeric, 2),
                        COALESCE(b.budget_amount, 0) - COALESCE(b.spent_amount, 0)
                 FROM budgets b
                 JOIN users u ON u.id = b.user_id
