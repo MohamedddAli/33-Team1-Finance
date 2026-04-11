@@ -1,5 +1,6 @@
 package com.team33.financetracker.budget.service;
 
+import com.team33.financetracker.budget.dto.OverspentBudgetDTO;
 import com.team33.financetracker.budget.dto.BatchBudgetCreateRequest;
 import com.team33.financetracker.budget.dto.BatchBudgetCreateResponse;
 import com.team33.financetracker.budget.dto.BatchBudgetItemRequest;
