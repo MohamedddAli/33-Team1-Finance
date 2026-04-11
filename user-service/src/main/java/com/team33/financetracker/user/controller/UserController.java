@@ -55,4 +55,9 @@ public class UserController {
         return ResponseEntity.ok(updatedUser);
     }
 
+    @GetMapping("/search")
+    public ResponseEntity<List<User>> searchUsers(@RequestParam(required = false) String name, @RequestParam(required = false) String email, @RequestParam(required = false) String role) {
+        List<User> users = userService.searchUsers(name, email, role);
+        return ResponseEntity.ok(users);
+    }
 }
