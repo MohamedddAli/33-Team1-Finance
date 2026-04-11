@@ -1,6 +1,6 @@
 package com.team33.financetracker.account.controller;
 
-import com.team33.financetracker.account.dto.AccountStatementAlertDTO;
+import com.team33.financetracker.account.dto.VerifyStatementRequest;
 import com.team33.financetracker.account.model.Account;
 import com.team33.financetracker.account.model.AccountStatus;
 import com.team33.financetracker.account.service.AccountService;
@@ -84,9 +84,13 @@ public class AccountController {
         accountService.deleteAccount(id);
     }
 
-    // S2-F9
-    @GetMapping("/statements/expired")
-    public ResponseEntity<List<AccountStatementAlertDTO>> getAccountsWithExpiredStatements() {
-        return ResponseEntity.ok(accountService.getAccountsWithExpiredStatements());
+    // S2-F8
+    @PutMapping("/{accountId}/statements/{statementId}/verify")
+    public ResponseEntity<Account> verifyStatement(
+            @PathVariable Long accountId,
+            @PathVariable Long statementId,
+            @RequestBody VerifyStatementRequest request) {
+        return ResponseEntity.ok(accountService.verifyStatement(
+                accountId, statementId, request.getVerifiedBy()));
     }
 }
