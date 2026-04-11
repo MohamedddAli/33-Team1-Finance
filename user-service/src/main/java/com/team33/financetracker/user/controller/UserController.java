@@ -2,6 +2,7 @@ package com.team33.financetracker.user.controller;
 
 import com.team33.financetracker.user.dto.TopSaverDTO;
 import com.team33.financetracker.user.model.User;
+import com.team33.financetracker.user.service.FinancialGoalService;
 import com.team33.financetracker.user.service.UserService;
 import dto.UserTransactionSummaryDTO;
 import jakarta.validation.Valid;
@@ -22,10 +23,12 @@ import java.util.Map;
 public class UserController {
 
     private final UserService userService;
+    private final FinancialGoalService financialGoalService;
 
     @Autowired
-    public UserController(UserService userService) {
+    public UserController(UserService userService, FinancialGoalService financialGoalService) {
         this.userService = userService;
+        this.financialGoalService = financialGoalService;
     }
 
     @GetMapping
@@ -54,6 +57,9 @@ public class UserController {
         return ResponseEntity.noContent().build();
     }
 
+    @PutMapping("/{userId}/goals/{goalId}/primary")
+    public ResponseEntity<User> setPrimaryGoal(@PathVariable Long userId, @PathVariable Long goalId) {
+        return ResponseEntity.ok(financialGoalService.setPrimaryGoal(userId, goalId));
     @GetMapping("/reports/top-savers")
     public ResponseEntity<List<TopSaverDTO>> getTopSavers(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,

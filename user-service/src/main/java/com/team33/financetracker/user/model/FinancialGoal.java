@@ -51,7 +51,6 @@ public class FinancialGoal {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "user_id", nullable = false)
     @JsonIgnoreProperties("financialGoals")
-    @NotNull
     private User user;
 
     public FinancialGoal() {
