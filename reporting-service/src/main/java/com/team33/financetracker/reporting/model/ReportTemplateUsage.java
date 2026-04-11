@@ -6,10 +6,7 @@ import jakarta.persistence.*;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(
-        name = "report_template_usages",
-        uniqueConstraints = @UniqueConstraint(columnNames = {"saved_report_id", "report_template_id"})
-)
+@Table(name = "report_template_usages")
 public class ReportTemplateUsage {
 
     @Id
@@ -27,9 +24,9 @@ public class ReportTemplateUsage {
     @JsonIgnoreProperties({"reportTemplateUsages"})
     private SavedReport savedReport;
 
-    @ManyToOne(optional = false)
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "report_template_id", nullable = false)
-    @JsonIgnoreProperties("reportTemplateUsages")
+    @JsonIgnoreProperties({"reportTemplateUsages"})
     private ReportTemplate reportTemplate;
 
     @PrePersist

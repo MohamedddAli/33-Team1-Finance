@@ -1,14 +1,11 @@
 package com.team33.financetracker.reporting.repository;
 
-import com.team33.financetracker.reporting.model.ReportType;
 import com.team33.financetracker.reporting.model.SavedReport;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-import java.time.LocalDate;
-import java.util.List;
-
+@Repository
 public interface SavedReportRepository extends JpaRepository<SavedReport, Long> {
 
     // 🔍 Search Methods
