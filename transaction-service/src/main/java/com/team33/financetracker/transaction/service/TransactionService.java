@@ -3,15 +3,13 @@ package com.team33.financetracker.transaction.service;
 import com.team33.financetracker.transaction.dto.SplitDetailsDTO;
 import com.team33.financetracker.transaction.dto.TransactionDetailsDTO;
 import com.team33.financetracker.transaction.dto.TransferEstimateDTO;
-import com.team33.financetracker.transaction.model.Transaction;
-import com.team33.financetracker.transaction.model.TransactionStatus;
-import com.team33.financetracker.transaction.model.TransactionType;
 import com.team33.financetracker.transaction.model.*;
 import com.team33.financetracker.transaction.repository.TransactionRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
+
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -26,7 +24,11 @@ public class TransactionService {
     }
 
     public List<Transaction> searchTransactions(TransactionStatus status, LocalDate startDate, LocalDate endDate) {
-        return transactionRepository.findByStatusAndDateRange(status, startDate, endDate);
+        return transactionRepository.findByStatusAndDateRange(
+                status,
+                startDate.atStartOfDay(),
+                endDate.atTime(23, 59, 59)
+        );
     }
 
     @Transactional
@@ -52,9 +54,9 @@ public class TransactionService {
         if (transaction.getType() == TransactionType.INCOME) {
             transactionRepository.updateAccountBalance(transaction.getAccountId(), transaction.getAmount());
         } else if (transaction.getType() == TransactionType.EXPENSE) {
-            transactionRepository.updateAccountBalance(transaction.getAccountId(), transaction.getAmount());
+            transactionRepository.updateAccountBalance(transaction.getAccountId(), -transaction.getAmount());
         } else if (transaction.getType() == TransactionType.TRANSFER) {
-            transactionRepository.updateAccountBalance(transaction.getAccountId(), transaction.getAmount());
+            transactionRepository.updateAccountBalance(transaction.getAccountId(), -transaction.getAmount());
             transactionRepository.updateAccountBalance(transaction.getToAccountId(), transaction.getAmount());
         }
 
@@ -71,6 +73,7 @@ public class TransactionService {
         if (amount == null || amount <= 0) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Amount must be positive");
         }
+
         Double minAmount = amount * 0.8;
         Double maxAmount = amount * 1.2;
         int similarCount = transactionRepository.countSimilarActiveTransactions(minAmount, maxAmount);
@@ -84,8 +87,8 @@ public class TransactionService {
             feePercentage = 2.0;
         }
 
-        double transferFee = (amount * feePercentage) / 100.0;
-        double netTransfer = amount - transferFee;
+        Double transferFee = amount * feePercentage / 100;
+        Double netTransfer = amount - transferFee;
 
         return new TransferEstimateDTO(amount, transferFee, netTransfer, feePercentage);
     }
@@ -114,6 +117,7 @@ public class TransactionService {
 
         return transactionRepository.save(transaction);
     }
+
     public Transaction createTransaction(Transaction transaction) {
         if (transaction.getStatus() == null) {
             transaction.setStatus(TransactionStatus.PENDING);

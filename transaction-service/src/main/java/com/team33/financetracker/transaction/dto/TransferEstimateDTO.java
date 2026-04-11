@@ -1,17 +1,15 @@
 package com.team33.financetracker.transaction.dto;
 
-import java.math.BigDecimal;
-
 public class TransferEstimateDTO {
 
     private Double amount;
     private Double transferFee;
     private Double netTransfer;
-    private double feePercentage;
+    private Double feePercentage;
 
     public TransferEstimateDTO() {}
 
-    public TransferEstimateDTO(Double amount, Double transferFee, Double netTransfer, double feePercentage) {
+    public TransferEstimateDTO(Double amount, Double transferFee, Double netTransfer, Double feePercentage) {
         this.amount = amount;
         this.transferFee = transferFee;
         this.netTransfer = netTransfer;
@@ -27,6 +25,6 @@ public class TransferEstimateDTO {
     public Double getNetTransfer() { return netTransfer; }
     public void setNetTransfer(Double netTransfer) { this.netTransfer = netTransfer; }
 
-    public double getFeePercentage() { return feePercentage; }
-    public void setFeePercentage(double feePercentage) { this.feePercentage = feePercentage; }
+    public Double getFeePercentage() { return feePercentage; }
+    public void setFeePercentage(Double feePercentage) { this.feePercentage = feePercentage; }
 }
