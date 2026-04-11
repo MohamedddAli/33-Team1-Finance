@@ -42,6 +42,11 @@ public class Account {
     @Column(columnDefinition = "jsonb")
     private Map<String, Object> accountDetails;
 
-    @Column(nullable = false)
-    private LocalDateTime createdAt = LocalDateTime.now();
+    @Column(nullable = false, updatable = false)
+    private LocalDateTime createdAt;
+
+    @PrePersist
+    protected void onCreate() {
+        this.createdAt = LocalDateTime.now();
+    }
 }
