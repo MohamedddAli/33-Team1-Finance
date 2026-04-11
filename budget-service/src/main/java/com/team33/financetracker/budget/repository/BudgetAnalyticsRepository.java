@@ -60,6 +60,45 @@ public class BudgetAnalyticsRepository {
                 .toList();
     }
 
+    @Transactional(readOnly = true)
+    public List<Budget> findBudgetsByMetadata(String key, String operator, String value) {
+        String sql;
+
+        if ("eq".equals(operator)) {
+            sql = """
+                    SELECT b.*
+                    FROM budgets b
+                    WHERE jsonb_extract_path_text(b.metadata, CAST(:key AS text)) = :value
+                    ORDER BY b.created_at DESC
+                    """;
+
+            Query query = entityManager.createNativeQuery(sql, Budget.class)
+                    .setParameter("key", key)
+                    .setParameter("value", value);
+
+            @SuppressWarnings("unchecked")
+            List<Budget> budgets = query.getResultList();
+            return budgets;
+        }
+
+        sql = """
+                SELECT b.*
+                FROM budgets b
+                WHERE jsonb_exists(b.metadata, CAST(:key AS text))
+                  AND jsonb_extract_path_text(b.metadata, CAST(:key AS text)) ~ '^-?[0-9]+(\\.[0-9]+)?$'
+                  AND CAST(jsonb_extract_path_text(b.metadata, CAST(:key AS text)) AS numeric) %s CAST(:value AS numeric)
+                ORDER BY b.created_at DESC
+                """.formatted(resolveComparisonOperator(operator));
+
+        Query query = entityManager.createNativeQuery(sql, Budget.class)
+                .setParameter("key", key)
+                .setParameter("value", value);
+
+        @SuppressWarnings("unchecked")
+        List<Budget> budgets = query.getResultList();
+        return budgets;
+    }
+
     private NearLimitBudgetDto mapRow(Object[] row) {
         return new NearLimitBudgetDto(
                 ((Number) row[0]).longValue(),
@@ -98,6 +137,14 @@ public class BudgetAnalyticsRepository {
         }
 
         return "CAST(u.id AS text)";
+    }
+
+    private String resolveComparisonOperator(String operator) {
+        return switch (operator) {
+            case "gt" -> ">";
+            case "lt" -> "<";
+            default -> throw new IllegalArgumentException("Unsupported metadata operator: " + operator);
+        };
     }
 
     private Set<String> loadUserColumns() {

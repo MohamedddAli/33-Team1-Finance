@@ -1,6 +1,8 @@
 package com.team33.financetracker.budget.controller;
 
 import com.team33.financetracker.budget.dto.OverspentBudgetDTO;
+import com.team33.financetracker.budget.dto.PurgeBudgetResponseDto;
+import com.team33.financetracker.budget.dto.BudgetPerformanceDTO;
 import com.team33.financetracker.budget.dto.BatchBudgetCreateRequest;
 import com.team33.financetracker.budget.dto.BatchBudgetCreateResponse;
 import com.team33.financetracker.budget.dto.NearLimitBudgetDto;
@@ -13,6 +15,7 @@ import java.util.Map;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -22,7 +25,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-
 @RestController
 @RequestMapping("/api/budgets")
 public class BudgetController {
@@ -32,6 +34,33 @@ public class BudgetController {
     public BudgetController(BudgetService budgetService) {
         this.budgetService = budgetService;
     }
+
+    @PostMapping("/batch")
+    public ResponseEntity<BatchBudgetCreateResponse> createBudgetsBatch(
+            @RequestBody BatchBudgetCreateRequest request
+    ) {
+        BatchBudgetCreateResponse response = budgetService.createBudgetsBatch(request);
+        return ResponseEntity.status(HttpStatus.CREATED).body(response);
+    }
+
+    @GetMapping("/metadata/search")
+    public List<Budget> searchBudgetsByMetadata(
+            @RequestParam String key,
+            @RequestParam String operator,
+            @RequestParam String value
+    ) {
+        return budgetService.findBudgetsByMetadata(key, operator, value);
+    }
+
+    @GetMapping("/history")
+    public List<Budget> getBudgetHistory(
+            @RequestParam LocalDate startDate,
+            @RequestParam LocalDate endDate,
+            @RequestParam(required = false) String category
+    ) {
+        return budgetService.findBudgetHistory(startDate, endDate, category);
+    }
+
 
     @GetMapping
     public List<Budget> getAllBudgets() {
@@ -67,12 +96,35 @@ public class BudgetController {
         return budgetService.findOverspentBudgets(minOverspend, warningNotSent);
     }
 
+    @GetMapping("/user/{userId}/summary")
+    public BudgetPerformanceDTO getBudgetPerformanceSummary(
+            @PathVariable Long userId,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate
+    ) {
+        return budgetService.getBudgetPerformanceSummary(userId, startDate, endDate);
+    }
+}
+    @DeleteMapping("/purge")
+    public PurgeBudgetResponseDto purgeOldBudgets(@RequestParam int olderThanDays) {
+        return budgetService.purgeOldBudgets(olderThanDays);
+    }
+}
     @PostMapping("/batch")
     public ResponseEntity<BatchBudgetCreateResponse> createBudgetsBatch(
             @RequestBody BatchBudgetCreateRequest request
     ) {
         BatchBudgetCreateResponse response = budgetService.createBudgetsBatch(request);
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
+    }
+
+    @GetMapping("/metadata/search")
+    public List<Budget> searchBudgetsByMetadata(
+            @RequestParam String key,
+            @RequestParam String operator,
+            @RequestParam String value
+    ) {
+        return budgetService.findBudgetsByMetadata(key, operator, value);
     }
 
     @GetMapping("/user/{userId}/active")
