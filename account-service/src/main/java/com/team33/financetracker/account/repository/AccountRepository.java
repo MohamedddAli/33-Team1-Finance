@@ -1,0 +1,38 @@
+package com.team33.financetracker.account.repository;
+
+import com.team33.financetracker.account.model.Account;
+import com.team33.financetracker.account.model.AccountStatus;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import org.springframework.stereotype.Repository;
+import java.time.LocalDate;
+import java.util.List;
+
+@Repository
+public interface AccountRepository extends JpaRepository<Account, Long> {
+
+    // S2-F3
+    @Query(value = """
+        SELECT
+            COALESCE(SUM(CASE WHEN t.type = 'INCOME' THEN t.amount ELSE 0 END), 0),
+            COALESCE(SUM(CASE WHEN t.type = 'EXPENSE' THEN t.amount ELSE 0 END), 0),
+            COUNT(t.id)
+        FROM transactions t
+        WHERE t.account_id = :accountId
+          AND t.status = 'COMPLETED'
+          AND CAST(t.transaction_date AS date) BETWEEN :startDate AND :endDate
+        """, nativeQuery = true)
+    Object[] getTransactionSummary(
+            @Param("accountId") Long accountId,
+            @Param("startDate") LocalDate startDate,
+            @Param("endDate") LocalDate endDate
+    );
+    // For Feature 1: Search
+    List<Account> findByStatusAndBalanceBetweenOrderByBalanceDesc(AccountStatus status, Double min, Double max);
+
+    // For Feature 2: Report
+    @Query(nativeQuery = true, value = "SELECT id, name, balance FROM accounts ORDER BY balance DESC LIMIT :limit")
+    List<Object[]> findTopBalanceAccounts(int limit);
+    List<Account> findByStatusAndBalanceBetweenOrderByBalanceDesc(AccountStatus status, Double minBalance, Double maxBalance);
+}
