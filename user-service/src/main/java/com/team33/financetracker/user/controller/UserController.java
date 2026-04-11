@@ -66,9 +66,13 @@ public class UserController {
     @GetMapping("/{id}/profile")
     public ResponseEntity<UserProfileDTO> getUserProfile(@PathVariable Long id) {
         return ResponseEntity.ok(userService.getUserProfile(id));
+    }
+
     @PutMapping("/{userId}/goals/{goalId}/primary")
     public ResponseEntity<User> setPrimaryGoal(@PathVariable Long userId, @PathVariable Long goalId) {
         return ResponseEntity.ok(financialGoalService.setPrimaryGoal(userId, goalId));
+    }
+
     @GetMapping("/reports/top-savers")
     public ResponseEntity<List<TopSaverDTO>> getTopSavers(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
@@ -79,16 +83,22 @@ public class UserController {
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().build();
         }
+    }
+
     @GetMapping("/preferences/search")
     public ResponseEntity<List<User>> searchByPreference(@RequestParam String key, @RequestParam String value) {
         if (key == null || key.isBlank() || value == null || value.isBlank()) {
             return ResponseEntity.badRequest().build();
         }
         return ResponseEntity.ok(userService.searchByPreference(key, value));
+    }
+
     @PutMapping("/{id}/deactivate")
     public ResponseEntity<Void> deactivateUser(@PathVariable Long id) {
         userService.deactivateUser(id);
         return ResponseEntity.ok().build();
+    }
+
     @GetMapping("/{id}/transaction-summary")
     public ResponseEntity<UserTransactionSummaryDTO> getTransactionSummary(@PathVariable Long id) {
         UserTransactionSummaryDTO summary = userService.getUserTransactionSummary(id);
