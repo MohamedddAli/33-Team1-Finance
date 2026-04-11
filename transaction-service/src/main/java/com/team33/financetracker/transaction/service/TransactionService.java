@@ -21,56 +21,6 @@ public class TransactionService {
         this.transactionRepository = transactionRepository;
     }
 
-    public Transaction createTransaction(Transaction transaction) {
-        if (transaction.getStatus() == null) {
-            transaction.setStatus(TransactionStatus.PENDING);
-        }
-        if (transaction.getTransactionDate() == null) {
-            transaction.setTransactionDate(LocalDateTime.now());
-        }
-        if (transaction.getCurrency() == null) {
-            transaction.setCurrency("USD");
-        }
-        if (transaction.getCategory() == null) {
-            transaction.setCategory(TransactionCategory.OTHER);
-        }
-        return transactionRepository.save(transaction);
-    }
-
-    public Transaction getTransactionById(Long id) {
-        return transactionRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Transaction not found"));
-    }
-
-    public List<Transaction> getAllTransactions() {
-        return transactionRepository.findAll();
-    }
-
-    @Transactional
-    public Transaction updateTransaction(Long id, com.team33.financetracker.transaction.dto.TransactionUpdateDTO dto) {
-        Transaction transaction = getTransactionById(id);
-        if (dto.getAccountId() != null)      transaction.setAccountId(dto.getAccountId());
-        if (dto.getToAccountId() != null)    transaction.setToAccountId(dto.getToAccountId());
-        if (dto.getUserId() != null)         transaction.setUserId(dto.getUserId());
-        if (dto.getApproverId() != null)     transaction.setApproverId(dto.getApproverId());
-        if (dto.getAmount() != null)         transaction.setAmount(dto.getAmount());
-        if (dto.getType() != null)           transaction.setType(dto.getType());
-        if (dto.getCategory() != null)       transaction.setCategory(dto.getCategory());
-        if (dto.getCurrency() != null)       transaction.setCurrency(dto.getCurrency());
-        if (dto.getDescription() != null)    transaction.setDescription(dto.getDescription());
-        if (dto.getStatus() != null)         transaction.setStatus(dto.getStatus());
-        if (dto.getMetadata() != null)       transaction.setMetadata(dto.getMetadata());
-        if (dto.getTransactionDate() != null) transaction.setTransactionDate(dto.getTransactionDate());
-        if (dto.getCompletedAt() != null)    transaction.setCompletedAt(dto.getCompletedAt());
-        return transactionRepository.save(transaction);
-    }
-
-    @Transactional
-    public void deleteTransaction(Long id) {
-        Transaction transaction = getTransactionById(id);
-        transactionRepository.delete(transaction);
-    }
-
     public List<Transaction> searchTransactions(TransactionStatus status, LocalDate startDate, LocalDate endDate) {
         return transactionRepository.findByStatusAndDateRange(
                 status,
@@ -139,5 +89,80 @@ public class TransactionService {
         Double netTransfer = amount - transferFee;
 
         return new TransferEstimateDTO(amount, transferFee, netTransfer, feePercentage);
+    }
+
+    @Transactional
+    public Transaction voidTransaction(Long transactionId) {
+        Transaction transaction = transactionRepository.findById(transactionId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Transaction not found"));
+
+        if (transaction.getStatus() != TransactionStatus.PENDING && transaction.getStatus() != TransactionStatus.APPROVED) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Only PENDING or APPROVED transactions can be voided");
+        }
+
+        if (transaction.getStatus() == TransactionStatus.APPROVED) {
+            if (transaction.getType() == TransactionType.INCOME) {
+                transactionRepository.updateAccountBalance(transaction.getAccountId(), transaction.getAmount());
+            } else if (transaction.getType() == TransactionType.EXPENSE) {
+                transactionRepository.updateAccountBalance(transaction.getAccountId(), transaction.getAmount());
+            } else if (transaction.getType() == TransactionType.TRANSFER) {
+                transactionRepository.updateAccountBalance(transaction.getAccountId(), transaction.getAmount());
+                transactionRepository.updateAccountBalance(transaction.getToAccountId(), transaction.getAmount());
+            }
+        }
+
+        transaction.setStatus(TransactionStatus.VOIDED);
+
+        return transactionRepository.save(transaction);
+    }
+
+    public Transaction createTransaction(Transaction transaction) {
+        if (transaction.getStatus() == null) {
+            transaction.setStatus(TransactionStatus.PENDING);
+        }
+        if (transaction.getTransactionDate() == null) {
+            transaction.setTransactionDate(LocalDateTime.now());
+        }
+        if (transaction.getCurrency() == null) {
+            transaction.setCurrency("USD");
+        }
+        if (transaction.getCategory() == null) {
+            transaction.setCategory(TransactionCategory.OTHER);
+        }
+        return transactionRepository.save(transaction);
+    }
+
+    public Transaction getTransactionById(Long id) {
+        return transactionRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Transaction not found"));
+    }
+
+    public List<Transaction> getAllTransactions() {
+        return transactionRepository.findAll();
+    }
+
+    @Transactional
+    public Transaction updateTransaction(Long id, com.team33.financetracker.transaction.dto.TransactionUpdateDTO dto) {
+        Transaction transaction = getTransactionById(id);
+        if (dto.getAccountId() != null)      transaction.setAccountId(dto.getAccountId());
+        if (dto.getToAccountId() != null)    transaction.setToAccountId(dto.getToAccountId());
+        if (dto.getUserId() != null)         transaction.setUserId(dto.getUserId());
+        if (dto.getApproverId() != null)     transaction.setApproverId(dto.getApproverId());
+        if (dto.getAmount() != null)         transaction.setAmount(dto.getAmount());
+        if (dto.getType() != null)           transaction.setType(dto.getType());
+        if (dto.getCategory() != null)       transaction.setCategory(dto.getCategory());
+        if (dto.getCurrency() != null)       transaction.setCurrency(dto.getCurrency());
+        if (dto.getDescription() != null)    transaction.setDescription(dto.getDescription());
+        if (dto.getStatus() != null)         transaction.setStatus(dto.getStatus());
+        if (dto.getMetadata() != null)       transaction.setMetadata(dto.getMetadata());
+        if (dto.getTransactionDate() != null) transaction.setTransactionDate(dto.getTransactionDate());
+        if (dto.getCompletedAt() != null)    transaction.setCompletedAt(dto.getCompletedAt());
+        return transactionRepository.save(transaction);
+    }
+
+    @Transactional
+    public void deleteTransaction(Long id) {
+        Transaction transaction = getTransactionById(id);
+        transactionRepository.delete(transaction);
     }
 }

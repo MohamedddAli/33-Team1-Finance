@@ -23,6 +23,32 @@ public class TransactionController {
         this.transactionService = transactionService;
     }
 
+    @GetMapping("/search")
+    public List<Transaction> searchTransactions(
+            @RequestParam(required = false) TransactionStatus status,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate) {
+        return transactionService.searchTransactions(status, startDate, endDate);
+    }
+
+    @PutMapping("/{transactionId}/approve")
+    public ResponseEntity<Transaction> approveTransaction(
+            @PathVariable Long transactionId,
+            @RequestParam Long approverId) {
+        return ResponseEntity.ok(transactionService.approveTransaction(transactionId, approverId));
+    }
+
+    @PostMapping("/estimate")
+    public ResponseEntity<TransferEstimateDTO> estimateTransfer(@RequestBody TransferEstimateRequest request) {
+        return ResponseEntity.ok(transactionService.estimateTransfer(
+                request.getAccountId(), request.getToAccountId(), request.getAmount()));
+    }
+
+    @PutMapping("/{transactionId}/void")
+    public ResponseEntity<Transaction> voidTransaction(@PathVariable Long transactionId) {
+        return ResponseEntity.ok(transactionService.voidTransaction(transactionId));
+    }
+
     @PostMapping
     public ResponseEntity<Transaction> createTransaction(@RequestBody Transaction transaction) {
         return ResponseEntity.ok(transactionService.createTransaction(transaction));
@@ -47,26 +73,5 @@ public class TransactionController {
     public ResponseEntity<Void> deleteTransaction(@PathVariable("id") Long id) {
         transactionService.deleteTransaction(id);
         return ResponseEntity.noContent().build();
-    }
-
-    @GetMapping("/search")
-    public List<Transaction> searchTransactions(
-            @RequestParam(required = false) TransactionStatus status,
-            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
-            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate) {
-        return transactionService.searchTransactions(status, startDate, endDate);
-    }
-
-    @PutMapping("/{transactionId}/approve")
-    public ResponseEntity<Transaction> approveTransaction(
-            @PathVariable Long transactionId,
-            @RequestParam Long approverId) {
-        return ResponseEntity.ok(transactionService.approveTransaction(transactionId, approverId));
-    }
-
-    @PostMapping("/estimate")
-    public ResponseEntity<TransferEstimateDTO> estimateTransfer(@RequestBody TransferEstimateRequest request) {
-        return ResponseEntity.ok(transactionService.estimateTransfer(
-                request.getAccountId(), request.getToAccountId(), request.getAmount()));
     }
 }
