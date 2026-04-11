@@ -1,6 +1,6 @@
 package com.team33.financetracker.reporting.controller;
 
-import com.team33.financetracker.reporting.dto.UserReportSummaryDTO;
+import com.team33.financetracker.reporting.model.SavedReport;
 import com.team33.financetracker.reporting.service.SavedReportService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -15,9 +15,9 @@ public class SavedReportController {
         this.savedReportService = savedReportService;
     }
 
-    @GetMapping("/user/{userId}/summary")
-    public ResponseEntity<UserReportSummaryDTO> getUserReportSummary(@PathVariable Long userId) {
-        UserReportSummaryDTO summary = savedReportService.getUserReportSummary(userId);
-        return ResponseEntity.ok(summary);
+    @PutMapping("/{id}/regenerate")
+    public ResponseEntity<SavedReport> regenerateFailedReport(@PathVariable Long id) {
+        SavedReport updatedReport = savedReportService.regenerateFailedReport(id);
+        return ResponseEntity.ok(updatedReport);
     }
 }

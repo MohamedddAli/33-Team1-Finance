@@ -11,11 +11,8 @@ public class ReportAnalyticsDTO {
     public ReportAnalyticsDTO() {
     }
 
-    public ReportAnalyticsDTO(Long totalGenerated,
-                              Long totalReports,
-                              Double averagePeriodDays,
-                              Long archivedCount,
-                              Long failedCount) {
+    public ReportAnalyticsDTO(Long totalGenerated, Long totalReports, Double averagePeriodDays,
+                              Long archivedCount, Long failedCount) {
         this.totalGenerated = totalGenerated;
         this.totalReports = totalReports;
         this.averagePeriodDays = averagePeriodDays;

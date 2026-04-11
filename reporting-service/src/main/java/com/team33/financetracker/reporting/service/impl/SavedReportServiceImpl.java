@@ -1,13 +1,15 @@
 package com.team33.financetracker.reporting.service.impl;
 
-import com.team33.financetracker.reporting.dto.UserReportSummaryDTO;
+import com.team33.financetracker.reporting.exception.BadRequestException;
 import com.team33.financetracker.reporting.exception.ResourceNotFoundException;
+import com.team33.financetracker.reporting.model.ReportStatus;
+import com.team33.financetracker.reporting.model.SavedReport;
 import com.team33.financetracker.reporting.repository.SavedReportRepository;
 import com.team33.financetracker.reporting.service.SavedReportService;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 
 @Service
@@ -20,31 +22,40 @@ public class SavedReportServiceImpl implements SavedReportService {
     }
 
     @Override
-    public UserReportSummaryDTO getUserReportSummary(Long userId) {
-        long userExists = savedReportRepository.countUserById(userId);
-        if (userExists == 0) {
-            throw new ResourceNotFoundException("User not found with id: " + userId);
+    @Transactional
+    public SavedReport regenerateFailedReport(Long id) {
+        SavedReport report = savedReportRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Report not found with id: " + id));
+
+        if (report.getStatus() != ReportStatus.FAILED) {
+            throw new BadRequestException("Only FAILED reports can be regenerated");
         }
 
-        long totalReports = savedReportRepository.countAllReportsByUserId(userId);
-        List<Object[]> rows = savedReportRepository.getGeneratedReportCountsGroupedByType(userId);
+        report.setStatus(ReportStatus.GENERATED);
 
-        Map<String, Integer> typeBreakdown = new HashMap<>();
-        long generatedCount = 0;
-
-        for (Object[] row : rows) {
-            String reportType = String.valueOf(row[0]);
-            int count = ((Number) row[1]).intValue();
-
-            typeBreakdown.put(reportType, count);
-            generatedCount += count;
+        Map<String, Object> config = report.getReportConfig();
+        if (config == null) {
+            config = new HashMap<>();
         }
 
-        return new UserReportSummaryDTO(
-                userId,
-                totalReports,
-                generatedCount,
-                typeBreakdown
-        );
+        Object retryValue = config.get("retryAttempt");
+        int retryAttempt = 0;
+
+        if (retryValue instanceof Number) {
+            retryAttempt = ((Number) retryValue).intValue();
+        } else if (retryValue instanceof String) {
+            try {
+                retryAttempt = Integer.parseInt((String) retryValue);
+            } catch (NumberFormatException ignored) {
+                retryAttempt = 0;
+            }
+        }
+
+        config.put("retryAttempt", retryAttempt + 1);
+        config.put("generationStatus", "success");
+
+        report.setReportConfig(config);
+
+        return savedReportRepository.save(report);
     }
 }

@@ -1,8 +1,8 @@
 package com.team33.financetracker.reporting.service;
 
-import com.team33.financetracker.reporting.dto.UserReportSummaryDTO;
+import com.team33.financetracker.reporting.model.SavedReport;
 
 public interface SavedReportService {
 
-    UserReportSummaryDTO getUserReportSummary(Long userId);
+    SavedReport regenerateFailedReport(Long id);
 }
