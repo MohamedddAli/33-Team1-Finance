@@ -1,13 +1,9 @@
 package com.team33.financetracker.budget.controller;
 
+import com.team33.financetracker.budget.dto.PurgeBudgetResponseDto;
 import com.team33.financetracker.budget.dto.BatchBudgetCreateRequest;
 import com.team33.financetracker.budget.dto.BatchBudgetCreateResponse;
 import com.team33.financetracker.budget.dto.NearLimitBudgetDto;
-
-
-import java.math.BigDecimal;
-import java.util.List;
-import java.util.Map;
 import com.team33.financetracker.budget.model.Budget;
 import com.team33.financetracker.budget.service.BudgetService;
 import java.math.BigDecimal;
@@ -15,6 +11,7 @@ import java.util.List;
 import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -88,6 +85,11 @@ public class BudgetController {
         return ResponseEntity.noContent().build();
     }
 
+    @DeleteMapping("/purge")
+    public PurgeBudgetResponseDto purgeOldBudgets(@RequestParam int olderThanDays) {
+        return budgetService.purgeOldBudgets(olderThanDays);
+    }
+}
     @PostMapping("/batch")
     public ResponseEntity<BatchBudgetCreateResponse> createBudgetsBatch(
             @RequestBody BatchBudgetCreateRequest request

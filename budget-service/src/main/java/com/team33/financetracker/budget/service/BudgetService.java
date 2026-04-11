@@ -3,6 +3,7 @@ package com.team33.financetracker.budget.service;
 import com.team33.financetracker.budget.dto.BatchBudgetCreateRequest;
 import com.team33.financetracker.budget.dto.BatchBudgetCreateResponse;
 import com.team33.financetracker.budget.dto.BatchBudgetItemRequest;
+import com.team33.financetracker.budget.dto.PurgeBudgetResponseDto;
 import com.team33.financetracker.budget.dto.NearLimitBudgetDto;
 import com.team33.financetracker.budget.exception.BadRequestException;
 import com.team33.financetracker.budget.exception.ResourceNotFoundException;
@@ -24,8 +25,7 @@ import java.util.Set;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-@Service
-public class BudgetService {
+public interface BudgetService {
 
     private static final Set<String> SUPPORTED_METADATA_OPERATORS = Set.of("eq", "gt", "lt");
 
@@ -43,26 +43,14 @@ public class BudgetService {
         this.budgetAnalyticsRepository = budgetAnalyticsRepository;
     }
 
-    @Transactional(readOnly = true)
-    public List<Budget> getAllBudgets() {
-        return budgetRepository.findAll();
-    }
+    Budget createBudget(Budget budget);
 
-    @Transactional(readOnly = true)
-    public Budget getBudgetById(Long id) {
-        return findBudgetOrThrow(id);
-    }
+    Budget updateBudget(Long id, Budget budget);
 
-    @Transactional
-    public Budget createBudget(Budget budget) {
-        validateBudget(budget);
-        if (budget.getSpentAmount() == null) {
-            budget.setSpentAmount(0.0);
-        }
-        budget.setMetadata(defaultMetadata(budget.getMetadata()));
-        return budgetRepository.save(budget);
-    }
+    void deleteBudget(Long id);
 
+    PurgeBudgetResponseDto purgeOldBudgets(int olderThanDays);
+}
     @Transactional
     public Budget updateBudget(Long id, Budget budget) {
         validateBudget(budget);
