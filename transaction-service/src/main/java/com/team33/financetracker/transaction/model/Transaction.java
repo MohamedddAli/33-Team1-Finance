@@ -1,5 +1,6 @@
 package com.team33.financetracker.transaction.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
@@ -30,6 +31,7 @@ public class Transaction {
     private Long approverId;
 
     @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.NAMED_ENUM)
     @Column(nullable = false)
     private TransactionType type;
 
@@ -40,13 +42,15 @@ public class Transaction {
     private String currency;
 
     @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.NAMED_ENUM)
     @Column(nullable = false)
     private TransactionCategory category;
 
-    @Column
+    @Column(nullable = true)
     private String description;
 
     @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.NAMED_ENUM)
     @Column(nullable = false)
     private TransactionStatus status;
 
@@ -61,7 +65,9 @@ public class Transaction {
     private LocalDateTime completedAt;
 
     @OneToMany(mappedBy = "transaction", cascade = CascadeType.ALL, orphanRemoval = true)
-    private List<TransactionSplit> transactionSplits = new ArrayList<>();
+    @OrderBy("splitOrder ASC")
+    @JsonIgnore
+    private List<TransactionSplit> splits = new ArrayList<>();
 
     public Transaction() {}
 
@@ -107,6 +113,6 @@ public class Transaction {
     public LocalDateTime getCompletedAt() { return completedAt; }
     public void setCompletedAt(LocalDateTime completedAt) { this.completedAt = completedAt; }
 
-    public List<TransactionSplit> getTransactionSplits() { return transactionSplits; }
-    public void setTransactionSplits(List<TransactionSplit> transactionSplits) { this.transactionSplits = transactionSplits; }
+    public List<TransactionSplit> getSplits() { return splits; }
+    public void setSplits(List<TransactionSplit> splits) { this.splits = splits; }
 }
