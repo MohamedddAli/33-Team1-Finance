@@ -55,4 +55,8 @@ public class UserService {
         User user = getUserById(id);
         userRepository.delete(user);
     }
+    public List<User> searchUsers(String name, String email, String role) {
+        return userRepository.searchUsers(name, email, role);
+    }
+
 }
