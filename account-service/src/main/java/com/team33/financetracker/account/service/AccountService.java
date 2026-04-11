@@ -1,5 +1,6 @@
 package com.team33.financetracker.account.service;
 
+import com.team33.financetracker.account.dto.AccountStatementAlertDTO;
 import com.team33.financetracker.account.model.Account;
 import com.team33.financetracker.account.model.AccountStatement;
 import com.team33.financetracker.account.model.AccountStatus;
