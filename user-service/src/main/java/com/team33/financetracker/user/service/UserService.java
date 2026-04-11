@@ -183,6 +183,7 @@ public class UserService {
         existingPreferences.putAll(newPreferences);
         user.setPreferences(existingPreferences);
         return userRepository.save(user);
+    }
     public List<User> searchUsers(String name, String email, String role) {
         return userRepository.searchUsers(name, email, role);
     }
