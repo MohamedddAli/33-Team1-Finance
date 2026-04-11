@@ -1,5 +1,6 @@
 package com.team33.financetracker.account.service;
 
+import com.team33.financetracker.account.dto.AccountStatementAlertDTO;
 import com.team33.financetracker.account.model.Account;
 import com.team33.financetracker.account.model.AccountStatement;
 import com.team33.financetracker.account.model.AccountStatus;
@@ -11,6 +12,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 import java.util.List;
+import java.util.Map;
 
 @Service
 public class AccountService {
