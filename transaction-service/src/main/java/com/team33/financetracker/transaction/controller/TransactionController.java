@@ -1,6 +1,8 @@
 package com.team33.financetracker.transaction.controller;
 
 import com.team33.financetracker.transaction.dto.TransactionUpdateDTO;
+import com.team33.financetracker.transaction.dto.TransferEstimateDTO;
+import com.team33.financetracker.transaction.dto.TransferEstimateRequest;
 import com.team33.financetracker.transaction.model.Transaction;
 import com.team33.financetracker.transaction.model.TransactionStatus;
 import com.team33.financetracker.transaction.service.TransactionService;
@@ -60,5 +62,11 @@ public class TransactionController {
             @PathVariable Long transactionId,
             @RequestParam Long approverId) {
         return ResponseEntity.ok(transactionService.approveTransaction(transactionId, approverId));
+    }
+
+    @PostMapping("/estimate")
+    public ResponseEntity<TransferEstimateDTO> estimateTransfer(@RequestBody TransferEstimateRequest request) {
+        return ResponseEntity.ok(transactionService.estimateTransfer(
+                request.getAccountId(), request.getToAccountId(), request.getAmount()));
     }
 }
