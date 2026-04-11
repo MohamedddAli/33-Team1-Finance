@@ -16,4 +16,5 @@ public interface AccountRepository extends JpaRepository<Account, Long> {
     // For Feature 2: Report
     @Query(nativeQuery = true, value = "SELECT id, name, balance FROM accounts ORDER BY balance DESC LIMIT :limit")
     List<Object[]> findTopBalanceAccounts(int limit);
+    List<Account> findByStatusAndBalanceBetweenOrderByBalanceDesc(AccountStatus status, Double minBalance, Double maxBalance);
 }

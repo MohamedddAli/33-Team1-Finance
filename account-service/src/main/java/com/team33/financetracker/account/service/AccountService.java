@@ -1,6 +1,7 @@
 package com.team33.financetracker.account.service;
 
 import com.team33.financetracker.account.dto.TopAccountDTO;
+import com.team33.financetracker.account.model.AccountStatus;
 import com.team33.financetracker.account.model.Account;
 import com.team33.financetracker.account.model.AccountStatus;
 import com.team33.financetracker.account.repository.AccountRepository;
@@ -43,4 +44,16 @@ public class AccountService {
     public List<Account> getAllAccounts() { return accountRepository.findAll(); }
     public Account getAccountById(Long id) { return accountRepository.findById(id).orElse(null); }
     public void deleteAccount(Long id) { accountRepository.deleteById(id); }
+    // 4. DELETE
+    public void deleteAccount(Long id) {
+        accountRepository.deleteById(id);
+    }
+
+    public List<Account> searchAccounts(AccountStatus status, Double min, Double max) {
+        if (min > max) {
+            throw new IllegalArgumentException("Min balance cannot be greater than max balance");
+        }
+        return accountRepository.findByStatusAndBalanceBetweenOrderByBalanceDesc(status, min, max);
+    }
+
 }
