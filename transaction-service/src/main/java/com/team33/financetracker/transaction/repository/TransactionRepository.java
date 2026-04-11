@@ -12,4 +12,20 @@ import java.util.List;
 
 public interface TransactionRepository extends JpaRepository<Transaction, Long> {
 
+    @Query("SELECT t FROM Transaction t WHERE " +
+           "(:status IS NULL OR t.status = :status) AND " +
+           "t.transactionDate >= :startDate AND t.transactionDate <= :endDate " +
+           "ORDER BY t.transactionDate DESC")
+    List<Transaction> findByStatusAndDateRange(
+            @Param("status") TransactionStatus status,
+            @Param("startDate") LocalDateTime startDate,
+            @Param("endDate") LocalDateTime endDate
+    );
+
+    @Query(value = "SELECT role FROM users WHERE id = :userId", nativeQuery = true)
+    String findUserRoleById(@Param("userId") Long userId);
+
+    @Modifying
+    @Query(value = "UPDATE accounts SET balance = balance + :amount WHERE id = :accountId", nativeQuery = true)
+    void updateAccountBalance(@Param("accountId") Long accountId, @Param("amount") Double amount);
 }

@@ -1,7 +1,7 @@
 package com.team33.financetracker.budget.repository;
 
 import com.team33.financetracker.budget.dto.NearLimitBudgetDto;
-import com.team33.financetracker.budget.entity.Budget;
+import com.team33.financetracker.budget.model.Budget;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import jakarta.persistence.Query;
