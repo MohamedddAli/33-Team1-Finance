@@ -35,6 +35,33 @@ public class BudgetController {
         this.budgetService = budgetService;
     }
 
+    @PostMapping("/batch")
+    public ResponseEntity<BatchBudgetCreateResponse> createBudgetsBatch(
+            @RequestBody BatchBudgetCreateRequest request
+    ) {
+        BatchBudgetCreateResponse response = budgetService.createBudgetsBatch(request);
+        return ResponseEntity.status(HttpStatus.CREATED).body(response);
+    }
+
+    @GetMapping("/metadata/search")
+    public List<Budget> searchBudgetsByMetadata(
+            @RequestParam String key,
+            @RequestParam String operator,
+            @RequestParam String value
+    ) {
+        return budgetService.findBudgetsByMetadata(key, operator, value);
+    }
+
+    @GetMapping("/history")
+    public List<Budget> getBudgetHistory(
+            @RequestParam LocalDate startDate,
+            @RequestParam LocalDate endDate,
+            @RequestParam(required = false) String category
+    ) {
+        return budgetService.findBudgetHistory(startDate, endDate, category);
+    }
+
+
     @GetMapping
     public List<Budget> getAllBudgets() {
         return budgetService.getAllBudgets();
