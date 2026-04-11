@@ -19,6 +19,10 @@ public interface UserRepository extends JpaRepository<User, Long> {
     Optional<User> findByEmail(String email);
     Optional<User> findByPhone(String phone);
 
+    @Query(value = "SELECT * FROM users u " +
+                   "WHERE u.preferences ->> 'currency' = :currency",
+           nativeQuery = true)
+    List<User> findByCurrency(@Param("currency") String currency);
     @Query(value = "SELECT u.id as userId, u.name as name, " +
            "SUM(CASE WHEN t.type = 'INCOME' THEN t.amount ELSE -t.amount END) as netSavings, " +
            "COUNT(t.id) as transactionCount " +
