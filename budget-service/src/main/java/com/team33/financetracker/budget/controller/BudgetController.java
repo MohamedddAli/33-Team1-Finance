@@ -1,13 +1,18 @@
 package com.team33.financetracker.budget.controller;
 
+import com.team33.financetracker.budget.dto.PurgeBudgetResponseDto;
 import com.team33.financetracker.budget.dto.BudgetPerformanceDTO;
+import com.team33.financetracker.budget.dto.BatchBudgetCreateRequest;
+import com.team33.financetracker.budget.dto.BatchBudgetCreateResponse;
+import com.team33.financetracker.budget.dto.NearLimitBudgetDto;
 import com.team33.financetracker.budget.model.Budget;
 import com.team33.financetracker.budget.service.BudgetService;
-import java.time.LocalDate;
+import java.math.BigDecimal;
 import java.util.List;
-import org.springframework.format.annotation.DateTimeFormat;
+import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -26,6 +31,33 @@ public class BudgetController {
     public BudgetController(BudgetService budgetService) {
         this.budgetService = budgetService;
     }
+
+    @PostMapping("/batch")
+    public ResponseEntity<BatchBudgetCreateResponse> createBudgetsBatch(
+            @RequestBody BatchBudgetCreateRequest request
+    ) {
+        BatchBudgetCreateResponse response = budgetService.createBudgetsBatch(request);
+        return ResponseEntity.status(HttpStatus.CREATED).body(response);
+    }
+
+    @GetMapping("/metadata/search")
+    public List<Budget> searchBudgetsByMetadata(
+            @RequestParam String key,
+            @RequestParam String operator,
+            @RequestParam String value
+    ) {
+        return budgetService.findBudgetsByMetadata(key, operator, value);
+    }
+
+    @GetMapping("/history")
+    public List<Budget> getBudgetHistory(
+            @RequestParam LocalDate startDate,
+            @RequestParam LocalDate endDate,
+            @RequestParam(required = false) String category
+    ) {
+        return budgetService.findBudgetHistory(startDate, endDate, category);
+    }
+
 
     @GetMapping
     public List<Budget> getAllBudgets() {
@@ -60,5 +92,51 @@ public class BudgetController {
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate
     ) {
         return budgetService.getBudgetPerformanceSummary(userId, startDate, endDate);
+    }
+}
+    @DeleteMapping("/purge")
+    public PurgeBudgetResponseDto purgeOldBudgets(@RequestParam int olderThanDays) {
+        return budgetService.purgeOldBudgets(olderThanDays);
+    }
+}
+    @PostMapping("/batch")
+    public ResponseEntity<BatchBudgetCreateResponse> createBudgetsBatch(
+            @RequestBody BatchBudgetCreateRequest request
+    ) {
+        BatchBudgetCreateResponse response = budgetService.createBudgetsBatch(request);
+        return ResponseEntity.status(HttpStatus.CREATED).body(response);
+    }
+
+    @GetMapping("/metadata/search")
+    public List<Budget> searchBudgetsByMetadata(
+            @RequestParam String key,
+            @RequestParam String operator,
+            @RequestParam String value
+    ) {
+        return budgetService.findBudgetsByMetadata(key, operator, value);
+    }
+
+    @GetMapping("/user/{userId}/active")
+    public Budget getActiveBudget(
+            @PathVariable Long userId,
+            @RequestParam String category
+    ) {
+        return budgetService.getActiveBudget(userId, category);
+    }
+
+    @PutMapping("/{budgetId}/metadata")
+    public Budget updateBudgetMetadata(
+            @PathVariable Long budgetId,
+            @RequestBody(required = false) Map<String, Object> metadata
+    ) {
+        return budgetService.updateBudgetMetadata(budgetId, metadata);
+    }
+
+    @GetMapping("/near-limit")
+    public List<NearLimitBudgetDto> getNearLimitBudgets(
+            @RequestParam BigDecimal threshold,
+            @RequestParam(required = false) String status
+    ) {
+        return budgetService.findNearLimitBudgets(threshold, status);
     }
 }
