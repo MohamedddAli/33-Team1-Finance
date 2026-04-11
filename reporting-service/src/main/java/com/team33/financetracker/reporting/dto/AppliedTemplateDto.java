@@ -6,8 +6,6 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 public record AppliedTemplateDto(
-        Long usageId,
-        Long templateId,
         String templateCode,
         TemplateType templateType,
         BigDecimal pagesGenerated,
