@@ -1,15 +1,22 @@
 package com.team33.financetracker.user.controller;
 
+import com.team33.financetracker.user.dto.TopSaverDTO;
 import com.team33.financetracker.user.model.User;
 import com.team33.financetracker.user.service.FinancialGoalService;
 import com.team33.financetracker.user.service.UserService;
+import dto.UserTransactionSummaryDTO;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestBody;
 
+import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/users")
@@ -53,5 +60,41 @@ public class UserController {
     @PutMapping("/{userId}/goals/{goalId}/primary")
     public ResponseEntity<User> setPrimaryGoal(@PathVariable Long userId, @PathVariable Long goalId) {
         return ResponseEntity.ok(financialGoalService.setPrimaryGoal(userId, goalId));
+    @GetMapping("/reports/top-savers")
+    public ResponseEntity<List<TopSaverDTO>> getTopSavers(
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
+            @RequestParam(defaultValue = "10") int limit) {
+        try {
+            return ResponseEntity.ok(userService.getTopSavers(startDate.atStartOfDay(), endDate.atTime(23, 59, 59), limit));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().build();
+        }
+    @GetMapping("/preferences/search")
+    public ResponseEntity<List<User>> searchByPreference(@RequestParam String key, @RequestParam String value) {
+        if (key == null || key.isBlank() || value == null || value.isBlank()) {
+            return ResponseEntity.badRequest().build();
+        }
+        return ResponseEntity.ok(userService.searchByPreference(key, value));
+    @PutMapping("/{id}/deactivate")
+    public ResponseEntity<Void> deactivateUser(@PathVariable Long id) {
+        userService.deactivateUser(id);
+        return ResponseEntity.ok().build();
+    @GetMapping("/{id}/transaction-summary")
+    public ResponseEntity<UserTransactionSummaryDTO> getTransactionSummary(@PathVariable Long id) {
+        UserTransactionSummaryDTO summary = userService.getUserTransactionSummary(id);
+        return ResponseEntity.ok(summary);
+    }
+
+    @PutMapping("/{id}/preferences")
+    public ResponseEntity<User> updatePreferences(@PathVariable Long id, @RequestBody Map<String, Object> preferences) {
+        User updatedUser = userService.updateUserPreferences(id, preferences);
+        return ResponseEntity.ok(updatedUser);
+    }
+
+    @GetMapping("/search")
+    public ResponseEntity<List<User>> searchUsers(@RequestParam(required = false) String name, @RequestParam(required = false) String email, @RequestParam(required = false) String role) {
+        List<User> users = userService.searchUsers(name, email, role);
+        return ResponseEntity.ok(users);
     }
 }
