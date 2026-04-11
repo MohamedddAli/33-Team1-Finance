@@ -12,4 +12,13 @@ import java.util.List;
 
 public interface TransactionRepository extends JpaRepository<Transaction, Long> {
 
+    @Query("SELECT t FROM Transaction t WHERE " +
+           "(:status IS NULL OR t.status = :status) AND " +
+           "t.transactionDate >= :startDate AND t.transactionDate <= :endDate " +
+           "ORDER BY t.transactionDate DESC")
+    List<Transaction> findByStatusAndDateRange(
+            @Param("status") TransactionStatus status,
+            @Param("startDate") LocalDateTime startDate,
+            @Param("endDate") LocalDateTime endDate
+    );
 }

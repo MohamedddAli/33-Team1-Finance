@@ -7,6 +7,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -67,5 +68,13 @@ public class TransactionService {
     public void deleteTransaction(Long id) {
         Transaction transaction = getTransactionById(id);
         transactionRepository.delete(transaction);
+    }
+
+    public List<Transaction> searchTransactions(TransactionStatus status, LocalDate startDate, LocalDate endDate) {
+        return transactionRepository.findByStatusAndDateRange(
+                status,
+                startDate.atStartOfDay(),
+                endDate.atTime(23, 59, 59)
+        );
     }
 }
