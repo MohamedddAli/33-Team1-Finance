@@ -1,17 +1,15 @@
 package com.team33.financetracker.budget.repository;
 
-import com.team33.financetracker.budget.entity.Budget;
+import com.team33.financetracker.budget.model.Budget;
+import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
-import java.util.List;
-
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
-
-import java.time.LocalDateTime;
 
 public interface BudgetRepository extends JpaRepository<Budget, Long> {
 
@@ -36,11 +34,12 @@ public interface BudgetRepository extends JpaRepository<Budget, Long> {
             ORDER BY overspendPercentage DESC, b.id ASC
             """, nativeQuery = true)
     List<OverspentBudgetProjection> findOverspentBudgets(
-            @Param("minOverspend") Double minOverspend,
+            @Param("minOverspend") BigDecimal minOverspend,
             @Param("warningNotSent") boolean warningNotSent
     );
-     
-     @Query(value = """
+
+    @Query(value = """
+            SELECT
                 COUNT(*) AS totalBudgets,
                 COALESCE(SUM(budget_amount), 0) AS totalBudgeted,
                 COALESCE(SUM(spent_amount), 0) AS totalSpent,
@@ -59,7 +58,7 @@ public interface BudgetRepository extends JpaRepository<Budget, Long> {
             @Param("startDate") LocalDate startDate,
             @Param("endDate") LocalDate endDate
     );
-  
+
     @Query(value = """
             SELECT COUNT(*)
             FROM budgets
@@ -75,7 +74,7 @@ public interface BudgetRepository extends JpaRepository<Budget, Long> {
               AND status IN ('COMPLETED', 'EXCEEDED')
             """, nativeQuery = true)
     int purgeOldBudgets(@Param("cutoff") LocalDateTime cutoff);
-    
+
     @Query(value = """
             SELECT *
             FROM budgets
@@ -103,4 +102,3 @@ public interface BudgetRepository extends JpaRepository<Budget, Long> {
             @Param("category") String category
     );
 }
-
