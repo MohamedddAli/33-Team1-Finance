@@ -24,12 +24,14 @@ public class ReportTemplateUsage {
     @JsonIgnoreProperties({"reportTemplateUsages"})
     private SavedReport savedReport;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "report_template_id", nullable = false)
-    @JsonIgnoreProperties({"reportTemplateUsages"})
-    private ReportTemplate reportTemplate;
-
     public ReportTemplateUsage() {
+    }
+
+    @PrePersist
+    public void prePersist() {
+        if (appliedAt == null) {
+            appliedAt = LocalDateTime.now();
+        }
     }
 
     public Long getId() {
@@ -48,10 +50,6 @@ public class ReportTemplateUsage {
         return savedReport;
     }
 
-    public ReportTemplate getReportTemplate() {
-        return reportTemplate;
-    }
-
     public void setId(Long id) {
         this.id = id;
     }
@@ -66,9 +64,5 @@ public class ReportTemplateUsage {
 
     public void setSavedReport(SavedReport savedReport) {
         this.savedReport = savedReport;
-    }
-
-    public void setReportTemplate(ReportTemplate reportTemplate) {
-        this.reportTemplate = reportTemplate;
     }
 }

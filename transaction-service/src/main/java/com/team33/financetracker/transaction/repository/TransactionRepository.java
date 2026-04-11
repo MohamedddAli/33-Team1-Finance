@@ -1,0 +1,66 @@
+package com.team33.financetracker.transaction.repository;
+
+import com.team33.financetracker.transaction.model.Transaction;
+import com.team33.financetracker.transaction.model.TransactionStatus;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.List;
+
+public interface TransactionRepository extends JpaRepository<Transaction, Long> {
+
+    @Query("SELECT t FROM Transaction t WHERE " +
+           "(:status IS NULL OR t.status = :status) AND " +
+           "t.transactionDate >= :startDate AND t.transactionDate <= :endDate " +
+           "ORDER BY t.transactionDate DESC")
+    List<Transaction> findByStatusAndDateRange(
+            @Param("status") TransactionStatus status,
+            @Param("startDate") LocalDateTime startDate,
+            @Param("endDate") LocalDateTime endDate
+    );
+
+    @Query(value = "SELECT role FROM users WHERE id = :userId", nativeQuery = true)
+    String findUserRoleById(@Param("userId") Long userId);
+
+    @Modifying
+    @Query(value = "UPDATE accounts SET balance = balance + :amount WHERE id = :accountId", nativeQuery = true)
+    void updateAccountBalance(@Param("accountId") Long accountId, @Param("amount") Double amount);
+
+    @Query(value = "SELECT COUNT(*) FROM accounts WHERE id = :accountId", nativeQuery = true)
+    int countAccountById(@Param("accountId") Long accountId);
+
+    @Query(value = "SELECT COUNT(*) FROM transactions WHERE status IN ('PENDING', 'APPROVED') " +
+                   "AND amount BETWEEN :minAmount AND :maxAmount", nativeQuery = true)
+    int countSimilarActiveTransactions(@Param("minAmount") Double minAmount,
+                                       @Param("maxAmount") Double maxAmount);
+
+    @Modifying
+    @Query(value =
+            "UPDATE budgets " +
+            "SET spent_amount = spent_amount + :amount " +
+            "WHERE user_id = :userId " +
+            "  AND category = :category " +
+            "  AND start_date <= :txDate " +
+            "  AND end_date >= :txDate " +
+            "  AND status = 'ACTIVE'",
+            nativeQuery = true)
+    int addAmountToMatchingBudget(
+            @Param("userId") Long userId,
+            @Param("category") String category,
+            @Param("amount") Double amount,
+            @Param("txDate") LocalDate txDate
+    );
+
+    @Query(value =
+            "SELECT * FROM transactions " +
+            "WHERE metadata ->> :key = :value",
+            nativeQuery = true)
+    List<Transaction> findByMetadataField(
+            @Param("key") String key,
+            @Param("value") String value
+    );
+}
