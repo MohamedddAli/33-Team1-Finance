@@ -1,12 +1,11 @@
 package com.team33.financetracker.transaction.dto;
 
-import java.math.BigDecimal;
 
 public class TransferEstimateRequest {
 
     private Long accountId;
     private Long toAccountId;
-    private BigDecimal amount;
+    private Double amount;
 
     public TransferEstimateRequest() {}
 
@@ -16,6 +15,6 @@ public class TransferEstimateRequest {
     public Long getToAccountId() { return toAccountId; }
     public void setToAccountId(Long toAccountId) { this.toAccountId = toAccountId; }
 
-    public BigDecimal getAmount() { return amount; }
-    public void setAmount(BigDecimal amount) { this.amount = amount; }
+    public Double getAmount() { return amount; }
+    public void Double(Double amount) { this.amount = amount; }
 }
