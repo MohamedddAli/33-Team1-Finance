@@ -3,7 +3,7 @@
     "studentId": "55-3116",
     "name": "Mohamed Amr Aly Sabry",
     "githubUsername": "MohamedddAli",
-    "service": "your-assigned-service"
+    "service": "user-service"
   },
   {
     "studentId": "55-1856",
@@ -76,5 +76,11 @@
     "name": "Kareem Khalid Radwan",
     "githubUsername": "kareemkr",
     "service": "budget-service"
+  },
+  {
+    "studentId": "52-1613",
+    "name": "Haya Wael Ahmed",
+    "githubUsername": "hayawaell",
+    "service": "user-service"
   }
 ]
