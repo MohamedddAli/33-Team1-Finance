@@ -1,6 +1,7 @@
 package com.team33.financetracker.budget.controller;
 
 import com.team33.financetracker.budget.dto.PurgeBudgetResponseDto;
+import com.team33.financetracker.budget.dto.BudgetPerformanceDTO;
 import com.team33.financetracker.budget.dto.BatchBudgetCreateRequest;
 import com.team33.financetracker.budget.dto.BatchBudgetCreateResponse;
 import com.team33.financetracker.budget.dto.NearLimitBudgetDto;
@@ -21,7 +22,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-
 @RestController
 @RequestMapping("/api/budgets")
 public class BudgetController {
@@ -85,6 +85,15 @@ public class BudgetController {
         return ResponseEntity.noContent().build();
     }
 
+    @GetMapping("/user/{userId}/summary")
+    public BudgetPerformanceDTO getBudgetPerformanceSummary(
+            @PathVariable Long userId,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate
+    ) {
+        return budgetService.getBudgetPerformanceSummary(userId, startDate, endDate);
+    }
+}
     @DeleteMapping("/purge")
     public PurgeBudgetResponseDto purgeOldBudgets(@RequestParam int olderThanDays) {
         return budgetService.purgeOldBudgets(olderThanDays);

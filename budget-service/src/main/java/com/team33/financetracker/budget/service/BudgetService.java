@@ -4,6 +4,7 @@ import com.team33.financetracker.budget.dto.BatchBudgetCreateRequest;
 import com.team33.financetracker.budget.dto.BatchBudgetCreateResponse;
 import com.team33.financetracker.budget.dto.BatchBudgetItemRequest;
 import com.team33.financetracker.budget.dto.PurgeBudgetResponseDto;
+import com.team33.financetracker.budget.dto.BudgetPerformanceDTO;
 import com.team33.financetracker.budget.dto.NearLimitBudgetDto;
 import com.team33.financetracker.budget.exception.BadRequestException;
 import com.team33.financetracker.budget.exception.ResourceNotFoundException;
@@ -14,7 +15,10 @@ import com.team33.financetracker.budget.model.BudgetStatus;
 import com.team33.financetracker.budget.repository.BudgetAnalyticsRepository;
 import com.team33.financetracker.budget.repository.BudgetRepository;
 import com.team33.financetracker.budget.repository.UserQueryRepository;
+import com.team33.financetracker.budget.repository.UserLookupRepository;
+import com.team33.financetracker.budget.repository.BudgetPerformanceProjection;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -32,15 +36,18 @@ public interface BudgetService {
     private final BudgetRepository budgetRepository;
     private final UserQueryRepository userQueryRepository;
     private final BudgetAnalyticsRepository budgetAnalyticsRepository;
+    private final UserLookupRepository userLookupRepository;
 
     public BudgetService(
             BudgetRepository budgetRepository,
             UserQueryRepository userQueryRepository,
-            BudgetAnalyticsRepository budgetAnalyticsRepository
+            BudgetAnalyticsRepository budgetAnalyticsRepository,
+            UserLookupRepository userLookupRepository
     ) {
         this.budgetRepository = budgetRepository;
         this.userQueryRepository = userQueryRepository;
         this.budgetAnalyticsRepository = budgetAnalyticsRepository;
+        this.userLookupRepository = userLookupRepository;
     }
 
     Budget createBudget(Budget budget);
@@ -73,6 +80,37 @@ public interface BudgetService {
         budgetRepository.delete(budget);
     }
 
+    @Transactional(readOnly = true)
+    public BudgetPerformanceDTO getBudgetPerformanceSummary(Long userId, LocalDate startDate, LocalDate endDate) {
+        if (startDate.isAfter(endDate)) {
+            throw new BadRequestException("startDate must be on or before endDate");
+        }
+
+        if (!userLookupRepository.existsById(userId)) {
+            throw new ResourceNotFoundException("User not found with id " + userId);
+        }
+
+        BudgetPerformanceProjection summary = budgetRepository.getBudgetPerformanceSummary(userId, startDate, endDate);
+        BigDecimal averageUtilization = summary.getAverageUtilization() == null
+                ? BigDecimal.ZERO
+                : summary.getAverageUtilization().setScale(1, RoundingMode.HALF_UP);
+
+        return new BudgetPerformanceDTO(
+                userId,
+                defaultLong(summary.getTotalBudgets()),
+                defaultDecimal(summary.getTotalBudgeted()),
+                defaultDecimal(summary.getTotalSpent()),
+                averageUtilization.doubleValue(),
+                defaultLong(summary.getExceededCount())
+        );
+    }
+
+    private long defaultLong(Long value) {
+        return value == null ? 0L : value;
+    }
+
+    private BigDecimal defaultDecimal(BigDecimal value) {
+        return value == null ? BigDecimal.ZERO : value;
     @Transactional
     public BatchBudgetCreateResponse createBudgetsBatch(BatchBudgetCreateRequest request) {
         validateBatchRequest(request);
