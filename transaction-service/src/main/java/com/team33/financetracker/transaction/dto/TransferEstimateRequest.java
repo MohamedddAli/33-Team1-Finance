@@ -1,6 +1,5 @@
 package com.team33.financetracker.transaction.dto;
 
-
 public class TransferEstimateRequest {
 
     private Long accountId;
@@ -16,5 +15,5 @@ public class TransferEstimateRequest {
     public void setToAccountId(Long toAccountId) { this.toAccountId = toAccountId; }
 
     public Double getAmount() { return amount; }
-    public void Double(Double amount) { this.amount = amount; }
+    public void setAmount(Double amount) { this.amount = amount; }
 }
