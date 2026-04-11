@@ -2,10 +2,12 @@ package com.team33.financetracker.reporting.controller;
 
 import com.team33.financetracker.reporting.dto.GenerateReportRequest;
 import com.team33.financetracker.reporting.dto.ReportDetailsDto;
+import com.team33.financetracker.reporting.dto.TemplateUsageDto;
 import com.team33.financetracker.reporting.model.ReportType;
 import com.team33.financetracker.reporting.model.SavedReport;
 import com.team33.financetracker.reporting.service.ReportTemplateUsageService;
 import com.team33.financetracker.reporting.service.SavedReportService;
+import com.team33.financetracker.reporting.service.TemplateUsageReportService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -20,15 +22,22 @@ public class SavedReportController {
 
     private final SavedReportService savedReportService;
     private final ReportTemplateUsageService reportTemplateUsageService;
+    private final TemplateUsageReportService templateUsageReportService;
 
-    public SavedReportController(SavedReportService savedReportService,
-                                 ReportTemplateUsageService reportTemplateUsageService) {
+    public SavedReportController(
+            SavedReportService savedReportService,
+            ReportTemplateUsageService reportTemplateUsageService,
+            TemplateUsageReportService templateUsageReportService
+    ) {
         this.savedReportService = savedReportService;
         this.reportTemplateUsageService = reportTemplateUsageService;
+        this.templateUsageReportService = templateUsageReportService;
     }
 
     @GetMapping
-    public List<SavedReport> getAllReports() { return savedReportService.getAllReports(); }
+    public List<SavedReport> getAllReports() {
+        return savedReportService.getAllReports();
+    }
 
     @GetMapping("/{id}")
     public ResponseEntity<SavedReport> getReportById(@PathVariable Long id) {
@@ -42,6 +51,11 @@ public class SavedReportController {
     @GetMapping("/{id}/details")
     public ReportDetailsDto getReportDetails(@PathVariable Long id) {
         return savedReportService.getReportDetails(id);
+    }
+
+    @GetMapping("/templates/top-used")
+    public List<TemplateUsageDto> getTopUsedTemplates(@RequestParam int limit) {
+        return templateUsageReportService.getTopUsedTemplates(limit);
     }
 
     @PostMapping
@@ -69,9 +83,11 @@ public class SavedReportController {
     }
 
     @GetMapping("/search")
-    public List<SavedReport> searchReports(@RequestParam ReportType reportType,
-                                           @RequestParam LocalDate startDate,
-                                           @RequestParam LocalDate endDate) {
+    public List<SavedReport> searchReports(
+            @RequestParam ReportType reportType,
+            @RequestParam LocalDate startDate,
+            @RequestParam LocalDate endDate
+    ) {
         return savedReportService.getReportsByTypeAndDateRange(reportType, startDate, endDate);
     }
 
