@@ -76,6 +76,11 @@ public class TransactionController {
         return ResponseEntity.noContent().build();
     }
 
+    @PutMapping("/{id}/complete")
+    public ResponseEntity<Transaction> completeTransaction(@PathVariable("id") Long id) {
+        return ResponseEntity.ok(transactionService.completeTransaction(id));
+    }
+
     @GetMapping("/{transactionId}/details")
     public ResponseEntity<TransactionDetailsDTO> getTransactionDetails(@PathVariable Long transactionId) {
         return ResponseEntity.ok(transactionService.getTransactionDetails(transactionId));

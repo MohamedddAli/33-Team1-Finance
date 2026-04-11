@@ -2,6 +2,7 @@ package com.team33.financetracker.transaction.service;
 
 import com.team33.financetracker.transaction.dto.SplitDetailsDTO;
 import com.team33.financetracker.transaction.dto.TransactionDetailsDTO;
+import com.team33.financetracker.transaction.dto.TransactionUpdateDTO;
 import com.team33.financetracker.transaction.dto.TransferEstimateDTO;
 import com.team33.financetracker.transaction.model.*;
 import com.team33.financetracker.transaction.repository.TransactionRepository;
@@ -183,7 +184,7 @@ public class TransactionService {
     }
 
     @Transactional
-    public Transaction updateTransaction(Long id, com.team33.financetracker.transaction.dto.TransactionUpdateDTO dto) {
+    public Transaction updateTransaction(Long id, TransactionUpdateDTO dto) {
         Transaction transaction = getTransactionById(id);
         if (dto.getAccountId() != null)      transaction.setAccountId(dto.getAccountId());
         if (dto.getToAccountId() != null)    transaction.setToAccountId(dto.getToAccountId());
@@ -205,5 +206,30 @@ public class TransactionService {
     public void deleteTransaction(Long id) {
         Transaction transaction = getTransactionById(id);
         transactionRepository.delete(transaction);
+    }
+
+    @Transactional
+    public Transaction completeTransaction(Long transactionId) {
+        Transaction transaction = transactionRepository.findById(transactionId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "Transaction not found"));
+
+        if (transaction.getStatus() != TransactionStatus.APPROVED) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Only APPROVED transactions can be completed");
+        }
+
+        transaction.setStatus(TransactionStatus.COMPLETED);
+        transaction.setCompletedAt(LocalDateTime.now());
+
+        transactionRepository.addAmountToMatchingBudget(
+                transaction.getUserId(),
+                transaction.getCategory().name(),
+                transaction.getAmount(),
+                transaction.getTransactionDate().toLocalDate()
+        );
+
+        return transactionRepository.save(transaction);
     }
 }

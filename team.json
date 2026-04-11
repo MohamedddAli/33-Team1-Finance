@@ -16,5 +16,11 @@
     "name": "Omar Ezzat",
     "githubUsername": "omarezzat2011",
     "service": "transaction-service"
+  },
+  {
+    "studentId": "49-9920",
+    "name": "Fady Medhat Maher Zaky",
+    "githubUsername": "fadyyzaky",
+    "service": "transaction-service"
   }
 ]
