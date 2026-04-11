@@ -21,4 +21,11 @@ public interface TransactionRepository extends JpaRepository<Transaction, Long> 
             @Param("startDate") LocalDateTime startDate,
             @Param("endDate") LocalDateTime endDate
     );
+
+    @Query(value = "SELECT role FROM users WHERE id = :userId", nativeQuery = true)
+    String findUserRoleById(@Param("userId") Long userId);
+
+    @Modifying
+    @Query(value = "UPDATE accounts SET balance = balance + :amount WHERE id = :accountId", nativeQuery = true)
+    void updateAccountBalance(@Param("accountId") Long accountId, @Param("amount") Double amount);
 }

@@ -77,4 +77,36 @@ public class TransactionService {
                 endDate.atTime(23, 59, 59)
         );
     }
+
+    @Transactional
+    public Transaction approveTransaction(Long transactionId, Long approverId) {
+        Transaction transaction = transactionRepository.findById(transactionId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Transaction not found"));
+
+        if (transaction.getStatus() != TransactionStatus.PENDING) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Only PENDING transactions can be approved");
+        }
+
+        String role = transactionRepository.findUserRoleById(approverId);
+        if (role == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found");
+        }
+        if (!"ADMIN".equals(role)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "User is not an ADMIN");
+        }
+
+        transaction.setApproverId(approverId);
+        transaction.setStatus(TransactionStatus.APPROVED);
+
+        if (transaction.getType() == TransactionType.INCOME) {
+            transactionRepository.updateAccountBalance(transaction.getAccountId(), transaction.getAmount());
+        } else if (transaction.getType() == TransactionType.EXPENSE) {
+            transactionRepository.updateAccountBalance(transaction.getAccountId(), -transaction.getAmount());
+        } else if (transaction.getType() == TransactionType.TRANSFER) {
+            transactionRepository.updateAccountBalance(transaction.getAccountId(), -transaction.getAmount());
+            transactionRepository.updateAccountBalance(transaction.getToAccountId(), transaction.getAmount());
+        }
+
+        return transactionRepository.save(transaction);
+    }
 }

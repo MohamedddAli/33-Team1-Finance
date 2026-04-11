@@ -54,4 +54,11 @@ public class TransactionController {
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate) {
         return transactionService.searchTransactions(status, startDate, endDate);
     }
+
+    @PutMapping("/{transactionId}/approve")
+    public ResponseEntity<Transaction> approveTransaction(
+            @PathVariable Long transactionId,
+            @RequestParam Long approverId) {
+        return ResponseEntity.ok(transactionService.approveTransaction(transactionId, approverId));
+    }
 }
