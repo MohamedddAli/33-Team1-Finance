@@ -1,5 +1,6 @@
 package com.team33.financetracker.user.service;
 
+import com.team33.financetracker.user.exception.BadRequestException;
 import com.team33.financetracker.user.exception.ResourceNotFoundException;
 import com.team33.financetracker.user.model.FinancialGoal;
 import com.team33.financetracker.user.model.User;
@@ -66,4 +67,18 @@ public class FinancialGoalService {
         financialGoalRepository.delete(goal);
     }
 
+    @Transactional
+    public User setPrimaryGoal(Long userId, Long goalId) {
+        User user = userService.getUserById(userId);
+        FinancialGoal targetGoal = getFinancialGoalById(goalId);
+
+        if (!targetGoal.getUser().getId().equals(userId)) {
+            throw new BadRequestException("Financial goal does not belong to the user with id: " + userId);
+        }
+
+        user.getFinancialGoals().forEach(goal -> goal.setIsPrimary(false));
+        targetGoal.setIsPrimary(true);
+
+        return userService.createUser(user); // Reusing createUser for saving since it's just userRepo.save(user)
+    }
 }
