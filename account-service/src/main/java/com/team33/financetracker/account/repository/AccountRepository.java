@@ -1,6 +1,7 @@
 package com.team33.financetracker.account.repository;
 
 import com.team33.financetracker.account.model.Account;
+import com.team33.financetracker.account.model.AccountStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -11,43 +12,10 @@ import java.util.List;
 @Repository
 public interface AccountRepository extends JpaRepository<Account, Long> {
 
-    // S2-F9
-    @Query(value = """
-        SELECT DISTINCT a.* FROM accounts a
-        JOIN account_statements s ON s.account_id = a.id
-        WHERE s.expiry_date < CURRENT_DATE
-        """, nativeQuery = true)
-    List<Account> findAccountsWithExpiredStatements();
-    // S2-F8
-    @Query(value = """
-        SELECT COUNT(*) FROM users
-        WHERE id = :userId AND role = 'ADMIN'
-        """, nativeQuery = true)
-    Long countAdminUsers(@Param("userId") Long userId);
+    // S2-F1
+    List<Account> findByStatusAndBalanceBetweenOrderByBalanceDesc(
+        AccountStatus status, Double minBalance, Double maxBalance);
 
-    @Query(value = """
-        SELECT COUNT(*) FROM users
-        WHERE id = :userId
-        """, nativeQuery = true)
-    Long countUsersById(@Param("userId") Long userId);
-    // S2-F4
-    @Query(value = """
-        SELECT COUNT(*) FROM transactions
-        WHERE account_id = :accountId
-          AND status = 'PENDING'
-        """, nativeQuery = true)
-    Long countPendingTransactions(@Param("accountId") Long accountId);
-    // S2-F5
-    @Query(value = """
-        SELECT * FROM accounts
-        WHERE account_details ->> :key = :value
-        AND (:status IS NULL OR status = :status)
-        """, nativeQuery = true)
-    List<Account> findByDetailField(
-            @Param("key") String key,
-            @Param("value") String value,
-            @Param("status") String status
-    );
     // S2-F3
     @Query(value = """
         SELECT
@@ -60,17 +28,53 @@ public interface AccountRepository extends JpaRepository<Account, Long> {
           AND CAST(t.transaction_date AS date) BETWEEN :startDate AND :endDate
         """, nativeQuery = true)
     Object[] getTransactionSummary(
-            @Param("accountId") Long accountId,
-            @Param("startDate") LocalDate startDate,
-            @Param("endDate") LocalDate endDate
+        @Param("accountId") Long accountId,
+        @Param("startDate") LocalDate startDate,
+        @Param("endDate") LocalDate endDate
     );
-    @Query(nativeQuery = true, value = "SELECT id, name, balance FROM accounts ORDER BY balance DESC LIMIT :limit")
-    List<Object[]> findTopBalanceAccounts(int limit);
-    // For Feature 1: Search
-    List<Account> findByStatusAndBalanceBetweenOrderByBalanceDesc(AccountStatus status, Double min, Double max);
 
-    // For Feature 2: Report
+    // S2-F4
+    @Query(value = """
+        SELECT COUNT(*) FROM transactions
+        WHERE account_id = :accountId
+          AND status = 'PENDING'
+        """, nativeQuery = true)
+    Long countPendingTransactions(@Param("accountId") Long accountId);
+
+    // S2-F5
+    @Query(value = """
+        SELECT * FROM accounts
+        WHERE account_details ->> :key = :value
+        AND (:status IS NULL OR status = :status)
+        """, nativeQuery = true)
+    List<Account> findByDetailField(
+        @Param("key") String key,
+        @Param("value") String value,
+        @Param("status") String status
+    );
+
+    // S2-F6
     @Query(nativeQuery = true, value = "SELECT id, name, balance FROM accounts ORDER BY balance DESC LIMIT :limit")
     List<Object[]> findTopBalanceAccounts(int limit);
-    List<Account> findByStatusAndBalanceBetweenOrderByBalanceDesc(AccountStatus status, Double minBalance, Double maxBalance);
+
+    // S2-F8
+    @Query(value = """
+        SELECT COUNT(*) FROM users
+        WHERE id = :userId AND role = 'ADMIN'
+        """, nativeQuery = true)
+    Long countAdminUsers(@Param("userId") Long userId);
+
+    @Query(value = """
+        SELECT COUNT(*) FROM users
+        WHERE id = :userId
+        """, nativeQuery = true)
+    Long countUsersById(@Param("userId") Long userId);
+
+    // S2-F9
+    @Query(value = """
+        SELECT DISTINCT a.* FROM accounts a
+        JOIN account_statements s ON s.account_id = a.id
+        WHERE s.expiry_date < CURRENT_DATE
+        """, nativeQuery = true)
+    List<Account> findAccountsWithExpiredStatements();
 }
