@@ -1,5 +1,6 @@
 package com.team33.financetracker.account.controller;
 
+import com.team33.financetracker.account.dto.VerifyStatementRequest;
 import com.team33.financetracker.account.dto.RateAccountRequest;
 import com.team33.financetracker.account.dto.FreezeAccountRequest;
 import com.team33.financetracker.account.dto.AccountSummaryDTO;
@@ -94,6 +95,14 @@ public class AccountController {
         accountService.deleteAccount(id);
     }
 
+    // S2-F8
+    @PutMapping("/{accountId}/statements/{statementId}/verify")
+    public ResponseEntity<Account> verifyStatement(
+            @PathVariable Long accountId,
+            @PathVariable Long statementId,
+            @RequestBody VerifyStatementRequest request) {
+        return ResponseEntity.ok(accountService.verifyStatement(
+                accountId, statementId, request.getVerifiedBy()));
     // S2-F7
     @PostMapping("/{id}/rate")
     public ResponseEntity<Void> rateAccount(
