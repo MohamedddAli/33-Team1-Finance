@@ -10,6 +10,8 @@ import java.util.List;
 @Repository
 public interface AccountRepository extends JpaRepository<Account, Long> {
 
+    @Query(nativeQuery = true, value = "SELECT id, name, balance FROM accounts ORDER BY balance DESC LIMIT :limit")
+    List<Object[]> findTopBalanceAccounts(int limit);
     // For Feature 1: Search
     List<Account> findByStatusAndBalanceBetweenOrderByBalanceDesc(AccountStatus status, Double min, Double max);
 

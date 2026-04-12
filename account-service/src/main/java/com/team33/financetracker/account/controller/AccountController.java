@@ -6,6 +6,8 @@ import com.team33.financetracker.account.service.AccountService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
 import java.util.List;
 import java.util.Map;
 
@@ -16,6 +18,7 @@ public class AccountController {
     @Autowired
     private AccountService accountService;
 
+    // Feature 2: Top Balance Report
     // 1. SEARCH (Move to top)
     @GetMapping("/search")
     public ResponseEntity<?> searchAccounts(
@@ -35,6 +38,11 @@ public class AccountController {
         return ResponseEntity.ok(accountService.getTopAccounts(limit));
     }
 
+    // Baseline CRUD: Create Account (Needed for testing)
+    @PostMapping
+    public ResponseEntity<Account> createAccount(@RequestBody Account account) {
+        return ResponseEntity.ok(accountService.createAccount(account));
+    }
     // 3. BASELINE CRUD (POST)
     @PostMapping
     public Account create(@RequestBody Account account) {
