@@ -12,8 +12,6 @@ import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.RequestBody;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -35,11 +33,6 @@ public class UserController {
     @GetMapping
     public List<User> getAllUsers() {
         return userService.getAllUsers();
-    }
-
-    @GetMapping("/preferences/currency")
-    public List<User> getUsersByCurrency(@RequestParam String currency, @RequestParam int minTransactions) {
-        return userService.getUsersByCurrencyAndMinTransactions(currency, minTransactions);
     }
 
     @GetMapping("/{id}")
@@ -115,5 +108,10 @@ public class UserController {
     public ResponseEntity<List<User>> searchUsers(@RequestParam(required = false) String name, @RequestParam(required = false) String email, @RequestParam(required = false) String role) {
         List<User> users = userService.searchUsers(name, email, role);
         return ResponseEntity.ok(users);
+    }
+
+    @GetMapping("/preferences/currency")
+    public List<User> getUsersByCurrency(@RequestParam String currency, @RequestParam int minTransactions) {
+        return userService.getUsersByCurrencyAndMinTransactions(currency, minTransactions);
     }
 }

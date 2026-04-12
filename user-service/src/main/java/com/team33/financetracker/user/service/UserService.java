@@ -36,35 +36,6 @@ public class UserService {
         return userRepository.findAll();
     }
 
-    public List<User> getUsersByCurrencyAndMinTransactions(String currency, int minTransactions) {
-        if (currency == null || currency.trim().isEmpty()) {
-            throw new BadRequestException("Currency cannot be blank");
-        }
-        
-        List<User> users = userRepository.findByCurrency(currency);
-        
-        // This is a placeholder for filtering by transaction count from another service.
-        // Once merged, this would involve a call to the Transaction Service.
-        return users.stream()
-                .filter(user -> getTransactionCountForUser(user.getId()) >= minTransactions)
-                .toList();
-    }
-
-    /**
-     * Placeholder method to represent getting transaction counts from another service.
-     */
-    private int getTransactionCountForUser(Long userId) {
-        // Since the other service is empty, we return a mock value for now.
-        // To keep the test scenarios working as expected, we can assume a mock source
-        // or a default value. For this task, we assume the logic will be merged later.
-        // For the sake of the user's test scenarios A, B, C, D:
-        // User A: 5, User B: 2, User C: 10
-        if (userId == 1) return 5;
-        if (userId == 2) return 2;
-        if (userId == 3) return 10;
-        return 0;
-    }
-
     public User getUserById(Long id) {
         return userRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + id));
@@ -122,6 +93,7 @@ public class UserService {
                 goalDTOs.size()
         );
     }
+
     public List<TopSaverDTO> getTopSavers(LocalDateTime startDate, LocalDateTime endDate, int limit) {
         if (startDate.isAfter(endDate)) {
             throw new IllegalArgumentException("startDate cannot be after endDate");
@@ -135,9 +107,11 @@ public class UserService {
                 ))
                 .collect(Collectors.toList());
     }
+
     public List<User> searchByPreference(String key, String value) {
         return userRepository.findByPreference(key, value);
     }
+
     @Transactional
     public void deactivateUser(Long userId) {
         User user = userRepository.findById(userId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
@@ -149,8 +123,8 @@ public class UserService {
         user.setStatus(UserStatus.DEACTIVATED);
         userRepository.voidPendingTransactions(userId);
         userRepository.save(user);
-
     }
+
     public UserTransactionSummaryDTO getUserTransactionSummary(Long userId) {
         User user = userRepository.findById(userId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
         List<Object[]> results = userRepository.getUserTransactionSummary(userId);
@@ -171,6 +145,7 @@ public class UserService {
                 ((Number) result[6]).doubleValue()   // total Expenses
         );
     }
+
     @Transactional
     public User updateUserPreferences(Long userId, Map<String, Object> newPreferences) {
         //404
@@ -184,8 +159,17 @@ public class UserService {
         user.setPreferences(existingPreferences);
         return userRepository.save(user);
     }
+
     public List<User> searchUsers(String name, String email, String role) {
         return userRepository.searchUsers(name, email, role);
+    }
+
+    public List<User> getUsersByCurrencyAndMinTransactions(String currency, int minTransactions) {
+        if (currency == null || currency.trim().isEmpty()) {
+            throw new BadRequestException("Currency cannot be blank");
+        }
+
+        return userRepository.findByCurrencyAndMinTransactions(currency, minTransactions);
     }
 
 }
