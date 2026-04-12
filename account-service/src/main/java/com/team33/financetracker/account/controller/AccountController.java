@@ -92,6 +92,13 @@ public class AccountController {
         accountService.deleteAccount(id);
     }
 
+    // S2-F5
+    @GetMapping("/details/search")
+    public ResponseEntity<List<Account>> filterByDetailField(
+            @RequestParam String key,
+            @RequestParam String value,
+            @RequestParam(required = false) String status) {
+        return ResponseEntity.ok(accountService.filterByDetailField(key, value, status));
     // S2-F3
     @GetMapping("/{id}/summary")
     public ResponseEntity<AccountSummaryDTO> getTransactionSummary(

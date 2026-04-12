@@ -12,6 +12,17 @@ import java.util.List;
 @Repository
 public interface AccountRepository extends JpaRepository<Account, Long> {
 
+    // S2-F5
+    @Query(value = """
+        SELECT * FROM accounts
+        WHERE account_details ->> :key = :value
+        AND (:status IS NULL OR status = :status)
+        """, nativeQuery = true)
+    List<Account> findByDetailField(
+            @Param("key") String key,
+            @Param("value") String value,
+            @Param("status") String status
+    );
     // S2-F3
     @Query(value = """
         SELECT

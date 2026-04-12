@@ -69,6 +69,10 @@ public class AccountService {
         accountRepository.deleteById(id);
     }
 
+    // S2-F5
+    public List<Account> filterByDetailField(String key, String value, String status) {
+        return accountRepository.findByDetailField(key, value, status);
+    }
     // S2-F3
     public AccountSummaryDTO getTransactionSummary(Long accountId, LocalDate startDate, LocalDate endDate) {
         Account account = accountRepository.findById(accountId)
