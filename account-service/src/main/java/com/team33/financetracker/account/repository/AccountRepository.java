@@ -11,6 +11,13 @@ import java.util.List;
 @Repository
 public interface AccountRepository extends JpaRepository<Account, Long> {
 
+    // S2-F9
+    @Query(value = """
+        SELECT DISTINCT a.* FROM accounts a
+        JOIN account_statements s ON s.account_id = a.id
+        WHERE s.expiry_date < CURRENT_DATE
+        """, nativeQuery = true)
+    List<Account> findAccountsWithExpiredStatements();
     // S2-F8
     @Query(value = """
         SELECT COUNT(*) FROM users

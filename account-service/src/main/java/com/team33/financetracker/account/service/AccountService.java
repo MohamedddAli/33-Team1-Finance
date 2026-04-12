@@ -1,5 +1,8 @@
 package com.team33.financetracker.account.service;
 
+import com.team33.financetracker.account.dto.AccountStatementAlertDTO;
+import com.team33.financetracker.account.model.Account;
+import com.team33.financetracker.account.model.AccountStatement;
 import com.team33.financetracker.account.dto.AccountSummaryDTO;
 import com.team33.financetracker.account.dto.TopAccountDTO;
 import com.team33.financetracker.account.model.AccountStatus;
@@ -11,6 +14,11 @@ import com.team33.financetracker.account.repository.AccountStatementRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.stream.Collectors;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 import java.time.LocalDate;
@@ -81,6 +89,30 @@ public class AccountService {
         accountRepository.deleteById(id);
     }
 
+    // S2-F9
+    public List<AccountStatementAlertDTO> getAccountsWithExpiredStatements() {
+        List<Account> accounts = accountRepository.findAccountsWithExpiredStatements();
+        List<AccountStatementAlertDTO> result = new ArrayList<>();
+
+        for (Account account : accounts) {
+            List<AccountStatement> expiredStatements = account.getAccountStatements()
+                    .stream()
+                    .filter(s -> s.getExpiryDate() != null &&
+                            s.getExpiryDate().isBefore(LocalDate.now()))
+                    .collect(Collectors.toList());
+
+            if (!expiredStatements.isEmpty()) {
+                result.add(new AccountStatementAlertDTO(
+                        account.getId(),
+                        account.getName(),
+                        account.getStatus().toString(),
+                        expiredStatements,
+                        expiredStatements.size()
+                ));
+            }
+        }
+        return result;
+    }
     // S2-F8
     @Transactional
     public Account verifyStatement(Long accountId, Long statementId, Long verifiedBy) {

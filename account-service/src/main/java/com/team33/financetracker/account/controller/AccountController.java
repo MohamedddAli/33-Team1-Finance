@@ -1,5 +1,6 @@
 package com.team33.financetracker.account.controller;
 
+import com.team33.financetracker.account.dto.AccountStatementAlertDTO;
 import com.team33.financetracker.account.dto.VerifyStatementRequest;
 import com.team33.financetracker.account.dto.RateAccountRequest;
 import com.team33.financetracker.account.dto.FreezeAccountRequest;
@@ -95,6 +96,10 @@ public class AccountController {
         accountService.deleteAccount(id);
     }
 
+    // S2-F9
+    @GetMapping("/statements/expired")
+    public ResponseEntity<List<AccountStatementAlertDTO>> getAccountsWithExpiredStatements() {
+        return ResponseEntity.ok(accountService.getAccountsWithExpiredStatements());
     // S2-F8
     @PutMapping("/{accountId}/statements/{statementId}/verify")
     public ResponseEntity<Account> verifyStatement(
