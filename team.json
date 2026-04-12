@@ -3,6 +3,84 @@
     "studentId": "55-3116",
     "name": "Mohamed Amr Aly Sabry",
     "githubUsername": "MohamedddAli",
-    "service": "your-assigned-service"
+    "service": "user-service"
+  },
+  {
+    "studentId": "55-1856",
+    "name": "Adham Bassem",
+    "githubUsername": "Adhamm03",
+    "service": "transaction-service"
+  },
+  {
+    "studentId": "55-4315",
+    "name": "Omar Ezzat",
+    "githubUsername": "omarezzat2011",
+    "service": "transaction-service"
+  },
+  {
+    "studentId": "49-9920",
+    "name": "Fady Medhat Maher Zaky",
+    "githubUsername": "fadyyzaky",
+    "service": "transaction-service"
+  },
+  {
+    "studentId": "43-14182",
+    "name": "Ahmed Taha",
+    "githubUsername": "ahmadtahagad",
+    "service": "reporting-service"
+  },
+  {
+    "studentId": "49-7070",
+    "name": "Hamza Elhadidy",
+    "githubUsername": "hamzaelhadidy545",
+    "service": "reporting-service"
+  },
+  {
+    "studentId": "55-1553",
+    "name": "Ahmed Amr",
+    "githubUsername": "ahmedelhelbawy1",
+    "service": "budget-service"
+  },
+  {
+    "studentId": "55-5418",
+    "name": "Abdallah Khaled",
+    "githubUsername": "Gando1354",
+    "service": "budget-service"
+  },
+  {
+    "studentId": "55-4065",
+    "name": "Ahmed Mohamed",
+    "githubUsername": "ahmedsalah75",
+    "service": "account-service"
+  },
+  {
+    "studentId": "52-9333",
+    "name": "Ahmed Khalil Abouzeid",
+    "githubUsername": "Bat2002",
+    "service": "reporting-service"
+  },
+  {
+    "studentId": "55-4012",
+    "name": "George Medhat",
+    "githubUsername": "gmedhat42",
+    "service": "account-service"
+  },
+  {
+    "studentId": "55-2040",
+    "name": "Abdelrahman Ahmed",
+    "githubUsername": "abdelrahmanabdelkaderr",
+    "service": "account-service"
+  },
+  {
+    "studentId": "55-17397",
+    "name": "Kareem Khalid Radwan",
+    "githubUsername": "kareemkr",
+    "service": "budget-service"
+  },
+  {
+    "studentId": "52-1613",
+    "name": "Haya Wael Ahmed",
+    "githubUsername": "hayawaell",
+    "service": "user-service"
   }
 ]

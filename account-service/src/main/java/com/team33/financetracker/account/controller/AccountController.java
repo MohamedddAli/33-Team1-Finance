@@ -5,6 +5,7 @@ import com.team33.financetracker.account.dto.VerifyStatementRequest;
 import com.team33.financetracker.account.dto.RateAccountRequest;
 import com.team33.financetracker.account.dto.FreezeAccountRequest;
 import com.team33.financetracker.account.dto.AccountSummaryDTO;
+import com.team33.financetracker.account.dto.RateAccountRequest;
 import com.team33.financetracker.account.model.Account;
 import com.team33.financetracker.account.model.AccountStatus;
 import com.team33.financetracker.account.service.AccountService;
@@ -51,12 +52,13 @@ public class AccountController {
         return ResponseEntity.ok(accountService.createAccount(account));
     }
     // 3. BASELINE CRUD (POST)
+    // CRUD: Create
     @PostMapping
     public Account create(@RequestBody Account account) {
         return accountService.createAccount(account);
     }
 
-    // 4. BASELINE CRUD (GET ALL)
+    // CRUD: Read All
     @GetMapping
     public List<Account> getAll() {
         return accountService.getAllAccounts();
@@ -75,22 +77,13 @@ public class AccountController {
         }
     }
 
+    // CRUD: Read One
     @GetMapping("/{id}")
     public Account getById(@PathVariable Long id) {
         return accountService.getAccountById(id);
     }
 
-    // 6. UPDATE JSONB
-    @PutMapping("/{id}/details")
-    public ResponseEntity<?> updateDetails(@PathVariable Long id, @RequestBody Map<String, Object> details) {
-        try {
-            return ResponseEntity.ok(accountService.updateAccountDetails(id, details));
-        } catch (RuntimeException e) {
-            return ResponseEntity.status(404).body(e.getMessage());
-        }
-    }
-
-    // 7. DELETE
+    // CRUD: Delete
     @DeleteMapping("/{id}")
     public void delete(@PathVariable Long id) {
         accountService.deleteAccount(id);

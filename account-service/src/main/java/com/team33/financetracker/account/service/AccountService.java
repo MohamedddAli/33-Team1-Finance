@@ -28,9 +28,10 @@ import java.util.List;
 import java.util.Map;
 import org.springframework.web.server.ResponseStatusException;
 import java.time.LocalDate;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 import java.util.List;
 import java.util.Map;
-import java.util.HashMap;
 
 @Service
 public class AccountService {
@@ -63,19 +64,18 @@ public class AccountService {
     }
 
     // Feature 2: Top Report
+    // Feature 2: Top Balance Report
     public List<TopAccountDTO> getTopAccounts(int limit) {
         return accountRepository.findTopBalanceAccounts(limit).stream()
-                .map(row -> new TopAccountDTO(((Number) row[0]).longValue(), (String) row[1], (Double) row[2]))
-                .toList();
+                .map(row -> new TopAccountDTO(
+                        ((Number) row[0]).longValue(),
+                        (String) row[1],
+                        (Double) row[2]
+                )).toList();
     }
 
-    // Feature 3: JSONB Update
-    public Account updateAccountDetails(Long id, Map<String, Object> newDetails) {
-        Account account = accountRepository.findById(id).orElseThrow(() -> new RuntimeException("Not found"));
-        Map<String, Object> existing = account.getAccountDetails();
-        if (existing == null) existing = new HashMap<>();
-        existing.putAll(newDetails);
-        account.setAccountDetails(existing);
+    // 1. CREATE
+    public Account createAccount(Account account) {
         return accountRepository.save(account);
     }
 
@@ -130,6 +130,24 @@ public class AccountService {
     }
     // S2-F3
     public AccountSummaryDTO getTransactionSummary(Long accountId, LocalDate startDate, LocalDate endDate) {
+    // READ ALL
+    public List<Account> getAllAccounts() {
+        return accountRepository.findAll();
+    }
+
+    // READ ONE
+    public Account getAccountById(Long id) {
+        return accountRepository.findById(id).orElse(null);
+    }
+
+    // DELETE
+    public void deleteAccount(Long id) {
+        accountRepository.deleteById(id);
+    }
+
+    // S2-F7
+    @Transactional
+    public void rateAccount(Long accountId, Long statementId, Integer rating) {
         Account account = accountRepository.findById(accountId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
                         "Account not found with id: " + accountId));
