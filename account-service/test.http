@@ -1,0 +1,28 @@
+### Create Account for F4 test
+POST http://localhost:8080/api/accounts
+Content-Type: application/json
+
+{
+  "userId": 1,
+  "name": "Test Account",
+  "type": "CHECKING",
+  "currency": "EGP",
+  "balance": 5000.0,
+  "status": "ACTIVE"
+}
+
+### Freeze Account (should return 200)
+PUT http://localhost:8080/api/accounts/1/freeze
+Content-Type: application/json
+
+{
+  "status": "FROZEN"
+}
+
+### Test 404
+PUT http://localhost:8080/api/accounts/999/freeze
+Content-Type: application/json
+
+{
+  "status": "FROZEN"
+}
