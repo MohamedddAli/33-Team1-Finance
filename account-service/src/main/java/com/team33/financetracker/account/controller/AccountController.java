@@ -1,5 +1,6 @@
 package com.team33.financetracker.account.controller;
 
+import com.team33.financetracker.account.dto.RateAccountRequest;
 import com.team33.financetracker.account.dto.FreezeAccountRequest;
 import com.team33.financetracker.account.dto.AccountSummaryDTO;
 import com.team33.financetracker.account.model.Account;
@@ -93,6 +94,13 @@ public class AccountController {
         accountService.deleteAccount(id);
     }
 
+    // S2-F7
+    @PostMapping("/{id}/rate")
+    public ResponseEntity<Void> rateAccount(
+            @PathVariable Long id,
+            @RequestBody RateAccountRequest request) {
+        accountService.rateAccount(id, request.getStatementId(), request.getRating());
+        return ResponseEntity.ok().build();
     // S2-F4
     @PutMapping("/{id}/freeze")
     public ResponseEntity<Void> freezeAccount(
