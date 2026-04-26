@@ -2,9 +2,11 @@ package com.team33.financetracker.budget.service;
 
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
 
+import com.team33.financetracker.budget.cache.RedisCacheService;
 import com.team33.financetracker.budget.dto.BatchBudgetCreateRequest;
 import com.team33.financetracker.budget.dto.BatchBudgetCreateResponse;
 import com.team33.financetracker.budget.dto.BatchBudgetItemRequest;
+import com.team33.financetracker.budget.dto.BudgetAnalyticsDTO;
 import com.team33.financetracker.budget.dto.BudgetPerformanceDTO;
 import com.team33.financetracker.budget.dto.NearLimitBudgetDto;
 import com.team33.financetracker.budget.dto.OverspentBudgetDTO;
@@ -15,22 +17,30 @@ import com.team33.financetracker.budget.model.Budget;
 import com.team33.financetracker.budget.model.BudgetCategory;
 import com.team33.financetracker.budget.model.BudgetPeriod;
 import com.team33.financetracker.budget.model.BudgetStatus;
+import com.team33.financetracker.budget.observer.BudgetEventPublisher;
+import com.team33.financetracker.budget.repository.BudgetAnalyticsTotalsProjection;
 import com.team33.financetracker.budget.repository.BudgetAnalyticsRepository;
+import com.team33.financetracker.budget.repository.BudgetGroupCountProjection;
 import com.team33.financetracker.budget.repository.BudgetPerformanceProjection;
 import com.team33.financetracker.budget.repository.BudgetRepository;
 import com.team33.financetracker.budget.repository.OverspentBudgetProjection;
 import com.team33.financetracker.budget.repository.UserLookupRepository;
 import com.team33.financetracker.budget.repository.UserQueryRepository;
+import com.team33.financetracker.budget.security.CurrentUserProvider;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
@@ -39,11 +49,46 @@ import org.springframework.web.server.ResponseStatusException;
 public class BudgetServiceImpl implements BudgetService {
 
     private static final Set<String> SUPPORTED_METADATA_OPERATORS = Set.of("eq", "gt", "lt");
+    private static final Duration BUDGET_DETAIL_CACHE_TTL = Duration.ofMinutes(15);
+    private static final Duration FEATURE_CACHE_TTL = Duration.ofMinutes(10);
+    private static final String ACTION_BUDGET_CREATED = "BUDGET_CREATED";
+    private static final String ACTION_BUDGET_UPDATED = "BUDGET_UPDATED";
+    private static final String ACTION_BUDGET_DELETED = "BUDGET_DELETED";
+    private static final String ACTION_METADATA_UPDATED = "METADATA_UPDATED";
+    private static final String ACTION_BATCH_CREATED = "BATCH_CREATED";
+    private static final String ACTION_PURGED = "PURGED";
+    private static final String ACTION_ANALYTICS_VIEWED = "ANALYTICS_VIEWED";
 
     private final BudgetRepository budgetRepository;
     private final UserQueryRepository userQueryRepository;
     private final BudgetAnalyticsRepository budgetAnalyticsRepository;
     private final UserLookupRepository userLookupRepository;
+    private final BudgetEventPublisher budgetEventPublisher;
+    private final RedisCacheService redisCacheService;
+    private final CurrentUserProvider currentUserProvider;
+    private final boolean enforceAuthorization;
+
+    @Autowired
+    public BudgetServiceImpl(
+            BudgetRepository budgetRepository,
+            UserQueryRepository userQueryRepository,
+            BudgetAnalyticsRepository budgetAnalyticsRepository,
+            UserLookupRepository userLookupRepository,
+            BudgetEventPublisher budgetEventPublisher,
+            RedisCacheService redisCacheService,
+            CurrentUserProvider currentUserProvider
+    ) {
+        this(
+                budgetRepository,
+                userQueryRepository,
+                budgetAnalyticsRepository,
+                userLookupRepository,
+                budgetEventPublisher,
+                redisCacheService,
+                currentUserProvider,
+                true
+        );
+    }
 
     public BudgetServiceImpl(
             BudgetRepository budgetRepository,
@@ -51,10 +96,36 @@ public class BudgetServiceImpl implements BudgetService {
             BudgetAnalyticsRepository budgetAnalyticsRepository,
             UserLookupRepository userLookupRepository
     ) {
+        this(
+                budgetRepository,
+                userQueryRepository,
+                budgetAnalyticsRepository,
+                userLookupRepository,
+                null,
+                null,
+                null,
+                false
+        );
+    }
+
+    private BudgetServiceImpl(
+            BudgetRepository budgetRepository,
+            UserQueryRepository userQueryRepository,
+            BudgetAnalyticsRepository budgetAnalyticsRepository,
+            UserLookupRepository userLookupRepository,
+            BudgetEventPublisher budgetEventPublisher,
+            RedisCacheService redisCacheService,
+            CurrentUserProvider currentUserProvider,
+            boolean enforceAuthorization
+    ) {
         this.budgetRepository = budgetRepository;
         this.userQueryRepository = userQueryRepository;
         this.budgetAnalyticsRepository = budgetAnalyticsRepository;
         this.userLookupRepository = userLookupRepository;
+        this.budgetEventPublisher = budgetEventPublisher;
+        this.redisCacheService = redisCacheService;
+        this.currentUserProvider = currentUserProvider;
+        this.enforceAuthorization = enforceAuthorization;
     }
 
     @Override
@@ -66,7 +137,15 @@ public class BudgetServiceImpl implements BudgetService {
     @Override
     @Transactional(readOnly = true)
     public Budget getBudgetById(Long id) {
-        return findBudgetOrThrow(id);
+        String cacheKey = RedisCacheService.BUDGET_DETAIL_PREFIX + id;
+        Budget cachedBudget = cacheGet(cacheKey, Budget.class);
+        if (cachedBudget != null) {
+            return cachedBudget;
+        }
+
+        Budget budget = findBudgetOrThrow(id);
+        cachePut(cacheKey, budget, BUDGET_DETAIL_CACHE_TTL);
+        return budget;
     }
 
     @Override
@@ -77,7 +156,10 @@ public class BudgetServiceImpl implements BudgetService {
             budget.setSpentAmount(0.0);
         }
         budget.setMetadata(defaultMetadata(budget.getMetadata()));
-        return budgetRepository.save(budget);
+        Budget savedBudget = budgetRepository.save(budget);
+        notifyBudgetEvent(ACTION_BUDGET_CREATED, budgetDetails(savedBudget));
+        invalidateAfterBudgetWrite(savedBudget.getId());
+        return savedBudget;
     }
 
     @Override
@@ -94,7 +176,10 @@ public class BudgetServiceImpl implements BudgetService {
         existingBudget.setEndDate(budget.getEndDate());
         existingBudget.setStatus(budget.getStatus());
         existingBudget.setMetadata(defaultMetadata(budget.getMetadata()));
-        return budgetRepository.save(existingBudget);
+        Budget savedBudget = budgetRepository.save(existingBudget);
+        notifyBudgetEvent(ACTION_BUDGET_UPDATED, budgetDetails(savedBudget));
+        invalidateAfterBudgetWrite(savedBudget.getId());
+        return savedBudget;
     }
 
     @Override
@@ -102,6 +187,8 @@ public class BudgetServiceImpl implements BudgetService {
     public void deleteBudget(Long id) {
         Budget budget = findBudgetOrThrow(id);
         budgetRepository.delete(budget);
+        notifyBudgetEvent(ACTION_BUDGET_DELETED, budgetDetails(budget));
+        invalidateAfterBudgetWrite(id);
     }
 
     @Override
@@ -132,6 +219,12 @@ public class BudgetServiceImpl implements BudgetService {
         }
 
         List<Budget> createdBudgets = budgetRepository.saveAll(budgetsToCreate);
+        notifyBudgetEvent(ACTION_BATCH_CREATED, Map.of(
+                "userId", userId,
+                "createdCount", createdBudgets.size(),
+                "budgetIds", createdBudgets.stream().map(Budget::getId).toList()
+        ));
+        invalidateAllFeatureCaches();
         return new BatchBudgetCreateResponse(createdBudgets.size());
     }
 
@@ -180,9 +273,21 @@ public class BudgetServiceImpl implements BudgetService {
             throw new BadRequestException("minOverspend must be zero or greater");
         }
 
-        return budgetRepository.findOverspentBudgets(minOverspend, warningNotSent).stream()
+        String cacheKey = cacheKey(
+                RedisCacheService.S4_F9_PREFIX,
+                "minOverspend=" + minOverspend.stripTrailingZeros().toPlainString()
+                        + "|warningNotSent=" + warningNotSent
+        );
+        OverspentBudgetDTO[] cachedBudgets = cacheGet(cacheKey, OverspentBudgetDTO[].class);
+        if (cachedBudgets != null) {
+            return Arrays.asList(cachedBudgets);
+        }
+
+        List<OverspentBudgetDTO> overspentBudgets = budgetRepository.findOverspentBudgets(minOverspend, warningNotSent).stream()
                 .map(this::mapOverspentBudget)
                 .toList();
+        cachePut(cacheKey, overspentBudgets, FEATURE_CACHE_TTL);
+        return overspentBudgets;
     }
 
     @Override
@@ -194,23 +299,97 @@ public class BudgetServiceImpl implements BudgetService {
         if (startDate.isAfter(endDate)) {
             throw new BadRequestException("startDate must be on or before endDate");
         }
+        requireOwnerOrAdmin(userId);
         if (!userLookupRepository.existsById(userId)) {
             throw new ResourceNotFoundException("User not found with id " + userId);
         }
 
+        String cacheKey = cacheKey(
+                RedisCacheService.S4_F8_PREFIX,
+                "userId=" + userId + "|startDate=" + startDate + "|endDate=" + endDate
+        );
+        BudgetPerformanceDTO cachedSummary = cacheGet(cacheKey, BudgetPerformanceDTO.class);
+        if (cachedSummary != null) {
+            return cachedSummary;
+        }
+
         BudgetPerformanceProjection summary = budgetRepository.getBudgetPerformanceSummary(userId, startDate, endDate);
-        BigDecimal averageUtilization = summary.getAverageUtilization() == null
+        BigDecimal averageUtilization = summary == null || summary.getAverageUtilization() == null
                 ? BigDecimal.ZERO
                 : summary.getAverageUtilization().setScale(1, RoundingMode.HALF_UP);
 
-        return new BudgetPerformanceDTO(
+        BudgetPerformanceDTO performanceSummary = BudgetPerformanceDTO.builder()
+                .userId(userId)
+                .totalBudgets(summary == null ? 0L : defaultLong(summary.getTotalBudgets()))
+                .totalBudgeted(summary == null ? BigDecimal.ZERO : defaultDecimal(summary.getTotalBudgeted()))
+                .totalSpent(summary == null ? BigDecimal.ZERO : defaultDecimal(summary.getTotalSpent()))
+                .averageUtilization(averageUtilization.doubleValue())
+                .exceededCount(summary == null ? 0L : defaultLong(summary.getExceededCount()))
+                .build();
+        cachePut(cacheKey, performanceSummary, FEATURE_CACHE_TTL);
+        return performanceSummary;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public BudgetAnalyticsDTO getBudgetAnalytics(LocalDate startDate, LocalDate endDate, Long userId) {
+        if (startDate == null || endDate == null) {
+            throw new BadRequestException("startDate and endDate are required");
+        }
+        if (startDate.isAfter(endDate)) {
+            throw new BadRequestException("startDate must be on or before endDate");
+        }
+
+        Long requestedByUserId = currentUserIdOrNull();
+        String requesterRole = currentUserRoleOrNull();
+        boolean globalReport = userId == null;
+        boolean adminView = "ADMIN".equalsIgnoreCase(requesterRole);
+
+        if (globalReport) {
+            requireAdmin();
+        } else {
+            if (!budgetRepository.existsUserById(userId)) {
+                throw new ResourceNotFoundException("User not found with id " + userId);
+            }
+            requireOwnerOrAdmin(userId);
+        }
+
+        LocalDateTime start = startDate.atStartOfDay();
+        LocalDateTime end = endDate.atTime(23, 59, 59, 999_999_999);
+        notifyBudgetEvent(ACTION_ANALYTICS_VIEWED, analyticsEventDetails(
+                startDate,
+                endDate,
                 userId,
-                defaultLong(summary.getTotalBudgets()),
-                defaultDecimal(summary.getTotalBudgeted()),
-                defaultDecimal(summary.getTotalSpent()),
-                averageUtilization.doubleValue(),
-                defaultLong(summary.getExceededCount())
+                requestedByUserId,
+                adminView,
+                globalReport
+        ));
+
+        String cacheKey = cacheKey(
+                RedisCacheService.S4_F10_PREFIX,
+                "startDate=" + startDate
+                        + "|endDate=" + endDate
+                        + "|userId=" + (userId == null ? "GLOBAL" : userId)
+                        + "|requesterRole=" + (requesterRole == null ? "UNKNOWN" : requesterRole)
         );
+        BudgetAnalyticsDTO cachedAnalytics = cacheGet(cacheKey, BudgetAnalyticsDTO.class);
+        if (cachedAnalytics != null) {
+            return cachedAnalytics;
+        }
+
+        BudgetAnalyticsTotalsProjection totals = budgetRepository.getBudgetAnalyticsTotals(start, end, userId);
+        BudgetAnalyticsDTO analytics = BudgetAnalyticsDTO.builder()
+                .totalBudgets(totals == null ? 0L : defaultLong(totals.getTotalBudgets()))
+                .totalBudgeted(totals == null ? 0.0 : defaultDouble(totals.getTotalBudgeted()))
+                .totalSpent(totals == null ? 0.0 : defaultDouble(totals.getTotalSpent()))
+                .averageUtilization(totals == null ? 0.0 : roundedDouble(totals.getAverageUtilization()))
+                .exceededCount(totals == null ? 0L : defaultLong(totals.getExceededCount()))
+                .budgetsByStatus(groupCountsToMap(budgetRepository.countBudgetsByStatus(start, end, userId)))
+                .budgetsByPeriod(groupCountsToMap(budgetRepository.countBudgetsByPeriod(start, end, userId)))
+                .overspentBudgets(totals == null ? 0L : defaultLong(totals.getOverspentBudgets()))
+                .build();
+        cachePut(cacheKey, analytics, FEATURE_CACHE_TTL);
+        return analytics;
     }
 
     @Override
@@ -226,6 +405,12 @@ public class BudgetServiceImpl implements BudgetService {
             budgetRepository.purgeOldBudgets(cutoff);
         }
 
+        notifyBudgetEvent(ACTION_PURGED, Map.of(
+                "olderThanDays", olderThanDays,
+                "cutoff", cutoff,
+                "deletedCount", deletedCount
+        ));
+        invalidateAllFeatureCaches();
         return new PurgeBudgetResponseDto(deletedCount);
     }
 
@@ -256,7 +441,14 @@ public class BudgetServiceImpl implements BudgetService {
         }
 
         budget.setMetadata(mergedMetadata);
-        return budgetRepository.save(budget);
+        Budget savedBudget = budgetRepository.save(budget);
+        notifyBudgetEvent(ACTION_METADATA_UPDATED, Map.of(
+                "budgetId", savedBudget.getId(),
+                "userId", savedBudget.getUserId(),
+                "metadata", savedBudget.getMetadata()
+        ));
+        invalidateAfterBudgetWrite(savedBudget.getId());
+        return savedBudget;
     }
 
     @Override
@@ -270,15 +462,15 @@ public class BudgetServiceImpl implements BudgetService {
                 ? BigDecimal.ZERO
                 : projection.getOverspendPercentage();
 
-        return new OverspentBudgetDTO(
-                projection.getBudgetId(),
-                projection.getUserName(),
-                projection.getCategory(),
-                defaultDecimal(projection.getBudgetAmount()),
-                defaultDecimal(projection.getSpentAmount()),
-                overspendPercentage.doubleValue(),
-                Boolean.TRUE.equals(projection.getWarningSent())
-        );
+        return OverspentBudgetDTO.builder()
+                .budgetId(projection.getBudgetId())
+                .userName(projection.getUserName())
+                .category(projection.getCategory())
+                .budgetAmount(defaultDecimal(projection.getBudgetAmount()))
+                .spentAmount(defaultDecimal(projection.getSpentAmount()))
+                .overspendPercentage(overspendPercentage.doubleValue())
+                .warningSent(Boolean.TRUE.equals(projection.getWarningSent()))
+                .build();
     }
 
     private Budget findBudgetOrThrow(Long id) {
@@ -392,7 +584,133 @@ public class BudgetServiceImpl implements BudgetService {
         return value == null ? BigDecimal.ZERO : value;
     }
 
+    private double defaultDouble(BigDecimal value) {
+        return value == null ? 0.0 : value.doubleValue();
+    }
+
+    private double roundedDouble(BigDecimal value) {
+        return value == null ? 0.0 : value.setScale(1, RoundingMode.HALF_UP).doubleValue();
+    }
+
     private Map<String, Object> defaultMetadata(Map<String, Object> metadata) {
-        return metadata == null ? new LinkedHashMap<>() : new LinkedHashMap<>(metadata);
+        Map<String, Object> normalizedMetadata = metadata == null ? new LinkedHashMap<>() : new LinkedHashMap<>(metadata);
+        if (!normalizedMetadata.containsKey(Budget.HEALTH_WEIGHT_KEY)
+                || normalizedMetadata.get(Budget.HEALTH_WEIGHT_KEY) == null) {
+            normalizedMetadata.put(Budget.HEALTH_WEIGHT_KEY, Budget.DEFAULT_HEALTH_WEIGHT);
+        }
+        return normalizedMetadata;
+    }
+
+    private void requireOwnerOrAdmin(Long userId) {
+        if (!enforceAuthorization || currentUserProvider == null) {
+            return;
+        }
+        if (!currentUserProvider.isOwnerOrAdmin(userId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You are not allowed to access this user's budgets");
+        }
+    }
+
+    private void requireAdmin() {
+        if (!enforceAuthorization || currentUserProvider == null) {
+            return;
+        }
+        if (!currentUserProvider.isAdmin()) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Admin role is required for global budget analytics");
+        }
+    }
+
+    private Long currentUserIdOrNull() {
+        if (!enforceAuthorization || currentUserProvider == null) {
+            return null;
+        }
+        return currentUserProvider.getCurrentUserId();
+    }
+
+    private String currentUserRoleOrNull() {
+        if (!enforceAuthorization || currentUserProvider == null) {
+            return null;
+        }
+        return currentUserProvider.getCurrentUserRole();
+    }
+
+    private Map<String, Long> groupCountsToMap(List<BudgetGroupCountProjection> projections) {
+        Map<String, Long> counts = new LinkedHashMap<>();
+        for (BudgetGroupCountProjection projection : projections) {
+            if (projection.getGroupName() != null) {
+                counts.put(projection.getGroupName(), defaultLong(projection.getGroupCount()));
+            }
+        }
+        return counts;
+    }
+
+    private Map<String, Object> budgetDetails(Budget budget) {
+        Map<String, Object> details = new LinkedHashMap<>();
+        details.put("budgetId", budget.getId());
+        details.put("userId", budget.getUserId());
+        details.put("category", budget.getCategory() == null ? null : budget.getCategory().name());
+        details.put("period", budget.getPeriod() == null ? null : budget.getPeriod().name());
+        details.put("status", budget.getStatus() == null ? null : budget.getStatus().name());
+        details.put("budgetAmount", budget.getBudgetAmount());
+        details.put("spentAmount", budget.getSpentAmount());
+        return details;
+    }
+
+    private Map<String, Object> analyticsEventDetails(
+            LocalDate startDate,
+            LocalDate endDate,
+            Long userId,
+            Long requestedByUserId,
+            boolean adminView,
+            boolean globalReport
+    ) {
+        Map<String, Object> details = new LinkedHashMap<>();
+        details.put("startDate", startDate);
+        details.put("endDate", endDate);
+        if (userId != null) {
+            details.put("userId", userId);
+        }
+        details.put("requestedByUserId", requestedByUserId);
+        details.put("adminView", adminView);
+        details.put("globalReport", globalReport);
+        return details;
+    }
+
+    private <T> T cacheGet(String key, Class<T> type) {
+        if (redisCacheService == null) {
+            return null;
+        }
+        return redisCacheService.get(key, type);
+    }
+
+    private void cachePut(String key, Object value, Duration ttl) {
+        if (redisCacheService != null) {
+            redisCacheService.put(key, value, ttl);
+        }
+    }
+
+    private String cacheKey(String prefix, String canonicalParameters) {
+        if (redisCacheService == null) {
+            return prefix + canonicalParameters;
+        }
+        return redisCacheService.cacheKey(prefix, canonicalParameters);
+    }
+
+    private void invalidateAfterBudgetWrite(Long budgetId) {
+        if (redisCacheService != null) {
+            redisCacheService.invalidateBudgetDetail(budgetId);
+            redisCacheService.invalidateBudgetFeatureCaches();
+        }
+    }
+
+    private void invalidateAllFeatureCaches() {
+        if (redisCacheService != null) {
+            redisCacheService.invalidateBudgetFeatureCaches();
+        }
+    }
+
+    private void notifyBudgetEvent(String action, Object payload) {
+        if (budgetEventPublisher != null) {
+            budgetEventPublisher.notifyObservers(action, payload);
+        }
     }
 }

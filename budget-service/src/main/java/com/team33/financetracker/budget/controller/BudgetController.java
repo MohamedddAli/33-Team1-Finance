@@ -2,6 +2,7 @@ package com.team33.financetracker.budget.controller;
 
 import com.team33.financetracker.budget.dto.BatchBudgetCreateRequest;
 import com.team33.financetracker.budget.dto.BatchBudgetCreateResponse;
+import com.team33.financetracker.budget.dto.BudgetAnalyticsDTO;
 import com.team33.financetracker.budget.dto.BudgetPerformanceDTO;
 import com.team33.financetracker.budget.dto.NearLimitBudgetDto;
 import com.team33.financetracker.budget.dto.OverspentBudgetDTO;
@@ -38,6 +39,15 @@ public class BudgetController {
     @GetMapping
     public List<Budget> getAllBudgets() {
         return budgetService.getAllBudgets();
+    }
+
+    @GetMapping("/analytics")
+    public BudgetAnalyticsDTO getBudgetAnalytics(
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
+            @RequestParam(required = false) Long userId
+    ) {
+        return budgetService.getBudgetAnalytics(startDate, endDate, userId);
     }
 
     @GetMapping("/{id}")

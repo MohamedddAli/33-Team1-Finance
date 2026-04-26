@@ -1,5 +1,6 @@
 package com.team33.financetracker.budget.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -21,6 +22,9 @@ import org.hibernate.type.SqlTypes;
 @Entity
 @Table(name = "budgets")
 public class Budget {
+
+    public static final String HEALTH_WEIGHT_KEY = "healthWeight";
+    public static final double DEFAULT_HEALTH_WEIGHT = 1.0;
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -72,6 +76,7 @@ public class Budget {
         if (metadata == null) {
             metadata = new LinkedHashMap<>();
         }
+        metadata.putIfAbsent(HEALTH_WEIGHT_KEY, DEFAULT_HEALTH_WEIGHT);
     }
 
     public Long getId() {
@@ -147,11 +152,19 @@ public class Budget {
     }
 
     public Map<String, Object> getMetadata() {
-        return metadata;
+        Map<String, Object> normalizedMetadata = metadata == null ? new LinkedHashMap<>() : new LinkedHashMap<>(metadata);
+        normalizedMetadata.put(HEALTH_WEIGHT_KEY, getHealthWeight());
+        return normalizedMetadata;
     }
 
     public void setMetadata(Map<String, Object> metadata) {
-        this.metadata = metadata;
+        this.metadata = metadata == null ? null : new LinkedHashMap<>(metadata);
+    }
+
+    @JsonIgnore
+    public Double getHealthWeight() {
+        Object value = metadata == null ? null : metadata.get(HEALTH_WEIGHT_KEY);
+        return clampHealthWeight(value);
     }
 
     public LocalDateTime getCreatedAt() {
@@ -160,5 +173,30 @@ public class Budget {
 
     public void setCreatedAt(LocalDateTime createdAt) {
         this.createdAt = createdAt;
+    }
+
+    private Double clampHealthWeight(Object value) {
+        double healthWeight = parseHealthWeight(value);
+        if (healthWeight < 0.0) {
+            return 0.0;
+        }
+        if (healthWeight > 2.0) {
+            return 2.0;
+        }
+        return healthWeight;
+    }
+
+    private double parseHealthWeight(Object value) {
+        if (value == null) {
+            return DEFAULT_HEALTH_WEIGHT;
+        }
+        if (value instanceof Number number) {
+            return number.doubleValue();
+        }
+        try {
+            return Double.parseDouble(value.toString());
+        } catch (NumberFormatException exception) {
+            return DEFAULT_HEALTH_WEIGHT;
+        }
     }
 }

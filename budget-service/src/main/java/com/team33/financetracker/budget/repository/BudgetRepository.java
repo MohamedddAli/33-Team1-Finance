@@ -101,4 +101,64 @@ public interface BudgetRepository extends JpaRepository<Budget, Long> {
             @Param("endDate") LocalDate endDate,
             @Param("category") String category
     );
+
+    @Query(value = """
+            SELECT COUNT(*) > 0
+            FROM users
+            WHERE id = :userId
+            """, nativeQuery = true)
+    boolean existsUserById(@Param("userId") Long userId);
+
+    @Query(value = """
+            SELECT
+                COUNT(*) AS totalBudgets,
+                CAST(COALESCE(SUM(b.budget_amount), 0) AS numeric) AS totalBudgeted,
+                CAST(COALESCE(SUM(b.spent_amount), 0) AS numeric) AS totalSpent,
+                CAST(COALESCE(AVG(CASE
+                    WHEN b.budget_amount > 0 THEN (COALESCE(b.spent_amount, 0) / b.budget_amount) * 100
+                    ELSE NULL
+                END), 0) AS numeric) AS averageUtilization,
+                COALESCE(SUM(CASE WHEN b.status = 'EXCEEDED' THEN 1 ELSE 0 END), 0) AS exceededCount,
+                COALESCE(SUM(CASE WHEN COALESCE(b.spent_amount, 0) > b.budget_amount THEN 1 ELSE 0 END), 0) AS overspentBudgets
+            FROM budgets b
+            WHERE b.created_at BETWEEN :start AND :end
+              AND (:userId IS NULL OR b.user_id = :userId)
+            """, nativeQuery = true)
+    BudgetAnalyticsTotalsProjection getBudgetAnalyticsTotals(
+            @Param("start") LocalDateTime start,
+            @Param("end") LocalDateTime end,
+            @Param("userId") Long userId
+    );
+
+    @Query(value = """
+            SELECT
+                b.status AS groupName,
+                COUNT(*) AS groupCount
+            FROM budgets b
+            WHERE b.created_at BETWEEN :start AND :end
+              AND (:userId IS NULL OR b.user_id = :userId)
+            GROUP BY b.status
+            ORDER BY b.status
+            """, nativeQuery = true)
+    List<BudgetGroupCountProjection> countBudgetsByStatus(
+            @Param("start") LocalDateTime start,
+            @Param("end") LocalDateTime end,
+            @Param("userId") Long userId
+    );
+
+    @Query(value = """
+            SELECT
+                b.period AS groupName,
+                COUNT(*) AS groupCount
+            FROM budgets b
+            WHERE b.created_at BETWEEN :start AND :end
+              AND (:userId IS NULL OR b.user_id = :userId)
+            GROUP BY b.period
+            ORDER BY b.period
+            """, nativeQuery = true)
+    List<BudgetGroupCountProjection> countBudgetsByPeriod(
+            @Param("start") LocalDateTime start,
+            @Param("end") LocalDateTime end,
+            @Param("userId") Long userId
+    );
 }
