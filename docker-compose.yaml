@@ -8,8 +8,20 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://finance-db:5432/financedb
       SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: postgres
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: 6379
+      SPRING_DATA_REDIS_PASSWORD: redispass
+      SPRING_DATA_MONGODB_URI: mongodb://root:rootpass@mongo:27017/financemongo?authSource=admin
+      SPRING_MONGODB_URI: mongodb://root:rootpass@mongo:27017/financemongo?authSource=admin
+      SPRING_CASSANDRA_CONTACT_POINTS: cassandra
+      SPRING_CASSANDRA_PORT: 9042
+      SPRING_CASSANDRA_LOCAL_DATACENTER: datacenter1
+      SPRING_CASSANDRA_KEYSPACE_NAME: financeks
     depends_on:
       - finance-db
+      - mongo
+      - redis
+      - cassandra
 
   account-service:
     build: ./account-service
@@ -36,7 +48,7 @@ services:
   budget-service:
     build: ./budget-service
     ports:
-      - "8083:8080"
+      - "8084:8080"
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://finance-db:5432/financedb
       SPRING_DATASOURCE_USERNAME: postgres
@@ -47,7 +59,7 @@ services:
   reporting-service:
     build: ./reporting-service
     ports:
-      - "8084:8080"
+      - "8085:8080"
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://finance-db:5432/financedb
       SPRING_DATASOURCE_USERNAME: postgres
@@ -168,3 +180,7 @@ services:
 
 volumes:
   pgdata:
+  mongo-data:
+  es-data:
+  neo4j-data:
+  cassandra-data:
