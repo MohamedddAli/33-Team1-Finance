@@ -10,6 +10,6 @@ import org.springframework.stereotype.Repository;
 @Repository
 public interface BudgetUsageEventRepository extends CassandraRepository<BudgetUsageEvent, BudgetUsageEventKey> {
 
-    @Query("SELECT * FROM budget_usage_events WHERE budget_id = ?0 ORDER BY timestamp DESC")
+    @Query("SELECT * FROM budget_usage_events WHERE budget_id = ?0")
     List<BudgetUsageEvent> findByBudgetId(Long budgetId);
 }

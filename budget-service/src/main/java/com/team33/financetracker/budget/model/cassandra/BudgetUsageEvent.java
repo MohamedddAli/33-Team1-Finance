@@ -1,5 +1,6 @@
 package com.team33.financetracker.budget.model.cassandra;
 
+import java.time.Instant;
 import org.springframework.data.cassandra.core.mapping.Column;
 import org.springframework.data.cassandra.core.mapping.PrimaryKey;
 import org.springframework.data.cassandra.core.mapping.Table;
@@ -28,6 +29,10 @@ public class BudgetUsageEvent {
     public BudgetUsageEvent() {
     }
 
+    public BudgetUsageEvent(BudgetUsageEventKey key) {
+        this.key = key;
+    }
+
     public BudgetUsageEvent(
             BudgetUsageEventKey key,
             Double spentAmount,
@@ -50,6 +55,14 @@ public class BudgetUsageEvent {
 
     public void setKey(BudgetUsageEventKey key) {
         this.key = key;
+    }
+
+    public Long getBudgetId() {
+        return key == null ? null : key.getBudgetId();
+    }
+
+    public Instant getTimestamp() {
+        return key == null ? null : key.getTimestamp();
     }
 
     public Double getSpentAmount() {

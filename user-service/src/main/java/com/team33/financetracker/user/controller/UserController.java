@@ -5,7 +5,7 @@ import com.team33.financetracker.user.dto.TopSaverDTO;
 import com.team33.financetracker.user.model.User;
 import com.team33.financetracker.user.service.FinancialGoalService;
 import com.team33.financetracker.user.service.UserService;
-import dto.UserTransactionSummaryDTO;
+import com.team33.financetracker.user.dto.UserTransactionSummaryDTO;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.format.annotation.DateTimeFormat;

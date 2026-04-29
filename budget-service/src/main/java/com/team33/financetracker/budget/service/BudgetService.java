@@ -4,6 +4,7 @@ import com.team33.financetracker.budget.dto.BatchBudgetCreateRequest;
 import com.team33.financetracker.budget.dto.BatchBudgetCreateResponse;
 import com.team33.financetracker.budget.dto.BudgetAnalyticsDTO;
 import com.team33.financetracker.budget.dto.BudgetPerformanceDTO;
+import com.team33.financetracker.budget.dto.BudgetUsageDTO;
 import com.team33.financetracker.budget.dto.BudgetUsageResponseDTO;
 import com.team33.financetracker.budget.dto.NearLimitBudgetDto;
 import com.team33.financetracker.budget.dto.OverspentBudgetDTO;
@@ -12,6 +13,7 @@ import com.team33.financetracker.budget.dto.RecordBudgetUsageRequest;
 import com.team33.financetracker.budget.model.Budget;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 
@@ -38,6 +40,8 @@ public interface BudgetService {
     BudgetPerformanceDTO getBudgetPerformanceSummary(Long userId, LocalDate startDate, LocalDate endDate);
 
     BudgetAnalyticsDTO getBudgetAnalytics(LocalDate startDate, LocalDate endDate, Long userId);
+
+    List<BudgetUsageDTO> getBudgetUsageTimeline(Long budgetId, LocalDateTime startTime, LocalDateTime endTime);
 
     PurgeBudgetResponseDto purgeOldBudgets(int olderThanDays);
 

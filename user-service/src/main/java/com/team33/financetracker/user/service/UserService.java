@@ -8,9 +8,10 @@ import com.team33.financetracker.user.exception.ResourceNotFoundException;
 import com.team33.financetracker.user.model.User;
 import com.team33.financetracker.user.model.UserStatus;
 import com.team33.financetracker.user.repository.UserRepository;
-import dto.UserTransactionSummaryDTO;
+import com.team33.financetracker.user.dto.UserTransactionSummaryDTO;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
@@ -26,10 +27,13 @@ import java.util.Map;
 public class UserService {
 
     private final UserRepository userRepository;
+    private final PasswordEncoder passwordEncoder;
+
 
     @Autowired
-    public UserService(UserRepository userRepository) {
+    public UserService(UserRepository userRepository, PasswordEncoder passwordEncoder) {
         this.userRepository = userRepository;
+        this.passwordEncoder = passwordEncoder;
     }
 
     public List<User> getAllUsers() {
@@ -46,6 +50,7 @@ public class UserService {
         if (user.getStatus() == null) {
             user.setStatus(UserStatus.ACTIVE);
         }
+        user.setPassword(passwordEncoder.encode(user.getPassword()));
         return userRepository.save(user);
     }
 
@@ -54,11 +59,13 @@ public class UserService {
         User user = getUserById(id);
         user.setName(userDetails.getName());
         user.setEmail(userDetails.getEmail());
-        user.setPassword(userDetails.getPassword());
         user.setPhone(userDetails.getPhone());
         user.setRole(userDetails.getRole());
         user.setStatus(userDetails.getStatus());
         user.setPreferences(userDetails.getPreferences());
+        if (userDetails.getPassword() != null && !userDetails.getPassword().isBlank()) {
+            user.setPassword(passwordEncoder.encode(userDetails.getPassword()));
+        }
         return userRepository.save(user);
     }
 

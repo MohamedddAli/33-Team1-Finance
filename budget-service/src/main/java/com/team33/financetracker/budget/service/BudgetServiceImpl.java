@@ -2,12 +2,14 @@ package com.team33.financetracker.budget.service;
 
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
 
+import com.team33.financetracker.budget.adapter.BudgetUsageEventAdapter;
 import com.team33.financetracker.budget.cache.RedisCacheService;
 import com.team33.financetracker.budget.dto.BatchBudgetCreateRequest;
 import com.team33.financetracker.budget.dto.BatchBudgetCreateResponse;
 import com.team33.financetracker.budget.dto.BatchBudgetItemRequest;
 import com.team33.financetracker.budget.dto.BudgetAnalyticsDTO;
 import com.team33.financetracker.budget.dto.BudgetPerformanceDTO;
+import com.team33.financetracker.budget.dto.BudgetUsageDTO;
 import com.team33.financetracker.budget.dto.BudgetUsageResponseDTO;
 import com.team33.financetracker.budget.dto.NearLimitBudgetDto;
 import com.team33.financetracker.budget.dto.OverspentBudgetDTO;
@@ -38,8 +40,10 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -57,6 +61,7 @@ public class BudgetServiceImpl implements BudgetService {
     private static final Set<String> SUPPORTED_METADATA_OPERATORS = Set.of("eq", "gt", "lt");
     private static final Duration BUDGET_DETAIL_CACHE_TTL = Duration.ofMinutes(15);
     private static final Duration FEATURE_CACHE_TTL = Duration.ofMinutes(10);
+    private static final Duration S4_F12_CACHE_TTL = Duration.ofMinutes(5);
     private static final String ACTION_BUDGET_CREATED = "BUDGET_CREATED";
     private static final String ACTION_BUDGET_UPDATED = "BUDGET_UPDATED";
     private static final String ACTION_BUDGET_DELETED = "BUDGET_DELETED";
@@ -74,6 +79,7 @@ public class BudgetServiceImpl implements BudgetService {
     private final RedisCacheService redisCacheService;
     private final CurrentUserProvider currentUserProvider;
     private final BudgetUsageEventRepository budgetUsageEventRepository;
+    private final BudgetUsageEventAdapter budgetUsageEventAdapter;
     private final boolean enforceAuthorization;
 
     @Autowired
@@ -85,7 +91,8 @@ public class BudgetServiceImpl implements BudgetService {
             BudgetEventPublisher budgetEventPublisher,
             RedisCacheService redisCacheService,
             CurrentUserProvider currentUserProvider,
-            BudgetUsageEventRepository budgetUsageEventRepository
+            BudgetUsageEventRepository budgetUsageEventRepository,
+            BudgetUsageEventAdapter budgetUsageEventAdapter
     ) {
         this(
                 budgetRepository,
@@ -96,6 +103,7 @@ public class BudgetServiceImpl implements BudgetService {
                 redisCacheService,
                 currentUserProvider,
                 budgetUsageEventRepository,
+                budgetUsageEventAdapter,
                 true
         );
     }
@@ -115,6 +123,7 @@ public class BudgetServiceImpl implements BudgetService {
                 null,
                 null,
                 null,
+                null,
                 false
         );
     }
@@ -128,6 +137,7 @@ public class BudgetServiceImpl implements BudgetService {
             RedisCacheService redisCacheService,
             CurrentUserProvider currentUserProvider,
             BudgetUsageEventRepository budgetUsageEventRepository,
+            BudgetUsageEventAdapter budgetUsageEventAdapter,
             boolean enforceAuthorization
     ) {
         this.budgetRepository = budgetRepository;
@@ -138,6 +148,7 @@ public class BudgetServiceImpl implements BudgetService {
         this.redisCacheService = redisCacheService;
         this.currentUserProvider = currentUserProvider;
         this.budgetUsageEventRepository = budgetUsageEventRepository;
+        this.budgetUsageEventAdapter = budgetUsageEventAdapter;
         this.enforceAuthorization = enforceAuthorization;
     }
 
@@ -406,6 +417,39 @@ public class BudgetServiceImpl implements BudgetService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public List<BudgetUsageDTO> getBudgetUsageTimeline(Long budgetId, LocalDateTime startTime, LocalDateTime endTime) {
+        if (startTime != null && endTime != null && startTime.isAfter(endTime)) {
+            throw new BadRequestException("startTime must be on or before endTime");
+        }
+
+        Budget budget = findBudgetOrThrow(budgetId);
+        requireOwnerOrAdmin(budget.getUserId());
+
+        String cacheKey = cacheKey(
+                RedisCacheService.S4_F12_PREFIX + budgetId + "::",
+                "budgetId=" + budgetId
+                        + "|startTime=" + (startTime == null ? "null" : startTime)
+                        + "|endTime=" + (endTime == null ? "null" : endTime)
+        );
+        BudgetUsageDTO[] cachedUsage = cacheGet(cacheKey, BudgetUsageDTO[].class);
+        if (cachedUsage != null) {
+            return Arrays.asList(cachedUsage);
+        }
+
+        Instant startInstant = startTime == null ? null : startTime.toInstant(ZoneOffset.UTC);
+        Instant endInstant = endTime == null ? null : endTime.toInstant(ZoneOffset.UTC);
+        List<BudgetUsageDTO> timeline = budgetUsageEventRepository.findByBudgetId(budgetId).stream()
+                .filter(event -> isWithinUsageRange(event, startInstant, endInstant))
+                .sorted(Comparator.comparing(BudgetUsageEvent::getTimestamp).reversed())
+                .map(budgetUsageEventAdapter::adapt)
+                .toList();
+
+        cachePut(cacheKey, timeline, S4_F12_CACHE_TTL);
+        return timeline;
+    }
+
+    @Override
     @Transactional
     public PurgeBudgetResponseDto purgeOldBudgets(int olderThanDays) {
         if (olderThanDays < 0) {
@@ -473,7 +517,6 @@ public class BudgetServiceImpl implements BudgetService {
     @Override
     @Transactional
     public BudgetUsageResponseDTO recordBudgetUsage(Long budgetId, RecordBudgetUsageRequest request) {
-        // 1. Validate request
         if (request == null) {
             throw new BadRequestException("Request body is required");
         }
@@ -484,26 +527,21 @@ public class BudgetServiceImpl implements BudgetService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "spentAmount must be >= 0");
         }
 
-        // 2. Find Budget by id in PostgreSQL
         Budget budget = findBudgetOrThrow(budgetId);
-
-        // 3. Authorization / ownership check
         requireOwnerOrAdmin(budget.getUserId());
 
-        // 4. Compute snapshot values
         Double spentAmount = request.spentAmount();
         Double budgetAmount = budget.getBudgetAmount();
         Double remainingAmount = Math.max(0.0, budgetAmount - spentAmount);
-        
+
         Double percentUsed = 0.0;
         if (budgetAmount != null && budgetAmount > 0) {
             percentUsed = (spentAmount / budgetAmount) * 100.0;
         }
-        
+
         String category = budget.getCategory() == null ? null : budget.getCategory().name();
         Instant timestamp = Instant.now();
 
-        // 5. Save snapshot in Cassandra
         BudgetUsageEventKey key = new BudgetUsageEventKey(budgetId, timestamp);
         BudgetUsageEvent event = new BudgetUsageEvent(
                 key,
@@ -515,7 +553,6 @@ public class BudgetServiceImpl implements BudgetService {
         );
         budgetUsageEventRepository.save(event);
 
-        // 6. Log MongoDB event through observer system
         Map<String, Object> eventDetails = new LinkedHashMap<>();
         eventDetails.put("budgetId", budgetId);
         eventDetails.put("spentAmount", spentAmount);
@@ -524,22 +561,19 @@ public class BudgetServiceImpl implements BudgetService {
         eventDetails.put("category", category);
         eventDetails.put("notes", request.notes());
         eventDetails.put("recordedByUserId", currentUserIdOrNull());
-        
+
         notifyBudgetEvent(ACTION_USAGE_RECORDED, eventDetails);
 
-        // 7. Redis invalidation
         if (redisCacheService != null) {
             try {
                 redisCacheService.evictPattern("budget-service::S4-F12::" + budgetId + "*");
                 redisCacheService.evictPattern("budget-service::S4-F10::*");
             } catch (RuntimeException e) {
-                // Log warning but continue
                 org.slf4j.LoggerFactory.getLogger(BudgetServiceImpl.class)
                         .warn("Redis invalidation failed", e);
             }
         }
 
-        // 8. Return 201 Created with response DTO
         return new BudgetUsageResponseDTO(
                 budgetId,
                 timestamp,
@@ -725,6 +759,17 @@ public class BudgetServiceImpl implements BudgetService {
             return null;
         }
         return currentUserProvider.getCurrentUserRole();
+    }
+
+    private boolean isWithinUsageRange(BudgetUsageEvent event, Instant startTime, Instant endTime) {
+        Instant timestamp = event.getTimestamp();
+        if (timestamp == null) {
+            return false;
+        }
+        if (startTime != null && timestamp.isBefore(startTime)) {
+            return false;
+        }
+        return endTime == null || !timestamp.isAfter(endTime);
     }
 
     private Map<String, Long> groupCountsToMap(List<BudgetGroupCountProjection> projections) {

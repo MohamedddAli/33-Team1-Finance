@@ -24,6 +24,7 @@ public class RedisCacheService {
     public static final String S4_F8_PREFIX = "budget-service::S4-F8::";
     public static final String S4_F9_PREFIX = "budget-service::S4-F9::";
     public static final String S4_F10_PREFIX = "budget-service::S4-F10::";
+    public static final String S4_F12_PREFIX = "budget-service::S4-F12::";
 
     private static final Logger LOGGER = LoggerFactory.getLogger(RedisCacheService.class);
 
@@ -32,7 +33,7 @@ public class RedisCacheService {
 
     public RedisCacheService(StringRedisTemplate redisTemplate, ObjectMapper objectMapper) {
         this.redisTemplate = redisTemplate;
-        this.objectMapper = objectMapper;
+        this.objectMapper = objectMapper.findAndRegisterModules();
     }
 
     public <T> T get(String key, Class<T> type) {
@@ -99,10 +100,21 @@ public class RedisCacheService {
         invalidateS4F8();
         invalidateS4F9();
         invalidateS4F10();
+        invalidateS4F12();
     }
 
     public void invalidateS4F10() {
         evictPattern(S4_F10_PREFIX + "*");
+    }
+
+    public void invalidateS4F12() {
+        evictPattern(S4_F12_PREFIX + "*");
+    }
+
+    public void invalidateS4F12ForBudget(Long budgetId) {
+        if (budgetId != null) {
+            evictPattern(S4_F12_PREFIX + budgetId + "::*");
+        }
     }
 
     public void invalidateS4F8() {
