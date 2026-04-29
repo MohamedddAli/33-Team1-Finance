@@ -1,4 +1,4 @@
-package dto;
+package com.team33.financetracker.user.dto;
 
 public class UserTransactionSummaryDTO {
     private Long userId;
