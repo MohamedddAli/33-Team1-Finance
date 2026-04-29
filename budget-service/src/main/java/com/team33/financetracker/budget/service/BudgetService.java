@@ -4,9 +4,11 @@ import com.team33.financetracker.budget.dto.BatchBudgetCreateRequest;
 import com.team33.financetracker.budget.dto.BatchBudgetCreateResponse;
 import com.team33.financetracker.budget.dto.BudgetAnalyticsDTO;
 import com.team33.financetracker.budget.dto.BudgetPerformanceDTO;
+import com.team33.financetracker.budget.dto.BudgetUsageResponseDTO;
 import com.team33.financetracker.budget.dto.NearLimitBudgetDto;
 import com.team33.financetracker.budget.dto.OverspentBudgetDTO;
 import com.team33.financetracker.budget.dto.PurgeBudgetResponseDto;
+import com.team33.financetracker.budget.dto.RecordBudgetUsageRequest;
 import com.team33.financetracker.budget.model.Budget;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -44,4 +46,6 @@ public interface BudgetService {
     Budget updateBudgetMetadata(Long budgetId, Map<String, Object> incomingMetadata);
 
     List<NearLimitBudgetDto> findNearLimitBudgets(BigDecimal threshold, String status);
+
+    BudgetUsageResponseDTO recordBudgetUsage(Long budgetId, RecordBudgetUsageRequest request);
 }

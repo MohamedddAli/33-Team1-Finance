@@ -8,15 +8,19 @@ import com.team33.financetracker.budget.dto.BatchBudgetCreateResponse;
 import com.team33.financetracker.budget.dto.BatchBudgetItemRequest;
 import com.team33.financetracker.budget.dto.BudgetAnalyticsDTO;
 import com.team33.financetracker.budget.dto.BudgetPerformanceDTO;
+import com.team33.financetracker.budget.dto.BudgetUsageResponseDTO;
 import com.team33.financetracker.budget.dto.NearLimitBudgetDto;
 import com.team33.financetracker.budget.dto.OverspentBudgetDTO;
 import com.team33.financetracker.budget.dto.PurgeBudgetResponseDto;
+import com.team33.financetracker.budget.dto.RecordBudgetUsageRequest;
 import com.team33.financetracker.budget.exception.BadRequestException;
 import com.team33.financetracker.budget.exception.ResourceNotFoundException;
 import com.team33.financetracker.budget.model.Budget;
 import com.team33.financetracker.budget.model.BudgetCategory;
 import com.team33.financetracker.budget.model.BudgetPeriod;
 import com.team33.financetracker.budget.model.BudgetStatus;
+import com.team33.financetracker.budget.model.cassandra.BudgetUsageEvent;
+import com.team33.financetracker.budget.model.cassandra.BudgetUsageEventKey;
 import com.team33.financetracker.budget.observer.BudgetEventPublisher;
 import com.team33.financetracker.budget.repository.BudgetAnalyticsTotalsProjection;
 import com.team33.financetracker.budget.repository.BudgetAnalyticsRepository;
@@ -26,10 +30,12 @@ import com.team33.financetracker.budget.repository.BudgetRepository;
 import com.team33.financetracker.budget.repository.OverspentBudgetProjection;
 import com.team33.financetracker.budget.repository.UserLookupRepository;
 import com.team33.financetracker.budget.repository.UserQueryRepository;
+import com.team33.financetracker.budget.repository.cassandra.BudgetUsageEventRepository;
 import com.team33.financetracker.budget.security.CurrentUserProvider;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -58,6 +64,7 @@ public class BudgetServiceImpl implements BudgetService {
     private static final String ACTION_BATCH_CREATED = "BATCH_CREATED";
     private static final String ACTION_PURGED = "PURGED";
     private static final String ACTION_ANALYTICS_VIEWED = "ANALYTICS_VIEWED";
+    private static final String ACTION_USAGE_RECORDED = "USAGE_RECORDED";
 
     private final BudgetRepository budgetRepository;
     private final UserQueryRepository userQueryRepository;
@@ -66,6 +73,7 @@ public class BudgetServiceImpl implements BudgetService {
     private final BudgetEventPublisher budgetEventPublisher;
     private final RedisCacheService redisCacheService;
     private final CurrentUserProvider currentUserProvider;
+    private final BudgetUsageEventRepository budgetUsageEventRepository;
     private final boolean enforceAuthorization;
 
     @Autowired
@@ -76,7 +84,8 @@ public class BudgetServiceImpl implements BudgetService {
             UserLookupRepository userLookupRepository,
             BudgetEventPublisher budgetEventPublisher,
             RedisCacheService redisCacheService,
-            CurrentUserProvider currentUserProvider
+            CurrentUserProvider currentUserProvider,
+            BudgetUsageEventRepository budgetUsageEventRepository
     ) {
         this(
                 budgetRepository,
@@ -86,6 +95,7 @@ public class BudgetServiceImpl implements BudgetService {
                 budgetEventPublisher,
                 redisCacheService,
                 currentUserProvider,
+                budgetUsageEventRepository,
                 true
         );
     }
@@ -104,6 +114,7 @@ public class BudgetServiceImpl implements BudgetService {
                 null,
                 null,
                 null,
+                null,
                 false
         );
     }
@@ -116,6 +127,7 @@ public class BudgetServiceImpl implements BudgetService {
             BudgetEventPublisher budgetEventPublisher,
             RedisCacheService redisCacheService,
             CurrentUserProvider currentUserProvider,
+            BudgetUsageEventRepository budgetUsageEventRepository,
             boolean enforceAuthorization
     ) {
         this.budgetRepository = budgetRepository;
@@ -125,6 +137,7 @@ public class BudgetServiceImpl implements BudgetService {
         this.budgetEventPublisher = budgetEventPublisher;
         this.redisCacheService = redisCacheService;
         this.currentUserProvider = currentUserProvider;
+        this.budgetUsageEventRepository = budgetUsageEventRepository;
         this.enforceAuthorization = enforceAuthorization;
     }
 
@@ -455,6 +468,87 @@ public class BudgetServiceImpl implements BudgetService {
     @Transactional(readOnly = true)
     public List<NearLimitBudgetDto> findNearLimitBudgets(BigDecimal threshold, String status) {
         return budgetAnalyticsRepository.findNearLimitBudgets(threshold, normalizeStatus(status));
+    }
+
+    @Override
+    @Transactional
+    public BudgetUsageResponseDTO recordBudgetUsage(Long budgetId, RecordBudgetUsageRequest request) {
+        // 1. Validate request
+        if (request == null) {
+            throw new BadRequestException("Request body is required");
+        }
+        if (request.spentAmount() == null) {
+            throw new BadRequestException("spentAmount is required");
+        }
+        if (request.spentAmount() < 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "spentAmount must be >= 0");
+        }
+
+        // 2. Find Budget by id in PostgreSQL
+        Budget budget = findBudgetOrThrow(budgetId);
+
+        // 3. Authorization / ownership check
+        requireOwnerOrAdmin(budget.getUserId());
+
+        // 4. Compute snapshot values
+        Double spentAmount = request.spentAmount();
+        Double budgetAmount = budget.getBudgetAmount();
+        Double remainingAmount = Math.max(0.0, budgetAmount - spentAmount);
+        
+        Double percentUsed = 0.0;
+        if (budgetAmount != null && budgetAmount > 0) {
+            percentUsed = (spentAmount / budgetAmount) * 100.0;
+        }
+        
+        String category = budget.getCategory() == null ? null : budget.getCategory().name();
+        Instant timestamp = Instant.now();
+
+        // 5. Save snapshot in Cassandra
+        BudgetUsageEventKey key = new BudgetUsageEventKey(budgetId, timestamp);
+        BudgetUsageEvent event = new BudgetUsageEvent(
+                key,
+                spentAmount,
+                remainingAmount,
+                percentUsed,
+                category,
+                request.notes()
+        );
+        budgetUsageEventRepository.save(event);
+
+        // 6. Log MongoDB event through observer system
+        Map<String, Object> eventDetails = new LinkedHashMap<>();
+        eventDetails.put("budgetId", budgetId);
+        eventDetails.put("spentAmount", spentAmount);
+        eventDetails.put("remainingAmount", remainingAmount);
+        eventDetails.put("percentUsed", percentUsed);
+        eventDetails.put("category", category);
+        eventDetails.put("notes", request.notes());
+        eventDetails.put("recordedByUserId", currentUserIdOrNull());
+        
+        notifyBudgetEvent(ACTION_USAGE_RECORDED, eventDetails);
+
+        // 7. Redis invalidation
+        if (redisCacheService != null) {
+            try {
+                redisCacheService.evictPattern("budget-service::S4-F12::" + budgetId + "*");
+                redisCacheService.evictPattern("budget-service::S4-F10::*");
+            } catch (RuntimeException e) {
+                // Log warning but continue
+                org.slf4j.LoggerFactory.getLogger(BudgetServiceImpl.class)
+                        .warn("Redis invalidation failed", e);
+            }
+        }
+
+        // 8. Return 201 Created with response DTO
+        return new BudgetUsageResponseDTO(
+                budgetId,
+                timestamp,
+                spentAmount,
+                remainingAmount,
+                percentUsed,
+                category,
+                request.notes()
+        );
     }
 
     private OverspentBudgetDTO mapOverspentBudget(OverspentBudgetProjection projection) {

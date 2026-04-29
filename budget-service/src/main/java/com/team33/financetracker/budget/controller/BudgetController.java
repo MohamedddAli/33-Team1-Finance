@@ -4,9 +4,11 @@ import com.team33.financetracker.budget.dto.BatchBudgetCreateRequest;
 import com.team33.financetracker.budget.dto.BatchBudgetCreateResponse;
 import com.team33.financetracker.budget.dto.BudgetAnalyticsDTO;
 import com.team33.financetracker.budget.dto.BudgetPerformanceDTO;
+import com.team33.financetracker.budget.dto.BudgetUsageResponseDTO;
 import com.team33.financetracker.budget.dto.NearLimitBudgetDto;
 import com.team33.financetracker.budget.dto.OverspentBudgetDTO;
 import com.team33.financetracker.budget.dto.PurgeBudgetResponseDto;
+import com.team33.financetracker.budget.dto.RecordBudgetUsageRequest;
 import com.team33.financetracker.budget.model.Budget;
 import com.team33.financetracker.budget.service.BudgetService;
 import java.math.BigDecimal;
@@ -141,5 +143,14 @@ public class BudgetController {
             @RequestParam(required = false) String status
     ) {
         return budgetService.findNearLimitBudgets(threshold, status);
+    }
+
+    @PostMapping("/{id}/usage")
+    public ResponseEntity<BudgetUsageResponseDTO> recordBudgetUsage(
+            @PathVariable Long id,
+            @RequestBody RecordBudgetUsageRequest request
+    ) {
+        BudgetUsageResponseDTO response = budgetService.recordBudgetUsage(id, request);
+        return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 }
