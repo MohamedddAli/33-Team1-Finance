@@ -8,7 +8,7 @@ import com.team33.financetracker.user.exception.ResourceNotFoundException;
 import com.team33.financetracker.user.model.User;
 import com.team33.financetracker.user.model.UserStatus;
 import com.team33.financetracker.user.repository.UserRepository;
-import dto.UserTransactionSummaryDTO;
+import com.team33.financetracker.user.dto.UserTransactionSummaryDTO;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
