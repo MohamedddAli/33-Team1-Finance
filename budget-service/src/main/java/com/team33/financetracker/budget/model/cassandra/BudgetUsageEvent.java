@@ -33,6 +33,22 @@ public class BudgetUsageEvent {
         this.key = key;
     }
 
+    public BudgetUsageEvent(
+            BudgetUsageEventKey key,
+            Double spentAmount,
+            Double remainingAmount,
+            Double percentUsed,
+            String category,
+            String notes
+    ) {
+        this.key = key;
+        this.spentAmount = spentAmount;
+        this.remainingAmount = remainingAmount;
+        this.percentUsed = percentUsed;
+        this.category = category;
+        this.notes = notes;
+    }
+
     public BudgetUsageEventKey getKey() {
         return key;
     }

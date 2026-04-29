@@ -49,7 +49,8 @@ public class BudgetUsageEventKey implements Serializable {
         if (!(object instanceof BudgetUsageEventKey that)) {
             return false;
         }
-        return Objects.equals(budgetId, that.budgetId) && Objects.equals(timestamp, that.timestamp);
+        return Objects.equals(budgetId, that.budgetId)
+                && Objects.equals(timestamp, that.timestamp);
     }
 
     @Override

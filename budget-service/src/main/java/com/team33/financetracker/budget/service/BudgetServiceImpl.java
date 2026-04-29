@@ -10,9 +10,11 @@ import com.team33.financetracker.budget.dto.BatchBudgetItemRequest;
 import com.team33.financetracker.budget.dto.BudgetAnalyticsDTO;
 import com.team33.financetracker.budget.dto.BudgetPerformanceDTO;
 import com.team33.financetracker.budget.dto.BudgetUsageDTO;
+import com.team33.financetracker.budget.dto.BudgetUsageResponseDTO;
 import com.team33.financetracker.budget.dto.NearLimitBudgetDto;
 import com.team33.financetracker.budget.dto.OverspentBudgetDTO;
 import com.team33.financetracker.budget.dto.PurgeBudgetResponseDto;
+import com.team33.financetracker.budget.dto.RecordBudgetUsageRequest;
 import com.team33.financetracker.budget.exception.BadRequestException;
 import com.team33.financetracker.budget.exception.ResourceNotFoundException;
 import com.team33.financetracker.budget.model.Budget;
@@ -20,6 +22,7 @@ import com.team33.financetracker.budget.model.BudgetCategory;
 import com.team33.financetracker.budget.model.BudgetPeriod;
 import com.team33.financetracker.budget.model.BudgetStatus;
 import com.team33.financetracker.budget.model.cassandra.BudgetUsageEvent;
+import com.team33.financetracker.budget.model.cassandra.BudgetUsageEventKey;
 import com.team33.financetracker.budget.observer.BudgetEventPublisher;
 import com.team33.financetracker.budget.repository.BudgetAnalyticsTotalsProjection;
 import com.team33.financetracker.budget.repository.BudgetAnalyticsRepository;
@@ -66,6 +69,7 @@ public class BudgetServiceImpl implements BudgetService {
     private static final String ACTION_BATCH_CREATED = "BATCH_CREATED";
     private static final String ACTION_PURGED = "PURGED";
     private static final String ACTION_ANALYTICS_VIEWED = "ANALYTICS_VIEWED";
+    private static final String ACTION_USAGE_RECORDED = "USAGE_RECORDED";
 
     private final BudgetRepository budgetRepository;
     private final UserQueryRepository userQueryRepository;
@@ -508,6 +512,77 @@ public class BudgetServiceImpl implements BudgetService {
     @Transactional(readOnly = true)
     public List<NearLimitBudgetDto> findNearLimitBudgets(BigDecimal threshold, String status) {
         return budgetAnalyticsRepository.findNearLimitBudgets(threshold, normalizeStatus(status));
+    }
+
+    @Override
+    @Transactional
+    public BudgetUsageResponseDTO recordBudgetUsage(Long budgetId, RecordBudgetUsageRequest request) {
+        if (request == null) {
+            throw new BadRequestException("Request body is required");
+        }
+        if (request.spentAmount() == null) {
+            throw new BadRequestException("spentAmount is required");
+        }
+        if (request.spentAmount() < 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "spentAmount must be >= 0");
+        }
+
+        Budget budget = findBudgetOrThrow(budgetId);
+        requireOwnerOrAdmin(budget.getUserId());
+
+        Double spentAmount = request.spentAmount();
+        Double budgetAmount = budget.getBudgetAmount();
+        Double remainingAmount = Math.max(0.0, budgetAmount - spentAmount);
+
+        Double percentUsed = 0.0;
+        if (budgetAmount != null && budgetAmount > 0) {
+            percentUsed = (spentAmount / budgetAmount) * 100.0;
+        }
+
+        String category = budget.getCategory() == null ? null : budget.getCategory().name();
+        Instant timestamp = Instant.now();
+
+        BudgetUsageEventKey key = new BudgetUsageEventKey(budgetId, timestamp);
+        BudgetUsageEvent event = new BudgetUsageEvent(
+                key,
+                spentAmount,
+                remainingAmount,
+                percentUsed,
+                category,
+                request.notes()
+        );
+        budgetUsageEventRepository.save(event);
+
+        Map<String, Object> eventDetails = new LinkedHashMap<>();
+        eventDetails.put("budgetId", budgetId);
+        eventDetails.put("spentAmount", spentAmount);
+        eventDetails.put("remainingAmount", remainingAmount);
+        eventDetails.put("percentUsed", percentUsed);
+        eventDetails.put("category", category);
+        eventDetails.put("notes", request.notes());
+        eventDetails.put("recordedByUserId", currentUserIdOrNull());
+
+        notifyBudgetEvent(ACTION_USAGE_RECORDED, eventDetails);
+
+        if (redisCacheService != null) {
+            try {
+                redisCacheService.evictPattern("budget-service::S4-F12::" + budgetId + "*");
+                redisCacheService.evictPattern("budget-service::S4-F10::*");
+            } catch (RuntimeException e) {
+                org.slf4j.LoggerFactory.getLogger(BudgetServiceImpl.class)
+                        .warn("Redis invalidation failed", e);
+            }
+        }
+
+        return new BudgetUsageResponseDTO(
+                budgetId,
+                timestamp,
+                spentAmount,
+                remainingAmount,
+                percentUsed,
+                category,
+                request.notes()
+        );
     }
 
     private OverspentBudgetDTO mapOverspentBudget(OverspentBudgetProjection projection) {
