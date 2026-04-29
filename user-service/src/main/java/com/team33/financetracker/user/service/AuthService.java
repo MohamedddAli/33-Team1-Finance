@@ -1,0 +1,78 @@
+package com.team33.financetracker.user.service;
+
+import com.team33.financetracker.user.dto.AuthResponse;
+import com.team33.financetracker.user.dto.RegisterRequest;
+import com.team33.financetracker.user.event.AuthAction;
+import com.team33.financetracker.user.event.AuthEvent;
+import com.team33.financetracker.user.model.User;
+import com.team33.financetracker.user.model.UserRole;
+import com.team33.financetracker.user.model.UserStatus;
+import com.team33.financetracker.user.repository.AuthEventRepository;
+import com.team33.financetracker.user.repository.UserRepository;
+import com.team33.financetracker.user.security.JwtService;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.time.LocalDateTime;
+
+@Service
+@RequiredArgsConstructor
+public class AuthService {
+
+    private final UserRepository userRepository;
+    private final AuthEventRepository authEventRepository;
+    private final PasswordEncoder passwordEncoder;
+    private final JwtService jwtService;
+
+    @Transactional
+    public AuthResponse register(RegisterRequest request) {
+        // a) Validate fields (handled by @Valid in controller, but we can do extra checks if needed)
+        if (request.getName() == null || request.getName().isBlank() ||
+            request.getEmail() == null || request.getEmail().isBlank() ||
+            request.getPassword() == null || request.getPassword().isBlank() ||
+            request.getPhone() == null || request.getPhone().isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "All fields are required and cannot be blank");
+        }
+
+        // b) Check uniqueness
+        if (userRepository.findByEmail(request.getEmail()).isPresent()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Email is already registered");
+        }
+        if (userRepository.findByPhone(request.getPhone()).isPresent()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Phone is already registered");
+        }
+
+        // d) Create user with role PERSONAL and status ACTIVE
+        User user = new User();
+        user.setName(request.getName());
+        user.setEmail(request.getEmail());
+        // c) Hash password
+        user.setPassword(passwordEncoder.encode(request.getPassword()));
+        user.setPhone(request.getPhone());
+        user.setRole(UserRole.PERSONAL);
+        user.setStatus(UserStatus.ACTIVE);
+
+        user = userRepository.save(user);
+
+        // e) Log REGISTERED event to MongoDB
+        AuthEvent event = AuthEvent.builder()
+                .userId(user.getId())
+                .action(AuthAction.REGISTERED.name())
+                .timestamp(LocalDateTime.now())
+                .build();
+        authEventRepository.save(event);
+
+        // f) Generate token
+        String token = jwtService.generateToken(user);
+
+        // g) Return response
+        return AuthResponse.builder()
+                .token(token)
+                .expiresIn(jwtService.getExpirationMs())
+                .build();
+    }
+}

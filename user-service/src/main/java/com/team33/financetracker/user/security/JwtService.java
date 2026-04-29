@@ -1,6 +1,7 @@
 package com.team33.financetracker.user.security;
 
 import com.team33.financetracker.user.config.JwtConfigurationManager;
+import com.team33.financetracker.user.model.User;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.io.Decoders;
@@ -10,6 +11,9 @@ import org.springframework.stereotype.Service;
 import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
+import java.util.Date;
+import java.util.HashMap;
+import java.util.Map;
 
 @Service
 public class JwtService {
@@ -18,6 +22,20 @@ public class JwtService {
 
     public JwtService() {
         this.configurationManager = JwtConfigurationManager.getInstance();
+    }
+
+    public String generateToken(User user) {
+        Map<String, Object> claims = new HashMap<>();
+        claims.put("sub", user.getEmail());
+        claims.put("uid", user.getId());
+        claims.put("role", user.getRole().name());
+
+        return Jwts.builder()
+                .claims(claims)
+                .issuedAt(new Date(System.currentTimeMillis()))
+                .expiration(new Date(System.currentTimeMillis() + configurationManager.getExpirationMs()))
+                .signWith(signingKey())
+                .compact();
     }
 
     public ParsedToken validateAndExtract(String token) {
