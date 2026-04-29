@@ -2,12 +2,14 @@ package com.team33.financetracker.budget.service;
 
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
 
+import com.team33.financetracker.budget.adapter.BudgetUsageEventAdapter;
 import com.team33.financetracker.budget.cache.RedisCacheService;
 import com.team33.financetracker.budget.dto.BatchBudgetCreateRequest;
 import com.team33.financetracker.budget.dto.BatchBudgetCreateResponse;
 import com.team33.financetracker.budget.dto.BatchBudgetItemRequest;
 import com.team33.financetracker.budget.dto.BudgetAnalyticsDTO;
 import com.team33.financetracker.budget.dto.BudgetPerformanceDTO;
+import com.team33.financetracker.budget.dto.BudgetUsageDTO;
 import com.team33.financetracker.budget.dto.NearLimitBudgetDto;
 import com.team33.financetracker.budget.dto.OverspentBudgetDTO;
 import com.team33.financetracker.budget.dto.PurgeBudgetResponseDto;
@@ -17,6 +19,7 @@ import com.team33.financetracker.budget.model.Budget;
 import com.team33.financetracker.budget.model.BudgetCategory;
 import com.team33.financetracker.budget.model.BudgetPeriod;
 import com.team33.financetracker.budget.model.BudgetStatus;
+import com.team33.financetracker.budget.model.cassandra.BudgetUsageEvent;
 import com.team33.financetracker.budget.observer.BudgetEventPublisher;
 import com.team33.financetracker.budget.repository.BudgetAnalyticsTotalsProjection;
 import com.team33.financetracker.budget.repository.BudgetAnalyticsRepository;
@@ -26,14 +29,18 @@ import com.team33.financetracker.budget.repository.BudgetRepository;
 import com.team33.financetracker.budget.repository.OverspentBudgetProjection;
 import com.team33.financetracker.budget.repository.UserLookupRepository;
 import com.team33.financetracker.budget.repository.UserQueryRepository;
+import com.team33.financetracker.budget.repository.cassandra.BudgetUsageEventRepository;
 import com.team33.financetracker.budget.security.CurrentUserProvider;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -51,6 +58,7 @@ public class BudgetServiceImpl implements BudgetService {
     private static final Set<String> SUPPORTED_METADATA_OPERATORS = Set.of("eq", "gt", "lt");
     private static final Duration BUDGET_DETAIL_CACHE_TTL = Duration.ofMinutes(15);
     private static final Duration FEATURE_CACHE_TTL = Duration.ofMinutes(10);
+    private static final Duration S4_F12_CACHE_TTL = Duration.ofMinutes(5);
     private static final String ACTION_BUDGET_CREATED = "BUDGET_CREATED";
     private static final String ACTION_BUDGET_UPDATED = "BUDGET_UPDATED";
     private static final String ACTION_BUDGET_DELETED = "BUDGET_DELETED";
@@ -66,6 +74,8 @@ public class BudgetServiceImpl implements BudgetService {
     private final BudgetEventPublisher budgetEventPublisher;
     private final RedisCacheService redisCacheService;
     private final CurrentUserProvider currentUserProvider;
+    private final BudgetUsageEventRepository budgetUsageEventRepository;
+    private final BudgetUsageEventAdapter budgetUsageEventAdapter;
     private final boolean enforceAuthorization;
 
     @Autowired
@@ -76,7 +86,9 @@ public class BudgetServiceImpl implements BudgetService {
             UserLookupRepository userLookupRepository,
             BudgetEventPublisher budgetEventPublisher,
             RedisCacheService redisCacheService,
-            CurrentUserProvider currentUserProvider
+            CurrentUserProvider currentUserProvider,
+            BudgetUsageEventRepository budgetUsageEventRepository,
+            BudgetUsageEventAdapter budgetUsageEventAdapter
     ) {
         this(
                 budgetRepository,
@@ -86,6 +98,8 @@ public class BudgetServiceImpl implements BudgetService {
                 budgetEventPublisher,
                 redisCacheService,
                 currentUserProvider,
+                budgetUsageEventRepository,
+                budgetUsageEventAdapter,
                 true
         );
     }
@@ -104,6 +118,8 @@ public class BudgetServiceImpl implements BudgetService {
                 null,
                 null,
                 null,
+                null,
+                null,
                 false
         );
     }
@@ -116,6 +132,8 @@ public class BudgetServiceImpl implements BudgetService {
             BudgetEventPublisher budgetEventPublisher,
             RedisCacheService redisCacheService,
             CurrentUserProvider currentUserProvider,
+            BudgetUsageEventRepository budgetUsageEventRepository,
+            BudgetUsageEventAdapter budgetUsageEventAdapter,
             boolean enforceAuthorization
     ) {
         this.budgetRepository = budgetRepository;
@@ -125,6 +143,8 @@ public class BudgetServiceImpl implements BudgetService {
         this.budgetEventPublisher = budgetEventPublisher;
         this.redisCacheService = redisCacheService;
         this.currentUserProvider = currentUserProvider;
+        this.budgetUsageEventRepository = budgetUsageEventRepository;
+        this.budgetUsageEventAdapter = budgetUsageEventAdapter;
         this.enforceAuthorization = enforceAuthorization;
     }
 
@@ -393,6 +413,39 @@ public class BudgetServiceImpl implements BudgetService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public List<BudgetUsageDTO> getBudgetUsageTimeline(Long budgetId, LocalDateTime startTime, LocalDateTime endTime) {
+        if (startTime != null && endTime != null && startTime.isAfter(endTime)) {
+            throw new BadRequestException("startTime must be on or before endTime");
+        }
+
+        Budget budget = findBudgetOrThrow(budgetId);
+        requireOwnerOrAdmin(budget.getUserId());
+
+        String cacheKey = cacheKey(
+                RedisCacheService.S4_F12_PREFIX + budgetId + "::",
+                "budgetId=" + budgetId
+                        + "|startTime=" + (startTime == null ? "null" : startTime)
+                        + "|endTime=" + (endTime == null ? "null" : endTime)
+        );
+        BudgetUsageDTO[] cachedUsage = cacheGet(cacheKey, BudgetUsageDTO[].class);
+        if (cachedUsage != null) {
+            return Arrays.asList(cachedUsage);
+        }
+
+        Instant startInstant = startTime == null ? null : startTime.toInstant(ZoneOffset.UTC);
+        Instant endInstant = endTime == null ? null : endTime.toInstant(ZoneOffset.UTC);
+        List<BudgetUsageDTO> timeline = budgetUsageEventRepository.findByBudgetId(budgetId).stream()
+                .filter(event -> isWithinUsageRange(event, startInstant, endInstant))
+                .sorted(Comparator.comparing(BudgetUsageEvent::getTimestamp).reversed())
+                .map(budgetUsageEventAdapter::adapt)
+                .toList();
+
+        cachePut(cacheKey, timeline, S4_F12_CACHE_TTL);
+        return timeline;
+    }
+
+    @Override
     @Transactional
     public PurgeBudgetResponseDto purgeOldBudgets(int olderThanDays) {
         if (olderThanDays < 0) {
@@ -631,6 +684,17 @@ public class BudgetServiceImpl implements BudgetService {
             return null;
         }
         return currentUserProvider.getCurrentUserRole();
+    }
+
+    private boolean isWithinUsageRange(BudgetUsageEvent event, Instant startTime, Instant endTime) {
+        Instant timestamp = event.getTimestamp();
+        if (timestamp == null) {
+            return false;
+        }
+        if (startTime != null && timestamp.isBefore(startTime)) {
+            return false;
+        }
+        return endTime == null || !timestamp.isAfter(endTime);
     }
 
     private Map<String, Long> groupCountsToMap(List<BudgetGroupCountProjection> projections) {
