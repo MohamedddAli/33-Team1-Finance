@@ -4,6 +4,7 @@ import com.team33.financetracker.budget.dto.BatchBudgetCreateRequest;
 import com.team33.financetracker.budget.dto.BatchBudgetCreateResponse;
 import com.team33.financetracker.budget.dto.BudgetAnalyticsDTO;
 import com.team33.financetracker.budget.dto.BudgetPerformanceDTO;
+import com.team33.financetracker.budget.dto.BudgetUsageDTO;
 import com.team33.financetracker.budget.dto.NearLimitBudgetDto;
 import com.team33.financetracker.budget.dto.OverspentBudgetDTO;
 import com.team33.financetracker.budget.dto.PurgeBudgetResponseDto;
@@ -11,6 +12,7 @@ import com.team33.financetracker.budget.model.Budget;
 import com.team33.financetracker.budget.service.BudgetService;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -53,6 +55,15 @@ public class BudgetController {
     @GetMapping("/{id}")
     public Budget getBudgetById(@PathVariable Long id) {
         return budgetService.getBudgetById(id);
+    }
+
+    @GetMapping("/{id}/usage")
+    public List<BudgetUsageDTO> getBudgetUsageTimeline(
+            @PathVariable Long id,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime startTime,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime endTime
+    ) {
+        return budgetService.getBudgetUsageTimeline(id, startTime, endTime);
     }
 
     @PostMapping
