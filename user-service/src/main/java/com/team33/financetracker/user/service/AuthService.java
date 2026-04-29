@@ -1,6 +1,7 @@
 package com.team33.financetracker.user.service;
 
 import com.team33.financetracker.user.dto.AuthResponse;
+import com.team33.financetracker.user.dto.LoginRequest;
 import com.team33.financetracker.user.dto.RegisterRequest;
 import com.team33.financetracker.user.event.AuthAction;
 import com.team33.financetracker.user.event.AuthEvent;
@@ -70,6 +71,35 @@ public class AuthService {
         String token = jwtService.generateToken(user);
 
         // g) Return response
+        return AuthResponse.builder()
+                .token(token)
+                .expiresIn(jwtService.getExpirationMs())
+                .build();
+    }
+
+    @Transactional
+    public AuthResponse login(LoginRequest request) {
+        // a) Find user by email (throws 401 if missing)
+        User user = userRepository.findByEmail(request.getEmail())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid email or password"));
+
+        // b) Verify password (throws 401 if mismatch)
+        if (!passwordEncoder.matches(request.getPassword(), user.getPassword())) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid email or password");
+        }
+
+        // c) Log LOGGED_IN event to MongoDB
+        AuthEvent event = AuthEvent.builder()
+                .userId(user.getId())
+                .action(AuthAction.LOGGED_IN.name())
+                .timestamp(LocalDateTime.now())
+                .build();
+        authEventRepository.save(event);
+
+        // d) Generate token
+        String token = jwtService.generateToken(user);
+
+        // e) Return response
         return AuthResponse.builder()
                 .token(token)
                 .expiresIn(jwtService.getExpirationMs())
