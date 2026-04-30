@@ -7,6 +7,7 @@ import com.team33.financetracker.user.dto.TopSaverDTO;
 import com.team33.financetracker.user.exception.ResourceNotFoundException;
 import com.team33.financetracker.user.model.User;
 import com.team33.financetracker.user.model.UserStatus;
+import com.team33.financetracker.user.repository.AuthEventRepository;
 import com.team33.financetracker.user.repository.UserRepository;
 import com.team33.financetracker.user.dto.UserTransactionSummaryDTO;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -15,6 +16,9 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
+import com.team33.financetracker.user.event.AuthAction;
+import com.team33.financetracker.user.event.AuthEvent;
+import com.team33.financetracker.user.model.UserRole;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -25,15 +29,18 @@ import java.util.Map;
 
 @Service
 public class UserService {
-
+    private static final org.slf4j.Logger logger = org.slf4j.LoggerFactory.getLogger(UserService.class);
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
+    private final AuthEventRepository authEventRepository;
 
 
     @Autowired
-    public UserService(UserRepository userRepository, PasswordEncoder passwordEncoder) {
+    public UserService(UserRepository userRepository, PasswordEncoder passwordEncoder, AuthEventRepository authEventRepository) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
+        this.authEventRepository = authEventRepository;
+
     }
 
     public List<User> getAllUsers() {
@@ -78,7 +85,7 @@ public class UserService {
     @Transactional(readOnly = true)
     public UserProfileDTO getUserProfile(Long id) {
         User user = getUserById(id);
-        
+
         List<FinancialGoalDTO> goalDTOs = user.getFinancialGoals().stream()
                 .map(goal -> new FinancialGoalDTO(
                         goal.getLabel(),
@@ -177,6 +184,36 @@ public class UserService {
         }
 
         return userRepository.findByCurrencyAndMinTransactions(currency, minTransactions);
+    }
+
+    @Transactional
+    public User changeUserRole(Long id, String roleStr) {
+        User user = userRepository.findById(id).orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + id));
+        UserRole newRole;
+
+        try {
+            newRole = UserRole.valueOf(roleStr);
+        } catch (IllegalArgumentException e) {
+            throw new BadRequestException("Invalid role: " + roleStr);
+        }
+
+        UserRole oldRole = user.getRole();
+        user.setRole(newRole);
+        userRepository.save(user);
+
+        Map<String, Object> details = new HashMap<>();
+        details.put("oldRole", oldRole.name());
+        details.put("newRole", newRole.name());
+
+        AuthEvent event = AuthEvent.builder().userId(user.getId()).action(AuthAction.ROLE_CHANGED.name()).timestamp(LocalDateTime.now()).details(details).build();
+
+        try {
+            authEventRepository.save(event);
+        } catch (Exception e) {
+            logger.warn("Failed to log ROLE_CHANGED event to MongoDB: {}", e.getMessage());
+        }
+
+        return user;
     }
 
 }
