@@ -23,6 +23,8 @@ import java.time.LocalDateTime;
 @Service
 @RequiredArgsConstructor
 public class AuthService {
+    private static final org.slf4j.Logger logger =
+            org.slf4j.LoggerFactory.getLogger(AuthService.class);
 
     private final UserRepository userRepository;
     private final AuthEventRepository authEventRepository;
@@ -65,7 +67,11 @@ public class AuthService {
                 .action(AuthAction.REGISTERED.name())
                 .timestamp(LocalDateTime.now())
                 .build();
-        authEventRepository.save(event);
+        try {
+            authEventRepository.save(event);
+        } catch (Exception e) {
+            logger.warn("Failed to log REGISTERED event to MongoDB: " + e.getMessage());
+        }
 
         // f) Generate token
         String token = jwtService.generateToken(user);
@@ -94,7 +100,11 @@ public class AuthService {
                 .action(AuthAction.LOGGED_IN.name())
                 .timestamp(LocalDateTime.now())
                 .build();
-        authEventRepository.save(event);
+        try {
+            authEventRepository.save(event);
+        } catch (Exception e) {
+            System.out.println("Failed to log LOGGED_IN event to MongoDB: " + e.getMessage());
+        }
 
         // d) Generate token
         String token = jwtService.generateToken(user);

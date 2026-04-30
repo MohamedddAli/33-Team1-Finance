@@ -12,6 +12,7 @@ import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import com.team33.financetracker.user.dto.RoleChangeRequest;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -113,5 +114,11 @@ public class UserController {
     @GetMapping("/preferences/currency")
     public List<User> getUsersByCurrency(@RequestParam String currency, @RequestParam int minTransactions) {
         return userService.getUsersByCurrencyAndMinTransactions(currency, minTransactions);
+    }
+    @PutMapping("/{id}/role")
+    public ResponseEntity<User> changeUserRole(@PathVariable Long id, @RequestBody RoleChangeRequest request) {
+
+        return ResponseEntity.ok(userService.changeUserRole(id, request.getRole()));
+
     }
 }
