@@ -2,7 +2,7 @@ package com.team33.financetracker.transaction.service;
 
 import com.team33.financetracker.transaction.dto.SplitDetailsDTO;
 import com.team33.financetracker.transaction.dto.TransactionAnalyticsDTO;
-import com.team33.financetracker.transaction.dto.TransactionDashboardDTO;
+import com.team33.financetracker.transaction.dto.TransactionAnalyticsDashboardDTO;
 import com.team33.financetracker.transaction.dto.TransactionDetailsDTO;
 import com.team33.financetracker.transaction.dto.TransactionUpdateDTO;
 import com.team33.financetracker.transaction.dto.TransferEstimateDTO;
@@ -53,9 +53,9 @@ public class TransactionService {
     }
 
     @Cacheable(cacheNames = "transaction-service", key = "'S3-F10::' + #startDate + '-' + #endDate")
-    public TransactionDashboardDTO getAnalyticsDashboard(LocalDate startDate, LocalDate endDate) {
+    public TransactionAnalyticsDashboardDTO getAnalyticsDashboard(LocalDate startDate, LocalDate endDate) {
         LocalDateTime startDateTime = startDate.atStartOfDay();
-        LocalDateTime endDateTime = endDate.atTime(LocalTime.MAX);
+        LocalDateTime endDateTime = endDate.atTime(23, 59, 59, 999_000_000);
 
         Object[] row = transactionRepository.aggregateAnalytics(startDateTime, endDateTime);
         Object[] values = (row != null && row.length == 1 && row[0] instanceof Object[])
@@ -69,7 +69,7 @@ public class TransactionService {
 
         double netFlow = totalIncome.subtract(totalExpenses).doubleValue();
         double completionRate = totalTransactions > 0
-                ? (double) completedTransactions / totalTransactions * 100
+                ? (double) completedTransactions / totalTransactions
                 : 0.0;
 
         List<Object[]> categoryRows = transactionRepository.countByCategory(startDateTime, endDateTime);
@@ -84,7 +84,7 @@ public class TransactionService {
             byStatus.put(r[0].toString(), toLong(r[1]));
         }
 
-        return TransactionDashboardDTO.builder()
+        return TransactionAnalyticsDashboardDTO.builder()
                 .totalTransactions(totalTransactions)
                 .totalIncome(totalIncome.doubleValue())
                 .totalExpenses(totalExpenses.doubleValue())

@@ -1,7 +1,7 @@
 package com.team33.financetracker.transaction.controller;
 
 import com.team33.financetracker.transaction.dto.TransactionAnalyticsDTO;
-import com.team33.financetracker.transaction.dto.TransactionDashboardDTO;
+import com.team33.financetracker.transaction.dto.TransactionAnalyticsDashboardDTO;
 import com.team33.financetracker.transaction.dto.TransactionDetailsDTO;
 import com.team33.financetracker.transaction.dto.TransactionUpdateDTO;
 import com.team33.financetracker.transaction.dto.TransferEstimateDTO;
@@ -10,8 +10,10 @@ import com.team33.financetracker.transaction.model.Transaction;
 import com.team33.financetracker.transaction.model.TransactionStatus;
 import com.team33.financetracker.transaction.service.TransactionService;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -86,9 +88,12 @@ public class TransactionController {
     }
 
     @GetMapping("/analytics/dashboard")
-    public ResponseEntity<TransactionDashboardDTO> getAnalyticsDashboard(
+    public ResponseEntity<TransactionAnalyticsDashboardDTO> getAnalyticsDashboard(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate) {
+        if (startDate.isAfter(endDate)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "startDate must not be after endDate");
+        }
         transactionService.logAnalyticsViewed(startDate, endDate);
         return ResponseEntity.ok(transactionService.getAnalyticsDashboard(startDate, endDate));
     }

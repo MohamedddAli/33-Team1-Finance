@@ -3,7 +3,7 @@ package com.team33.financetracker.transaction.dto;
 import java.io.Serializable;
 import java.util.Map;
 
-public class TransactionDashboardDTO implements Serializable {
+public class TransactionAnalyticsDashboardDTO implements Serializable {
 
     private long totalTransactions;
     private Double totalIncome;
@@ -13,7 +13,7 @@ public class TransactionDashboardDTO implements Serializable {
     private Map<String, Long> transactionsByCategory;
     private Map<String, Long> transactionsByStatus;
 
-    TransactionDashboardDTO() {}
+    TransactionAnalyticsDashboardDTO() {}
 
     public static Builder builder() {
         return new Builder();
@@ -36,8 +36,8 @@ public class TransactionDashboardDTO implements Serializable {
         public Builder transactionsByCategory(Map<String, Long> v) { this.transactionsByCategory = v; return this; }
         public Builder transactionsByStatus(Map<String, Long> v) { this.transactionsByStatus = v; return this; }
 
-        public TransactionDashboardDTO build() {
-            TransactionDashboardDTO dto = new TransactionDashboardDTO();
+        public TransactionAnalyticsDashboardDTO build() {
+            TransactionAnalyticsDashboardDTO dto = new TransactionAnalyticsDashboardDTO();
             dto.totalTransactions = this.totalTransactions;
             dto.totalIncome = this.totalIncome;
             dto.totalExpenses = this.totalExpenses;
