@@ -1,6 +1,7 @@
 package com.team33.financetracker.transaction.controller;
 
 import com.team33.financetracker.transaction.dto.TransactionAnalyticsDTO;
+import com.team33.financetracker.transaction.dto.TransactionDashboardDTO;
 import com.team33.financetracker.transaction.dto.TransactionDetailsDTO;
 import com.team33.financetracker.transaction.dto.TransactionUpdateDTO;
 import com.team33.financetracker.transaction.dto.TransferEstimateDTO;
@@ -82,6 +83,14 @@ public class TransactionController {
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate) {
         return ResponseEntity.ok(transactionService.getAnalytics(startDate, endDate));
+    }
+
+    @GetMapping("/analytics/dashboard")
+    public ResponseEntity<TransactionDashboardDTO> getAnalyticsDashboard(
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate) {
+        transactionService.logAnalyticsViewed(startDate, endDate);
+        return ResponseEntity.ok(transactionService.getAnalyticsDashboard(startDate, endDate));
     }
 
     @GetMapping("/metadata/search")
