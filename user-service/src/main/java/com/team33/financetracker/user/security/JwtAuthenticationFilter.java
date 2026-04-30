@@ -27,55 +27,47 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     }
 
     @Override
-    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
+    protected void doFilterInternal(HttpServletRequest request,
+                                    HttpServletResponse response,
+                                    FilterChain filterChain)
             throws ServletException, IOException {
 
-        // Skip filter for auth endpoints
         String path = request.getServletPath();
-        if (path.startsWith("/api/auth/")) {
+
+        // Public endpoints — skip filter ?
+        if (path.startsWith("/api/auth/") || path.endsWith("/health")) {
             filterChain.doFilter(request, response);
             return;
         }
 
         AuthContext authContext = new AuthContext(request);
-        
-        // Determine required role based on path (example)
-        if (path.startsWith("/api/users") && (request.getMethod().equals("DELETE") || request.getMethod().equals("GET"))) {
-            // For example, only ADMIN can delete or list all users
-            // This is just for demonstration of RoleAuthorizationHandler
-             authContext.setRequiredRole("ADMIN");
-        }
 
-        // Construct the chain
+        // Build the chain of responsibility
         AuthHandler tokenExtraction = new TokenExtractionHandler();
         AuthHandler signatureValidation = new SignatureValidationHandler(jwtService);
         AuthHandler userLoader = new UserLoaderHandler(jwtService, userRepository);
         AuthHandler roleAuthorization = new RoleAuthorizationHandler();
-
         tokenExtraction.setNext(signatureValidation);
         signatureValidation.setNext(userLoader);
         userLoader.setNext(roleAuthorization);
 
         // Execute chain
         tokenExtraction.handle(authContext);
-
         if (authContext.hasError()) {
             response.setStatus(authContext.getErrorStatus());
             response.getWriter().write(authContext.getErrorMessage());
             return;
         }
 
-        // Populate SecurityContext if everything is fine
+        // Populate Spring Security context
         if (authContext.getUser() != null) {
-            UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
-                    authContext.getUser(),
-                    null,
-                    Collections.singletonList(new SimpleGrantedAuthority("ROLE_" + authContext.getUser().getRole().name()))
-            );
+            UsernamePasswordAuthenticationToken authentication =
+                    new UsernamePasswordAuthenticationToken(authContext.getUser(), null,
+                            Collections.singletonList(new SimpleGrantedAuthority("ROLE_" + authContext.getUser().getRole().name()))
+                    );
             authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
             SecurityContextHolder.getContext().setAuthentication(authentication);
         }
-
         filterChain.doFilter(request, response);
     }
 }
