@@ -11,6 +11,25 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data
 
+  mongo:
+    image: mongo:latest
+    container_name: finance-mongo
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: root
+      MONGO_INITDB_ROOT_PASSWORD: rootpass
+      MONGO_INITDB_DATABASE: financemongo
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo-data:/data/db
+
+  redis:
+    image: redis:latest
+    container_name: finance-redis
+    command: redis-server --requirepass redispass --maxmemory 256mb --maxmemory-policy allkeys-lru
+    ports:
+      - "6379:6379"
+
   user-service:
     build: ./user-service
     ports:
@@ -30,6 +49,8 @@ services:
       SPRING_CASSANDRA_KEYSPACE_NAME: financeks
     depends_on:
       - finance-db
+      - mongo
+      - redis
 
   account-service:
     build: ./account-service
@@ -72,8 +93,15 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://finance-db:5432/financedb
       SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: postgres
+      SPRING_DATA_MONGODB_URI: mongodb://root:rootpass@mongo:27017/financemongo?authSource=admin
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: 6379
+      SPRING_DATA_REDIS_PASSWORD: redispass
     depends_on:
       - finance-db
+      - mongo
+      - redis
 
 volumes:
   pgdata:
+  mongo-data:
