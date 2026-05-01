@@ -15,7 +15,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
-
+import com.team33.financetracker.account.patterns.observer.AccountObserver;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.*;
@@ -30,12 +30,23 @@ public class AccountService {
     @Autowired
     private AccountStatementRepository accountStatementRepository;
 
+    @Autowired
+    private List<AccountObserver> observers;
+
+    private void notifyObservers(String action, Long id) {
+        for (AccountObserver observer : observers) {
+            observer.update(action, id);
+        }
+    }
     // CREATE
     @CacheEvict(value = "accounts", allEntries = true)
     public Account createAccount(Account account) {
-        return accountRepository.save(account);
-    }
+        Account saved = accountRepository.save(account);
 
+        notifyObservers("CREATE", saved.getId());   // ✅ ADD THIS ONLY
+
+        return saved;
+    }
     // READ ALL
     @Cacheable(value = "accounts")
     public List<Account> getAllAccounts() {
@@ -52,6 +63,8 @@ public class AccountService {
     @CacheEvict(value = "accounts", key = "#id")
     public void deleteAccount(Long id) {
         accountRepository.deleteById(id);
+
+        notifyObservers("DELETE", id);
     }
 
     // S2-F1: Search Accounts
@@ -66,18 +79,28 @@ public class AccountService {
     // S2-F2: Update Account Details
     @CacheEvict(value = "accounts", key = "#id")
     public Account updateAccountDetails(Long id, Map<String, Object> newDetails) {
+
         Account account = accountRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
-                        "Account not found with id: " + id));
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Account not found with id: " + id
+                ));
 
         Map<String, Object> existing = account.getAccountDetails();
-        if (existing == null) existing = new HashMap<>();
+        if (existing == null) {
+            existing = new HashMap<>();
+        }
+
         existing.putAll(newDetails);
         account.setAccountDetails(existing);
 
-        return accountRepository.save(account);
-    }
+        Account updated = accountRepository.save(account);
 
+        // 🔥 OBSERVER TRIGGER
+        notifyObservers("UPDATE", id);
+
+        return updated;
+    }
     // S2-F3: Transaction Summary
     public AccountSummaryDTO getTransactionSummary(Long accountId, LocalDate startDate, LocalDate endDate) {
         Account account = accountRepository.findById(accountId)
@@ -244,4 +267,5 @@ public class AccountService {
 
         return result;
     }
+
 }
