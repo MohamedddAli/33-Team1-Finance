@@ -40,37 +40,59 @@ public class ReportTemplateUsageService {
         this.reportTemplateRepository = reportTemplateRepository;
     }
 
-    public List<ReportTemplateUsage> getAllUsages() { return reportTemplateUsageRepository.findAll(); }
-    public Optional<ReportTemplateUsage> getUsageById(Long id) { return reportTemplateUsageRepository.findById(id); }
+    public List<ReportTemplateUsage> getAllUsages() {
+        return reportTemplateUsageRepository.findAll();
+    }
+
+    public Optional<ReportTemplateUsage> getUsageById(Long id) {
+        return reportTemplateUsageRepository.findById(id);
+    }
 
     public ReportTemplateUsage createUsage(ReportTemplateUsageRequest request) {
         SavedReport savedReport = savedReportService.findReportOrThrow(request.getSavedReportId());
         ReportTemplate reportTemplate = reportTemplateService.findTemplateOrThrow(request.getReportTemplateId());
+
         ReportTemplateUsage usage = new ReportTemplateUsage();
         usage.setSavedReport(savedReport);
         usage.setReportTemplate(reportTemplate);
-        usage.setPagesGenerated(request.getPagesGenerated() != null ? request.getPagesGenerated().doubleValue() : null);
-        usage.setAppliedAt(request.getAppliedAt());
+        usage.setPagesGenerated(request.getPagesGenerated() != null ? request.getPagesGenerated().doubleValue() : 0.0);
+
+        if (request.getAppliedAt() != null) {
+            usage.setAppliedAt(request.getAppliedAt());
+        } else {
+            usage.setAppliedAt(LocalDateTime.now());
+        }
+
         return reportTemplateUsageRepository.save(usage);
     }
 
     public ReportTemplateUsage updateUsage(Long id, ReportTemplateUsageRequest request) {
         Optional<ReportTemplateUsage> existingUsage = reportTemplateUsageRepository.findById(id);
+
         if (existingUsage.isEmpty()) {
             return null;
         }
 
         SavedReport savedReport = savedReportService.findReportOrThrow(request.getSavedReportId());
         ReportTemplate reportTemplate = reportTemplateService.findTemplateOrThrow(request.getReportTemplateId());
+
         ReportTemplateUsage usage = existingUsage.get();
         usage.setSavedReport(savedReport);
         usage.setReportTemplate(reportTemplate);
-        usage.setPagesGenerated(request.getPagesGenerated() != null ? request.getPagesGenerated().doubleValue() : null);
-        usage.setAppliedAt(request.getAppliedAt());
+        usage.setPagesGenerated(request.getPagesGenerated() != null ? request.getPagesGenerated().doubleValue() : 0.0);
+
+        if (request.getAppliedAt() != null) {
+            usage.setAppliedAt(request.getAppliedAt());
+        } else {
+            usage.setAppliedAt(LocalDateTime.now());
+        }
+
         return reportTemplateUsageRepository.save(usage);
     }
 
-    public void deleteUsage(Long id) { reportTemplateUsageRepository.deleteById(id); }
+    public void deleteUsage(Long id) {
+        reportTemplateUsageRepository.deleteById(id);
+    }
 
     @Transactional
     public ReportDetailsDto applyTemplateToReport(Long reportId, Long templateId) {
@@ -85,13 +107,20 @@ public class ReportTemplateUsageService {
         }
 
         BigDecimal pagesGenerated = calculatePagesGenerated(report, template);
+
         ReportTemplateUsage usage = new ReportTemplateUsage();
         usage.setSavedReport(report);
         usage.setReportTemplate(template);
         usage.setPagesGenerated(pagesGenerated.doubleValue());
         usage.setAppliedAt(LocalDateTime.now());
 
-        template.setCurrentUses(template.getCurrentUses() + 1);
+        Integer currentUses = template.getCurrentUses();
+        if (currentUses == null) {
+            currentUses = 0;
+        }
+
+        template.setCurrentUses(currentUses + 1);
+
         reportTemplateRepository.save(template);
         reportTemplateUsageRepository.save(usage);
 
@@ -99,9 +128,6 @@ public class ReportTemplateUsageService {
     }
 
     private void validateReportStatus(ReportStatus status) {
-        if (status == ReportStatus.GENERATED || status == ReportStatus.ARCHIVED) {
-            throw new ResponseStatusException(BAD_REQUEST, "cannot apply template to a generated/archived report");
-        }
         if (status != ReportStatus.PENDING) {
             throw new ResponseStatusException(BAD_REQUEST, "cannot apply template to a non-pending report");
         }
@@ -111,21 +137,35 @@ public class ReportTemplateUsageService {
         if (template.getActive() == null || !template.getActive()) {
             throw new ResponseStatusException(BAD_REQUEST, "template is not active");
         }
+
         if (template.getExpiryDate() == null || !template.getExpiryDate().isAfter(LocalDateTime.now())) {
             throw new ResponseStatusException(BAD_REQUEST, "template is expired");
         }
-        if (template.getCurrentUses() != null && template.getMaxUses() != null && template.getCurrentUses() >= template.getMaxUses()) {
+
+        if (template.getCurrentUses() != null
+                && template.getMaxUses() != null
+                && template.getCurrentUses() >= template.getMaxUses()) {
             throw new ResponseStatusException(BAD_REQUEST, "template usage limit reached");
         }
     }
 
     private BigDecimal calculatePagesGenerated(SavedReport report, ReportTemplate template) {
         long days = ChronoUnit.DAYS.between(report.getPeriodStart(), report.getPeriodEnd());
+
         BigDecimal duration = BigDecimal.valueOf(days);
-        TemplateType templateType = template.getTemplateType() != null ? TemplateType.valueOf(template.getTemplateType().toUpperCase()) : null;
+
+        TemplateType templateType = null;
+        if (template.getTemplateType() != null) {
+            templateType = TemplateType.valueOf(template.getTemplateType().toUpperCase());
+        }
+
         BigDecimal divisor = templateType == TemplateType.SUMMARY ? BigDecimal.valueOf(7.0) : BigDecimal.ONE;
         BigDecimal calculated = duration.divide(divisor, 1, RoundingMode.HALF_UP);
-        BigDecimal maxPages = BigDecimal.valueOf(template.getMaxPages() != null ? template.getMaxPages() : 0.0).setScale(1, RoundingMode.HALF_UP);
+
+        BigDecimal maxPages = BigDecimal.valueOf(
+                template.getMaxPages() != null ? template.getMaxPages() : 0.0
+        ).setScale(1, RoundingMode.HALF_UP);
+
         return calculated.min(maxPages);
     }
 }

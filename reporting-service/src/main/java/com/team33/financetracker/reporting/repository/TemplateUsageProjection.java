@@ -1,15 +1,23 @@
 package com.team33.financetracker.reporting.repository;
 
 import java.math.BigDecimal;
-import java.time.LocalDate;
+import java.time.LocalDateTime;
 
 public interface TemplateUsageProjection {
+
     Long getTemplateId();
+
     String getCode();
+
     String getTemplateType();
-    Integer getMaxPages();
+
+    Double getMaxPages();
+
     Integer getTimesUsed();
+
     BigDecimal getTotalPagesGenerated();
+
     Boolean getActive();
-    LocalDate getExpiryDate();
+
+    LocalDateTime getExpiryDate();
 }
