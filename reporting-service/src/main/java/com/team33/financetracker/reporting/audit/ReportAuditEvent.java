@@ -19,6 +19,7 @@ public class ReportAuditEvent {
     private String action;
     private String message;
     private LocalDateTime createdAt;
+    private Double pagesGenerated;
     private Map<String, Object> metadata = new HashMap<>();
 
     public ReportAuditEvent() {
@@ -66,6 +67,10 @@ public class ReportAuditEvent {
         return metadata;
     }
 
+    public Double getPagesGenerated() {
+        return pagesGenerated;
+    }
+
     public void setId(String id) {
         this.id = id;
     }
@@ -96,5 +101,9 @@ public class ReportAuditEvent {
 
     public void setMetadata(Map<String, Object> metadata) {
         this.metadata = metadata;
+    }
+
+    public void setPagesGenerated(Double pagesGenerated) {
+        this.pagesGenerated = pagesGenerated;
     }
 }
