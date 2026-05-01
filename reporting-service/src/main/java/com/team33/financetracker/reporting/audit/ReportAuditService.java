@@ -24,7 +24,7 @@ public class ReportAuditService {
             event.setReportType(reportType);
             event.setAction(action);
             event.setMessage(message);
-            event.setCreatedAt(LocalDateTime.now());
+            event.setTimestamp(LocalDateTime.now());
 
             reportAuditRepository.save(event);
         } catch (Exception e) {
@@ -46,8 +46,7 @@ public class ReportAuditService {
             event.setReportType(reportType);
             event.setAction(action);
             event.setMessage(message);
-            event.setCreatedAt(LocalDateTime.now());
-            event.setMetadata(metadata);
+            event.setTimestamp(LocalDateTime.now());
 
             reportAuditRepository.save(event);
         } catch (Exception e) {
@@ -60,14 +59,14 @@ public class ReportAuditService {
     }
 
     public List<ReportAuditEvent> getEventsByUserId(Long userId) {
-        return reportAuditRepository.findByUserIdOrderByCreatedAtDesc(userId);
+        return reportAuditRepository.findByUserIdOrderByTimestampDesc(userId);
     }
 
     public List<ReportAuditEvent> getEventsByReportId(Long reportId) {
-        return reportAuditRepository.findByReportIdOrderByCreatedAtDesc(reportId);
+        return reportAuditRepository.findByReportIdOrderByTimestampDesc(reportId);
     }
 
     public List<ReportAuditEvent> getEventsByAction(String action) {
-        return reportAuditRepository.findByActionOrderByCreatedAtDesc(action);
+        return reportAuditRepository.findByActionOrderByTimestampDesc(action);
     }
 }

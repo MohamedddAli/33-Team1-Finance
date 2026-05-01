@@ -1,0 +1,13 @@
+[35mreporting-service/src/main/java/com/team33/financetracker/reporting/audit/ReportAuditEvent.java[m[36m:[mpublic class [1;31mReportAuditEvent[m {
+[35mreporting-service/src/main/java/com/team33/financetracker/reporting/audit/ReportAuditEvent.java[m[36m:[m    public [1;31mReportAuditEvent[m() {
+[35mreporting-service/src/main/java/com/team33/financetracker/reporting/audit/ReportAuditEvent.java[m[36m:[m    public [1;31mReportAuditEvent[m(Long reportId, Long userId, String reportType, String action, String message) {
+[35mreporting-service/src/main/java/com/team33/financetracker/reporting/audit/ReportAuditRepository.java[m[36m:[mpublic interface ReportAuditRepository extends MongoRepository<[1;31mReportAuditEvent[m, String> {
+[35mreporting-service/src/main/java/com/team33/financetracker/reporting/audit/ReportAuditRepository.java[m[36m:[m    List<[1;31mReportAuditEvent[m> findByUserIdOrderByCreatedAtDesc(Long userId);
+[35mreporting-service/src/main/java/com/team33/financetracker/reporting/audit/ReportAuditRepository.java[m[36m:[m    List<[1;31mReportAuditEvent[m> findByReportIdOrderByCreatedAtDesc(Long reportId);
+[35mreporting-service/src/main/java/com/team33/financetracker/reporting/audit/ReportAuditRepository.java[m[36m:[m    List<[1;31mReportAuditEvent[m> findByActionOrderByCreatedAtDesc(String action);
+[35mreporting-service/src/main/java/com/team33/financetracker/reporting/audit/ReportAuditService.java[m[36m:[m            [1;31mReportAuditEvent[m event = new [1;31mReportAuditEvent[m();
+[35mreporting-service/src/main/java/com/team33/financetracker/reporting/audit/ReportAuditService.java[m[36m:[m            [1;31mReportAuditEvent[m event = new [1;31mReportAuditEvent[m();
+[35mreporting-service/src/main/java/com/team33/financetracker/reporting/audit/ReportAuditService.java[m[36m:[m    public List<[1;31mReportAuditEvent[m> getAllEvents() {
+[35mreporting-service/src/main/java/com/team33/financetracker/reporting/audit/ReportAuditService.java[m[36m:[m    public List<[1;31mReportAuditEvent[m> getEventsByUserId(Long userId) {
+[35mreporting-service/src/main/java/com/team33/financetracker/reporting/audit/ReportAuditService.java[m[36m:[m    public List<[1;31mReportAuditEvent[m> getEventsByReportId(Long reportId) {
+[35mreporting-service/src/main/java/com/team33/financetracker/reporting/audit/ReportAuditService.java[m[36m:[m    public List<[1;31mReportAuditEvent[m> getEventsByAction(String action) {

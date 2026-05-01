@@ -1,0 +1,367 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="AutoImportSettings">
+    <option name="autoReloadType" value="SELECTIVE" />
+  </component>
+  <component name="ChangeListManager">
+    <list default="true" id="a68d0366-fe83-4507-b2f0-772cd5d26900" name="Changes" comment="feat(reporting): S5-F10 financial health score service (43-14182)&#10;&#10;# Conflicts:&#10;#&#9;.idea/misc.xml&#10;#&#9;account-service/pom.xml&#10;#&#9;account-service/src/main/resources/application.properties&#10;#&#9;ersabouz33-Team1-Finance&#10;#&#9;reporting-service/src/main/java/com/team33/financetracker/reporting/controller/SavedReportController.java&#10;#&#9;reporting-service/src/main/java/com/team33/financetracker/reporting/dto/RegenerateReportRequest.java&#10;#&#9;reporting-service/src/main/java/com/team33/financetracker/reporting/dto/RegenerateReportResult.java&#10;#&#9;reporting-service/src/main/java/com/team33/financetracker/reporting/service/SavedReportService.java&#10;#&#9;reporting-service/src/main/java/com/team33/financetracker/reporting/service/impl/SavedReportServiceImpl.java&#10;#&#9;reporting-service/src/main/java/com/team33/financetracker/reporting/snapshot/ReportSnapshot.java&#10;#&#9;reporting-service/src/main/java/com/team33/financetracker/reporting/snapshot/ReportSnapshotRepository.java&#10;#&#9;reporting-service/src/main/java/com/team33/financetracker/reporting/strategy/DeniedRegenerationStrategy.java&#10;#&#9;reporting-service/src/main/java/com/team33/financetracker/reporting/strategy/RegenerationStrategy.java&#10;#&#9;reporting-service/src/main/java/com/team33/financetracker/reporting/strategy/RegenerationStrategySelector.java&#10;#&#9;reporting-service/src/main/java/com/team33/financetracker/reporting/strategy/SnapshotRegenerationStrategy.java&#10;#&#9;reporting-service/src/main/java/com/team33/financetracker/reporting/strategy/StandardRegenerationStrategy.java">
+      <change afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/reporting-service/src/main/java/com/team33/financetracker/reporting/dto/FinancialHealthScoreDTO.java" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/reporting-service/src/main/java/com/team33/financetracker/reporting/dto/ReportAuditSummaryDTO.java" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/reporting-service/src/main/java/com/team33/financetracker/reporting/model/EventType.java" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/reporting-service/src/main/java/com/team33/financetracker/reporting/model/MongoEvent.java" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/reporting-service/src/main/java/com/team33/financetracker/reporting/service/EntityObserver.java" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/reporting-service/src/main/java/com/team33/financetracker/reporting/service/EventFactory.java" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/reporting-service/src/main/java/com/team33/financetracker/reporting/service/FinancialHealthScoreService.java" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/reporting-service/src/main/java/com/team33/financetracker/reporting/service/FinancialHealthScoreServiceImpl.java" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/reporting-service/src/main/java/com/team33/financetracker/reporting/service/MongoDocumentAdapter.java" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/reporting-service/src/main/java/com/team33/financetracker/reporting/service/MongoEventLogger.java" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/reporting-service/src/main/java/com/team33/financetracker/reporting/service/ObservableSubject.java" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/reporting-service/src/main/java/com/team33/financetracker/reporting/service/ReportAuditAnalyticsService.java" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/reporting-service/src/main/java/com/team33/financetracker/reporting/service/ReportAuditAnalyticsServiceImpl.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.dockerignore" beforeDir="false" afterPath="$PROJECT_DIR$/.dockerignore" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.gitignore" beforeDir="false" afterPath="$PROJECT_DIR$/.gitignore" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/.gitignore" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/db-forest-config.xml" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/misc.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/misc.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/Dockerfile" beforeDir="false" afterPath="$PROJECT_DIR$/Dockerfile" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/account-service/.gitattributes" beforeDir="false" afterPath="$PROJECT_DIR$/account-service/.gitattributes" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/account-service/.gitignore" beforeDir="false" afterPath="$PROJECT_DIR$/account-service/.gitignore" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/account-service/.mvn/wrapper/maven-wrapper.properties" beforeDir="false" afterPath="$PROJECT_DIR$/account-service/.mvn/wrapper/maven-wrapper.properties" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/account-service/Dockerfile" beforeDir="false" afterPath="$PROJECT_DIR$/account-service/Dockerfile" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/account-service/pom.xml" beforeDir="false" afterPath="$PROJECT_DIR$/account-service/pom.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/account-service/src/main/java/com/team33/financetracker/account/AccountServiceApplication.java" beforeDir="false" afterPath="$PROJECT_DIR$/account-service/src/main/java/com/team33/financetracker/account/AccountServiceApplication.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/account-service/src/main/java/com/team33/financetracker/account/controller/AccountController.java" beforeDir="false" afterPath="$PROJECT_DIR$/account-service/src/main/java/com/team33/financetracker/account/controller/AccountController.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/account-service/src/main/java/com/team33/financetracker/account/controller/HealthController.java" beforeDir="false" afterPath="$PROJECT_DIR$/account-service/src/main/java/com/team33/financetracker/account/controller/HealthController.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/account-service/src/main/java/com/team33/financetracker/account/dto/AccountStatementAlertDTO.java" beforeDir="false" afterPath="$PROJECT_DIR$/account-service/src/main/java/com/team33/financetracker/account/dto/AccountStatementAlertDTO.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/account-service/src/main/java/com/team33/financetracker/account/dto/AccountSummaryDTO.java" beforeDir="false" afterPath="$PROJECT_DIR$/account-service/src/main/java/com/team33/financetracker/account/dto/AccountSummaryDTO.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/account-service/src/main/java/com/team33/financetracker/account/dto/FreezeAccountRequest.java" beforeDir="false" afterPath="$PROJECT_DIR$/account-service/src/main/java/com/team33/financetracker/account/dto/FreezeAccountRequest.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/account-service/src/main/java/com/team33/financetracker/account/dto/RateAccountRequest.java" beforeDir="false" afterPath="$PROJECT_DIR$/account-service/src/main/java/com/team33/financetracker/account/dto/RateAccountRequest.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/account-service/src/main/java/com/team33/financetracker/account/dto/TopAccountDTO.java" beforeDir="false" afterPath="$PROJECT_DIR$/account-service/src/main/java/com/team33/financetracker/account/dto/TopAccountDTO.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/account-service/src/main/java/com/team33/financetracker/account/dto/VerifyStatementRequest.java" beforeDir="false" afterPath="$PROJECT_DIR$/account-service/src/main/java/com/team33/financetracker/account/dto/VerifyStatementRequest.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/account-service/src/main/java/com/team33/financetracker/account/model/Account.java" beforeDir="false" afterPath="$PROJECT_DIR$/account-service/src/main/java/com/team33/financetracker/account/model/Account.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/account-service/src/main/java/com/team33/financetracker/account/model/AccountStatement.java" beforeDir="false" afterPath="$PROJECT_DIR$/account-service/src/main/java/com/team33/financetracker/account/model/AccountStatement.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/account-service/src/main/java/com/team33/financetracker/account/model/AccountStatus.java" beforeDir="false" afterPath="$PROJECT_DIR$/account-service/src/main/java/com/team33/financetracker/account/model/AccountStatus.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/account-service/src/main/java/com/team33/financetracker/account/model/AccountType.java" beforeDir="false" afterPath="$PROJECT_DIR$/account-service/src/main/java/com/team33/financetracker/account/model/AccountType.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/account-service/src/main/java/com/team33/financetracker/account/repository/AccountRepository.java" beforeDir="false" afterPath="$PROJECT_DIR$/account-service/src/main/java/com/team33/financetracker/account/repository/AccountRepository.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/account-service/src/main/java/com/team33/financetracker/account/repository/AccountStatementRepository.java" beforeDir="false" afterPath="$PROJECT_DIR$/account-service/src/main/java/com/team33/financetracker/account/repository/AccountStatementRepository.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/account-service/src/main/java/com/team33/financetracker/account/service/AccountService.java" beforeDir="false" afterPath="$PROJECT_DIR$/account-service/src/main/java/com/team33/financetracker/account/service/AccountService.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/account-service/src/main/resources/application.properties" beforeDir="false" afterPath="$PROJECT_DIR$/account-service/src/main/resources/application.properties" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/account-service/src/test.http" beforeDir="false" afterPath="$PROJECT_DIR$/account-service/src/test.http" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/account-service/src/test/java/com/team33/financetracker/account/AccountServiceApplicationTests.java" beforeDir="false" afterPath="$PROJECT_DIR$/account-service/src/test/java/com/team33/financetracker/account/AccountServiceApplicationTests.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/account-service/test.http" beforeDir="false" afterPath="$PROJECT_DIR$/account-service/test.http" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/budget-service/.gitattributes" beforeDir="false" afterPath="$PROJECT_DIR$/budget-service/.gitattributes" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/budget-service/.gitignore" beforeDir="false" afterPath="$PROJECT_DIR$/budget-service/.gitignore" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/budget-service/.mvn/wrapper/maven-wrapper.properties" beforeDir="false" afterPath="$PROJECT_DIR$/budget-service/.mvn/wrapper/maven-wrapper.properties" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/budget-service/Dockerfile" beforeDir="false" afterPath="$PROJECT_DIR$/budget-service/Dockerfile" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/budget-service/pom.xml" beforeDir="false" afterPath="$PROJECT_DIR$/budget-service/pom.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/budget-service/postman/Budget_Service_Tests.postman_collection.json" beforeDir="false" afterPath="$PROJECT_DIR$/budget-service/postman/Budget_Service_Tests.postman_collection.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/BudgetServiceApplication.java" beforeDir="false" afterPath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/BudgetServiceApplication.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/adapter/BudgetUsageEventAdapter.java" beforeDir="false" afterPath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/adapter/BudgetUsageEventAdapter.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/cache/RedisCacheService.java" beforeDir="false" afterPath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/cache/RedisCacheService.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/config/JacksonConfig.java" beforeDir="false" afterPath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/config/JacksonConfig.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/controller/BudgetController.java" beforeDir="false" afterPath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/controller/BudgetController.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/controller/HealthController.java" beforeDir="false" afterPath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/controller/HealthController.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/dto/BatchBudgetCreateRequest.java" beforeDir="false" afterPath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/dto/BatchBudgetCreateRequest.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/dto/BatchBudgetCreateResponse.java" beforeDir="false" afterPath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/dto/BatchBudgetCreateResponse.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/dto/BatchBudgetItemRequest.java" beforeDir="false" afterPath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/dto/BatchBudgetItemRequest.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/dto/BudgetAlertDTO.java" beforeDir="false" afterPath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/dto/BudgetAlertDTO.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/dto/BudgetAnalyticsDTO.java" beforeDir="false" afterPath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/dto/BudgetAnalyticsDTO.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/dto/BudgetPerformanceDTO.java" beforeDir="false" afterPath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/dto/BudgetPerformanceDTO.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/dto/BudgetResponseDto.java" beforeDir="false" afterPath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/dto/BudgetResponseDto.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/dto/BudgetUsageDTO.java" beforeDir="false" afterPath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/dto/BudgetUsageDTO.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/dto/BudgetUsageResponseDTO.java" beforeDir="false" afterPath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/dto/BudgetUsageResponseDTO.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/dto/NearLimitBudgetDto.java" beforeDir="false" afterPath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/dto/NearLimitBudgetDto.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/dto/OverspentBudgetDTO.java" beforeDir="false" afterPath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/dto/OverspentBudgetDTO.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/dto/PurgeBudgetResponseDto.java" beforeDir="false" afterPath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/dto/PurgeBudgetResponseDto.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/dto/RecordBudgetUsageRequest.java" beforeDir="false" afterPath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/dto/RecordBudgetUsageRequest.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/exception/BadRequestException.java" beforeDir="false" afterPath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/exception/BadRequestException.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/exception/GlobalExceptionHandler.java" beforeDir="false" afterPath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/exception/GlobalExceptionHandler.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/exception/ResourceNotFoundException.java" beforeDir="false" afterPath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/exception/ResourceNotFoundException.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/factory/EventFactory.java" beforeDir="false" afterPath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/factory/EventFactory.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/factory/EventType.java" beforeDir="false" afterPath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/factory/EventType.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/factory/MongoEvent.java" beforeDir="false" afterPath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/factory/MongoEvent.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/model/Budget.java" beforeDir="false" afterPath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/model/Budget.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/model/BudgetCategory.java" beforeDir="false" afterPath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/model/BudgetCategory.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/model/BudgetPeriod.java" beforeDir="false" afterPath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/model/BudgetPeriod.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/model/BudgetStatus.java" beforeDir="false" afterPath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/model/BudgetStatus.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/model/cassandra/BudgetUsageEvent.java" beforeDir="false" afterPath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/model/cassandra/BudgetUsageEvent.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/model/cassandra/BudgetUsageEventKey.java" beforeDir="false" afterPath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/model/cassandra/BudgetUsageEventKey.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/model/mongo/BudgetEvent.java" beforeDir="false" afterPath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/model/mongo/BudgetEvent.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/observer/BudgetEventPublisher.java" beforeDir="false" afterPath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/observer/BudgetEventPublisher.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/observer/EntityObserver.java" beforeDir="false" afterPath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/observer/EntityObserver.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/observer/MongoEventLogger.java" beforeDir="false" afterPath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/observer/MongoEventLogger.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/observer/ObservableSubject.java" beforeDir="false" afterPath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/observer/ObservableSubject.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/repository/BudgetAnalyticsRepository.java" beforeDir="false" afterPath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/repository/BudgetAnalyticsRepository.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/repository/BudgetAnalyticsTotalsProjection.java" beforeDir="false" afterPath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/repository/BudgetAnalyticsTotalsProjection.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/repository/BudgetGroupCountProjection.java" beforeDir="false" afterPath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/repository/BudgetGroupCountProjection.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/repository/BudgetPerformanceProjection.java" beforeDir="false" afterPath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/repository/BudgetPerformanceProjection.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/repository/BudgetRepository.java" beforeDir="false" afterPath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/repository/BudgetRepository.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/repository/OverspentBudgetProjection.java" beforeDir="false" afterPath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/repository/OverspentBudgetProjection.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/repository/UserLookupRepository.java" beforeDir="false" afterPath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/repository/UserLookupRepository.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/repository/UserQueryRepository.java" beforeDir="false" afterPath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/repository/UserQueryRepository.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/repository/cassandra/BudgetUsageEventRepository.java" beforeDir="false" afterPath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/repository/cassandra/BudgetUsageEventRepository.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/repository/mongo/BudgetEventRepository.java" beforeDir="false" afterPath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/repository/mongo/BudgetEventRepository.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/security/AuthContext.java" beforeDir="false" afterPath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/security/AuthContext.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/security/AuthHandler.java" beforeDir="false" afterPath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/security/AuthHandler.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/security/AuthenticatedUser.java" beforeDir="false" afterPath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/security/AuthenticatedUser.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/security/CurrentUserProvider.java" beforeDir="false" afterPath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/security/CurrentUserProvider.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/security/JwtAuthenticationFilter.java" beforeDir="false" afterPath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/security/JwtAuthenticationFilter.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/security/JwtConfigurationManager.java" beforeDir="false" afterPath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/security/JwtConfigurationManager.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/security/JwtService.java" beforeDir="false" afterPath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/security/JwtService.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/security/RoleAuthorizationHandler.java" beforeDir="false" afterPath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/security/RoleAuthorizationHandler.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/security/SecurityConfig.java" beforeDir="false" afterPath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/security/SecurityConfig.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/security/SignatureValidationHandler.java" beforeDir="false" afterPath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/security/SignatureValidationHandler.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/security/TokenExtractionHandler.java" beforeDir="false" afterPath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/security/TokenExtractionHandler.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/security/UserLoaderHandler.java" beforeDir="false" afterPath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/security/UserLoaderHandler.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/service/BudgetService.java" beforeDir="false" afterPath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/service/BudgetService.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/service/BudgetServiceImpl.java" beforeDir="false" afterPath="$PROJECT_DIR$/budget-service/src/main/java/com/team33/financetracker/budget/service/BudgetServiceImpl.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/budget-service/src/main/resources/application.yml" beforeDir="false" afterPath="$PROJECT_DIR$/budget-service/src/main/resources/application.yml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/budget-service/src/test/java/com/team33/financetracker/budget/BudgetServiceApplicationTests.java" beforeDir="false" afterPath="$PROJECT_DIR$/budget-service/src/test/java/com/team33/financetracker/budget/BudgetServiceApplicationTests.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/budget-service/src/test/java/com/team33/financetracker/budget/controller/BudgetControllerTest.java" beforeDir="false" afterPath="$PROJECT_DIR$/budget-service/src/test/java/com/team33/financetracker/budget/controller/BudgetControllerTest.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/budget-service/src/test/java/com/team33/financetracker/budget/service/BudgetServiceImplTest.java" beforeDir="false" afterPath="$PROJECT_DIR$/budget-service/src/test/java/com/team33/financetracker/budget/service/BudgetServiceImplTest.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/compose.yaml" beforeDir="false" afterPath="$PROJECT_DIR$/compose.yaml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/docker-compose.yaml" beforeDir="false" afterPath="$PROJECT_DIR$/docker-compose.yaml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/ersabouz33-Team1-Finance" beforeDir="false" afterPath="$PROJECT_DIR$/ersabouz33-Team1-Finance" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/pom.xml" beforeDir="false" afterPath="$PROJECT_DIR$/pom.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/reporting-service/.gitattributes" beforeDir="false" afterPath="$PROJECT_DIR$/reporting-service/.gitattributes" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/reporting-service/.gitignore" beforeDir="false" afterPath="$PROJECT_DIR$/reporting-service/.gitignore" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/reporting-service/.mvn/wrapper/maven-wrapper.properties" beforeDir="false" afterPath="$PROJECT_DIR$/reporting-service/.mvn/wrapper/maven-wrapper.properties" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/reporting-service/Dockerfile" beforeDir="false" afterPath="$PROJECT_DIR$/reporting-service/Dockerfile" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/reporting-service/pom.xml" beforeDir="false" afterPath="$PROJECT_DIR$/reporting-service/pom.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/reporting-service/src/main/java/com/team33/financetracker/reporting/ReportingServiceApplication.java" beforeDir="false" afterPath="$PROJECT_DIR$/reporting-service/src/main/java/com/team33/financetracker/reporting/ReportingServiceApplication.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/reporting-service/src/main/java/com/team33/financetracker/reporting/audit/ReportAuditEvent.java" beforeDir="false" afterPath="$PROJECT_DIR$/reporting-service/src/main/java/com/team33/financetracker/reporting/audit/ReportAuditEvent.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/reporting-service/src/main/java/com/team33/financetracker/reporting/audit/ReportAuditRepository.java" beforeDir="false" afterPath="$PROJECT_DIR$/reporting-service/src/main/java/com/team33/financetracker/reporting/audit/ReportAuditRepository.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/reporting-service/src/main/java/com/team33/financetracker/reporting/audit/ReportAuditService.java" beforeDir="false" afterPath="$PROJECT_DIR$/reporting-service/src/main/java/com/team33/financetracker/reporting/audit/ReportAuditService.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/reporting-service/src/main/java/com/team33/financetracker/reporting/cache/RedisCacheService.java" beforeDir="false" afterPath="$PROJECT_DIR$/reporting-service/src/main/java/com/team33/financetracker/reporting/cache/RedisCacheService.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/reporting-service/src/main/java/com/team33/financetracker/reporting/controller/ReportTemplateController.java" beforeDir="false" afterPath="$PROJECT_DIR$/reporting-service/src/main/java/com/team33/financetracker/reporting/controller/ReportTemplateController.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/reporting-service/src/main/java/com/team33/financetracker/reporting/controller/ReportTemplateUsageController.java" beforeDir="false" afterPath="$PROJECT_DIR$/reporting-service/src/main/java/com/team33/financetracker/reporting/controller/ReportTemplateUsageController.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/reporting-service/src/main/java/com/team33/financetracker/reporting/controller/SavedReportController.java" beforeDir="false" afterPath="$PROJECT_DIR$/reporting-service/src/main/java/com/team33/financetracker/reporting/controller/SavedReportController.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/reporting-service/src/main/java/com/team33/financetracker/reporting/dto/AppliedTemplateDto.java" beforeDir="false" afterPath="$PROJECT_DIR$/reporting-service/src/main/java/com/team33/financetracker/reporting/dto/AppliedTemplateDto.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/reporting-service/src/main/java/com/team33/financetracker/reporting/dto/ArchiveReportRequest.java" beforeDir="false" afterPath="$PROJECT_DIR$/reporting-service/src/main/java/com/team33/financetracker/reporting/dto/ArchiveReportRequest.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/reporting-service/src/main/java/com/team33/financetracker/reporting/dto/GenerateReportRequest.java" beforeDir="false" afterPath="$PROJECT_DIR$/reporting-service/src/main/java/com/team33/financetracker/reporting/dto/GenerateReportRequest.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/reporting-service/src/main/java/com/team33/financetracker/reporting/dto/RegenerateReportRequest.java" beforeDir="false" afterPath="$PROJECT_DIR$/reporting-service/src/main/java/com/team33/financetracker/reporting/dto/RegenerateReportRequest.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/reporting-service/src/main/java/com/team33/financetracker/reporting/dto/RegenerateReportResult.java" beforeDir="false" afterPath="$PROJECT_DIR$/reporting-service/src/main/java/com/team33/financetracker/reporting/dto/RegenerateReportResult.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/reporting-service/src/main/java/com/team33/financetracker/reporting/dto/ReportAnalyticsDTO.java" beforeDir="false" afterPath="$PROJECT_DIR$/reporting-service/src/main/java/com/team33/financetracker/reporting/dto/ReportAnalyticsDTO.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/reporting-service/src/main/java/com/team33/financetracker/reporting/dto/ReportDetailsDto.java" beforeDir="false" afterPath="$PROJECT_DIR$/reporting-service/src/main/java/com/team33/financetracker/reporting/dto/ReportDetailsDto.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/reporting-service/src/main/java/com/team33/financetracker/reporting/dto/ReportTemplateUsageRequest.java" beforeDir="false" afterPath="$PROJECT_DIR$/reporting-service/src/main/java/com/team33/financetracker/reporting/dto/ReportTemplateUsageRequest.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/reporting-service/src/main/java/com/team33/financetracker/reporting/dto/TemplateUsageDto.java" beforeDir="false" afterPath="$PROJECT_DIR$/reporting-service/src/main/java/com/team33/financetracker/reporting/dto/TemplateUsageDto.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/reporting-service/src/main/java/com/team33/financetracker/reporting/dto/UserReportSummaryDTO.java" beforeDir="false" afterPath="$PROJECT_DIR$/reporting-service/src/main/java/com/team33/financetracker/reporting/dto/UserReportSummaryDTO.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/reporting-service/src/main/java/com/team33/financetracker/reporting/exception/BadRequestException.java" beforeDir="false" afterPath="$PROJECT_DIR$/reporting-service/src/main/java/com/team33/financetracker/reporting/exception/BadRequestException.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/reporting-service/src/main/java/com/team33/financetracker/reporting/exception/GlobalExceptionHandler.java" beforeDir="false" afterPath="$PROJECT_DIR$/reporting-service/src/main/java/com/team33/financetracker/reporting/exception/GlobalExceptionHandler.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/reporting-service/src/main/java/com/team33/financetracker/reporting/exception/ResourceNotFoundException.java" beforeDir="false" afterPath="$PROJECT_DIR$/reporting-service/src/main/java/com/team33/financetracker/reporting/exception/ResourceNotFoundException.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/reporting-service/src/main/java/com/team33/financetracker/reporting/model/ReportStatus.java" beforeDir="false" afterPath="$PROJECT_DIR$/reporting-service/src/main/java/com/team33/financetracker/reporting/model/ReportStatus.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/reporting-service/src/main/java/com/team33/financetracker/reporting/model/ReportTemplate.java" beforeDir="false" afterPath="$PROJECT_DIR$/reporting-service/src/main/java/com/team33/financetracker/reporting/model/ReportTemplate.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/reporting-service/src/main/java/com/team33/financetracker/reporting/model/ReportTemplateUsage.java" beforeDir="false" afterPath="$PROJECT_DIR$/reporting-service/src/main/java/com/team33/financetracker/reporting/model/ReportTemplateUsage.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/reporting-service/src/main/java/com/team33/financetracker/reporting/model/ReportType.java" beforeDir="false" afterPath="$PROJECT_DIR$/reporting-service/src/main/java/com/team33/financetracker/reporting/model/ReportType.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/reporting-service/src/main/java/com/team33/financetracker/reporting/model/SavedReport.java" beforeDir="false" afterPath="$PROJECT_DIR$/reporting-service/src/main/java/com/team33/financetracker/reporting/model/SavedReport.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/reporting-service/src/main/java/com/team33/financetracker/reporting/model/SavedReportStatus.java" beforeDir="false" afterPath="$PROJECT_DIR$/reporting-service/src/main/java/com/team33/financetracker/reporting/model/SavedReportStatus.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/reporting-service/src/main/java/com/team33/financetracker/reporting/model/TemplateType.java" beforeDir="false" afterPath="$PROJECT_DIR$/reporting-service/src/main/java/com/team33/financetracker/reporting/model/TemplateType.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/reporting-service/src/main/java/com/team33/financetracker/reporting/repository/ReportTemplateRepository.java" beforeDir="false" afterPath="$PROJECT_DIR$/reporting-service/src/main/java/com/team33/financetracker/reporting/repository/ReportTemplateRepository.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/reporting-service/src/main/java/com/team33/financetracker/reporting/repository/ReportTemplateUsageRepository.java" beforeDir="false" afterPath="$PROJECT_DIR$/reporting-service/src/main/java/com/team33/financetracker/reporting/repository/ReportTemplateUsageRepository.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/reporting-service/src/main/java/com/team33/financetracker/reporting/repository/SavedReportRepository.java" beforeDir="false" afterPath="$PROJECT_DIR$/reporting-service/src/main/java/com/team33/financetracker/reporting/repository/SavedReportRepository.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/reporting-service/src/main/java/com/team33/financetracker/reporting/repository/TemplateUsageProjection.java" beforeDir="false" afterPath="$PROJECT_DIR$/reporting-service/src/main/java/com/team33/financetracker/reporting/repository/TemplateUsageProjection.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/reporting-service/src/main/java/com/team33/financetracker/reporting/service/ReportTemplateService.java" beforeDir="false" afterPath="$PROJECT_DIR$/reporting-service/src/main/java/com/team33/financetracker/reporting/service/ReportTemplateService.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/reporting-service/src/main/java/com/team33/financetracker/reporting/service/ReportTemplateUsageService.java" beforeDir="false" afterPath="$PROJECT_DIR$/reporting-service/src/main/java/com/team33/financetracker/reporting/service/ReportTemplateUsageService.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/reporting-service/src/main/java/com/team33/financetracker/reporting/service/SavedReportService.java" beforeDir="false" afterPath="$PROJECT_DIR$/reporting-service/src/main/java/com/team33/financetracker/reporting/service/SavedReportService.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/reporting-service/src/main/java/com/team33/financetracker/reporting/service/TemplateUsageReportService.java" beforeDir="false" afterPath="$PROJECT_DIR$/reporting-service/src/main/java/com/team33/financetracker/reporting/service/TemplateUsageReportService.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/reporting-service/src/main/java/com/team33/financetracker/reporting/service/impl/SavedReportServiceImpl.java" beforeDir="false" afterPath="$PROJECT_DIR$/reporting-service/src/main/java/com/team33/financetracker/reporting/service/impl/SavedReportServiceImpl.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/reporting-service/src/main/java/com/team33/financetracker/reporting/snapshot/ReportSnapshot.java" beforeDir="false" afterPath="$PROJECT_DIR$/reporting-service/src/main/java/com/team33/financetracker/reporting/snapshot/ReportSnapshot.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/reporting-service/src/main/java/com/team33/financetracker/reporting/snapshot/ReportSnapshotRepository.java" beforeDir="false" afterPath="$PROJECT_DIR$/reporting-service/src/main/java/com/team33/financetracker/reporting/snapshot/ReportSnapshotRepository.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/reporting-service/src/main/java/com/team33/financetracker/reporting/strategy/DeniedRegenerationStrategy.java" beforeDir="false" afterPath="$PROJECT_DIR$/reporting-service/src/main/java/com/team33/financetracker/reporting/strategy/DeniedRegenerationStrategy.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/reporting-service/src/main/java/com/team33/financetracker/reporting/strategy/RegenerationStrategy.java" beforeDir="false" afterPath="$PROJECT_DIR$/reporting-service/src/main/java/com/team33/financetracker/reporting/strategy/RegenerationStrategy.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/reporting-service/src/main/java/com/team33/financetracker/reporting/strategy/RegenerationStrategySelector.java" beforeDir="false" afterPath="$PROJECT_DIR$/reporting-service/src/main/java/com/team33/financetracker/reporting/strategy/RegenerationStrategySelector.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/reporting-service/src/main/java/com/team33/financetracker/reporting/strategy/SnapshotRegenerationStrategy.java" beforeDir="false" afterPath="$PROJECT_DIR$/reporting-service/src/main/java/com/team33/financetracker/reporting/strategy/SnapshotRegenerationStrategy.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/reporting-service/src/main/java/com/team33/financetracker/reporting/strategy/StandardRegenerationStrategy.java" beforeDir="false" afterPath="$PROJECT_DIR$/reporting-service/src/main/java/com/team33/financetracker/reporting/strategy/StandardRegenerationStrategy.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/reporting-service/src/main/resources/application.yml" beforeDir="false" afterPath="$PROJECT_DIR$/reporting-service/src/main/resources/application.yml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/reporting-service/src/test/java/com/team33/financetracker/reporting/ReportingServiceApplicationTests.java" beforeDir="false" afterPath="$PROJECT_DIR$/reporting-service/src/test/java/com/team33/financetracker/reporting/ReportingServiceApplicationTests.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/team.json" beforeDir="false" afterPath="$PROJECT_DIR$/team.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/transaction-service/.gitattributes" beforeDir="false" afterPath="$PROJECT_DIR$/transaction-service/.gitattributes" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/transaction-service/.gitignore" beforeDir="false" afterPath="$PROJECT_DIR$/transaction-service/.gitignore" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/transaction-service/.mvn/wrapper/maven-wrapper.properties" beforeDir="false" afterPath="$PROJECT_DIR$/transaction-service/.mvn/wrapper/maven-wrapper.properties" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/transaction-service/Dockerfile" beforeDir="false" afterPath="$PROJECT_DIR$/transaction-service/Dockerfile" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/transaction-service/pom.xml" beforeDir="false" afterPath="$PROJECT_DIR$/transaction-service/pom.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/transaction-service/src/main/java/com/team33/financetracker/transaction/TransactionServiceApplication.java" beforeDir="false" afterPath="$PROJECT_DIR$/transaction-service/src/main/java/com/team33/financetracker/transaction/TransactionServiceApplication.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/transaction-service/src/main/java/com/team33/financetracker/transaction/controller/HealthController.java" beforeDir="false" afterPath="$PROJECT_DIR$/transaction-service/src/main/java/com/team33/financetracker/transaction/controller/HealthController.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/transaction-service/src/main/java/com/team33/financetracker/transaction/controller/TransactionController.java" beforeDir="false" afterPath="$PROJECT_DIR$/transaction-service/src/main/java/com/team33/financetracker/transaction/controller/TransactionController.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/transaction-service/src/main/java/com/team33/financetracker/transaction/controller/TransactionSplitController.java" beforeDir="false" afterPath="$PROJECT_DIR$/transaction-service/src/main/java/com/team33/financetracker/transaction/controller/TransactionSplitController.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/transaction-service/src/main/java/com/team33/financetracker/transaction/dto/SplitDetailsDTO.java" beforeDir="false" afterPath="$PROJECT_DIR$/transaction-service/src/main/java/com/team33/financetracker/transaction/dto/SplitDetailsDTO.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/transaction-service/src/main/java/com/team33/financetracker/transaction/dto/SplitRequestDTO.java" beforeDir="false" afterPath="$PROJECT_DIR$/transaction-service/src/main/java/com/team33/financetracker/transaction/dto/SplitRequestDTO.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/transaction-service/src/main/java/com/team33/financetracker/transaction/dto/TransactionAnalyticsDTO.java" beforeDir="false" afterPath="$PROJECT_DIR$/transaction-service/src/main/java/com/team33/financetracker/transaction/dto/TransactionAnalyticsDTO.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/transaction-service/src/main/java/com/team33/financetracker/transaction/dto/TransactionDetailsDTO.java" beforeDir="false" afterPath="$PROJECT_DIR$/transaction-service/src/main/java/com/team33/financetracker/transaction/dto/TransactionDetailsDTO.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/transaction-service/src/main/java/com/team33/financetracker/transaction/dto/TransactionUpdateDTO.java" beforeDir="false" afterPath="$PROJECT_DIR$/transaction-service/src/main/java/com/team33/financetracker/transaction/dto/TransactionUpdateDTO.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/transaction-service/src/main/java/com/team33/financetracker/transaction/dto/TransferEstimateDTO.java" beforeDir="false" afterPath="$PROJECT_DIR$/transaction-service/src/main/java/com/team33/financetracker/transaction/dto/TransferEstimateDTO.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/transaction-service/src/main/java/com/team33/financetracker/transaction/dto/TransferEstimateRequest.java" beforeDir="false" afterPath="$PROJECT_DIR$/transaction-service/src/main/java/com/team33/financetracker/transaction/dto/TransferEstimateRequest.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/transaction-service/src/main/java/com/team33/financetracker/transaction/model/SplitStatus.java" beforeDir="false" afterPath="$PROJECT_DIR$/transaction-service/src/main/java/com/team33/financetracker/transaction/model/SplitStatus.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/transaction-service/src/main/java/com/team33/financetracker/transaction/model/Transaction.java" beforeDir="false" afterPath="$PROJECT_DIR$/transaction-service/src/main/java/com/team33/financetracker/transaction/model/Transaction.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/transaction-service/src/main/java/com/team33/financetracker/transaction/model/TransactionCategory.java" beforeDir="false" afterPath="$PROJECT_DIR$/transaction-service/src/main/java/com/team33/financetracker/transaction/model/TransactionCategory.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/transaction-service/src/main/java/com/team33/financetracker/transaction/model/TransactionSplit.java" beforeDir="false" afterPath="$PROJECT_DIR$/transaction-service/src/main/java/com/team33/financetracker/transaction/model/TransactionSplit.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/transaction-service/src/main/java/com/team33/financetracker/transaction/model/TransactionStatus.java" beforeDir="false" afterPath="$PROJECT_DIR$/transaction-service/src/main/java/com/team33/financetracker/transaction/model/TransactionStatus.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/transaction-service/src/main/java/com/team33/financetracker/transaction/model/TransactionType.java" beforeDir="false" afterPath="$PROJECT_DIR$/transaction-service/src/main/java/com/team33/financetracker/transaction/model/TransactionType.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/transaction-service/src/main/java/com/team33/financetracker/transaction/repository/TransactionRepository.java" beforeDir="false" afterPath="$PROJECT_DIR$/transaction-service/src/main/java/com/team33/financetracker/transaction/repository/TransactionRepository.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/transaction-service/src/main/java/com/team33/financetracker/transaction/repository/TransactionSplitRepository.java" beforeDir="false" afterPath="$PROJECT_DIR$/transaction-service/src/main/java/com/team33/financetracker/transaction/repository/TransactionSplitRepository.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/transaction-service/src/main/java/com/team33/financetracker/transaction/service/TransactionService.java" beforeDir="false" afterPath="$PROJECT_DIR$/transaction-service/src/main/java/com/team33/financetracker/transaction/service/TransactionService.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/transaction-service/src/main/java/com/team33/financetracker/transaction/service/TransactionSplitService.java" beforeDir="false" afterPath="$PROJECT_DIR$/transaction-service/src/main/java/com/team33/financetracker/transaction/service/TransactionSplitService.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/transaction-service/src/main/resources/application.properties" beforeDir="false" afterPath="$PROJECT_DIR$/transaction-service/src/main/resources/application.properties" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/transaction-service/src/test/java/com/team33/financetracker/transaction/TransactionServiceApplicationTests.java" beforeDir="false" afterPath="$PROJECT_DIR$/transaction-service/src/test/java/com/team33/financetracker/transaction/TransactionServiceApplicationTests.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/user-service/.gitattributes" beforeDir="false" afterPath="$PROJECT_DIR$/user-service/.gitattributes" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/user-service/.gitignore" beforeDir="false" afterPath="$PROJECT_DIR$/user-service/.gitignore" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/user-service/.mvn/wrapper/maven-wrapper.properties" beforeDir="false" afterPath="$PROJECT_DIR$/user-service/.mvn/wrapper/maven-wrapper.properties" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/user-service/Dockerfile" beforeDir="false" afterPath="$PROJECT_DIR$/user-service/Dockerfile" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/user-service/pom.xml" beforeDir="false" afterPath="$PROJECT_DIR$/user-service/pom.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/user-service/src/main/java/com/team33/financetracker/user/UserServiceApplication.java" beforeDir="false" afterPath="$PROJECT_DIR$/user-service/src/main/java/com/team33/financetracker/user/UserServiceApplication.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/user-service/src/main/java/com/team33/financetracker/user/config/JwtConfigurationManager.java" beforeDir="false" afterPath="$PROJECT_DIR$/user-service/src/main/java/com/team33/financetracker/user/config/JwtConfigurationManager.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/user-service/src/main/java/com/team33/financetracker/user/config/SecurityConfig.java" beforeDir="false" afterPath="$PROJECT_DIR$/user-service/src/main/java/com/team33/financetracker/user/config/SecurityConfig.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/user-service/src/main/java/com/team33/financetracker/user/controller/AuthController.java" beforeDir="false" afterPath="$PROJECT_DIR$/user-service/src/main/java/com/team33/financetracker/user/controller/AuthController.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/user-service/src/main/java/com/team33/financetracker/user/controller/FinancialGoalController.java" beforeDir="false" afterPath="$PROJECT_DIR$/user-service/src/main/java/com/team33/financetracker/user/controller/FinancialGoalController.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/user-service/src/main/java/com/team33/financetracker/user/controller/HealthController.java" beforeDir="false" afterPath="$PROJECT_DIR$/user-service/src/main/java/com/team33/financetracker/user/controller/HealthController.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/user-service/src/main/java/com/team33/financetracker/user/controller/UserController.java" beforeDir="false" afterPath="$PROJECT_DIR$/user-service/src/main/java/com/team33/financetracker/user/controller/UserController.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/user-service/src/main/java/com/team33/financetracker/user/dto/AuthResponse.java" beforeDir="false" afterPath="$PROJECT_DIR$/user-service/src/main/java/com/team33/financetracker/user/dto/AuthResponse.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/user-service/src/main/java/com/team33/financetracker/user/dto/FinancialGoalDTO.java" beforeDir="false" afterPath="$PROJECT_DIR$/user-service/src/main/java/com/team33/financetracker/user/dto/FinancialGoalDTO.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/user-service/src/main/java/com/team33/financetracker/user/dto/LoginRequest.java" beforeDir="false" afterPath="$PROJECT_DIR$/user-service/src/main/java/com/team33/financetracker/user/dto/LoginRequest.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/user-service/src/main/java/com/team33/financetracker/user/dto/RegisterRequest.java" beforeDir="false" afterPath="$PROJECT_DIR$/user-service/src/main/java/com/team33/financetracker/user/dto/RegisterRequest.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/user-service/src/main/java/com/team33/financetracker/user/dto/RoleChangeRequest.java" beforeDir="false" afterPath="$PROJECT_DIR$/user-service/src/main/java/com/team33/financetracker/user/dto/RoleChangeRequest.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/user-service/src/main/java/com/team33/financetracker/user/dto/TopSaverDTO.java" beforeDir="false" afterPath="$PROJECT_DIR$/user-service/src/main/java/com/team33/financetracker/user/dto/TopSaverDTO.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/user-service/src/main/java/com/team33/financetracker/user/dto/UserProfileDTO.java" beforeDir="false" afterPath="$PROJECT_DIR$/user-service/src/main/java/com/team33/financetracker/user/dto/UserProfileDTO.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/user-service/src/main/java/com/team33/financetracker/user/dto/UserTransactionSummaryDTO.java" beforeDir="false" afterPath="$PROJECT_DIR$/user-service/src/main/java/com/team33/financetracker/user/dto/UserTransactionSummaryDTO.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/user-service/src/main/java/com/team33/financetracker/user/event/AuthAction.java" beforeDir="false" afterPath="$PROJECT_DIR$/user-service/src/main/java/com/team33/financetracker/user/event/AuthAction.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/user-service/src/main/java/com/team33/financetracker/user/event/AuthEvent.java" beforeDir="false" afterPath="$PROJECT_DIR$/user-service/src/main/java/com/team33/financetracker/user/event/AuthEvent.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/user-service/src/main/java/com/team33/financetracker/user/event/MongoEvent.java" beforeDir="false" afterPath="$PROJECT_DIR$/user-service/src/main/java/com/team33/financetracker/user/event/MongoEvent.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/user-service/src/main/java/com/team33/financetracker/user/exception/BadRequestException.java" beforeDir="false" afterPath="$PROJECT_DIR$/user-service/src/main/java/com/team33/financetracker/user/exception/BadRequestException.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/user-service/src/main/java/com/team33/financetracker/user/exception/ResourceNotFoundException.java" beforeDir="false" afterPath="$PROJECT_DIR$/user-service/src/main/java/com/team33/financetracker/user/exception/ResourceNotFoundException.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/user-service/src/main/java/com/team33/financetracker/user/model/FinancialGoal.java" beforeDir="false" afterPath="$PROJECT_DIR$/user-service/src/main/java/com/team33/financetracker/user/model/FinancialGoal.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/user-service/src/main/java/com/team33/financetracker/user/model/User.java" beforeDir="false" afterPath="$PROJECT_DIR$/user-service/src/main/java/com/team33/financetracker/user/model/User.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/user-service/src/main/java/com/team33/financetracker/user/model/UserRole.java" beforeDir="false" afterPath="$PROJECT_DIR$/user-service/src/main/java/com/team33/financetracker/user/model/UserRole.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/user-service/src/main/java/com/team33/financetracker/user/model/UserStatus.java" beforeDir="false" afterPath="$PROJECT_DIR$/user-service/src/main/java/com/team33/financetracker/user/model/UserStatus.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/user-service/src/main/java/com/team33/financetracker/user/repository/AuthEventRepository.java" beforeDir="false" afterPath="$PROJECT_DIR$/user-service/src/main/java/com/team33/financetracker/user/repository/AuthEventRepository.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/user-service/src/main/java/com/team33/financetracker/user/repository/FinancialGoalRepository.java" beforeDir="false" afterPath="$PROJECT_DIR$/user-service/src/main/java/com/team33/financetracker/user/repository/FinancialGoalRepository.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/user-service/src/main/java/com/team33/financetracker/user/repository/UserRepository.java" beforeDir="false" afterPath="$PROJECT_DIR$/user-service/src/main/java/com/team33/financetracker/user/repository/UserRepository.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/user-service/src/main/java/com/team33/financetracker/user/security/AuthContext.java" beforeDir="false" afterPath="$PROJECT_DIR$/user-service/src/main/java/com/team33/financetracker/user/security/AuthContext.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/user-service/src/main/java/com/team33/financetracker/user/security/AuthHandler.java" beforeDir="false" afterPath="$PROJECT_DIR$/user-service/src/main/java/com/team33/financetracker/user/security/AuthHandler.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/user-service/src/main/java/com/team33/financetracker/user/security/JwtAuthenticationFilter.java" beforeDir="false" afterPath="$PROJECT_DIR$/user-service/src/main/java/com/team33/financetracker/user/security/JwtAuthenticationFilter.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/user-service/src/main/java/com/team33/financetracker/user/security/JwtService.java" beforeDir="false" afterPath="$PROJECT_DIR$/user-service/src/main/java/com/team33/financetracker/user/security/JwtService.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/user-service/src/main/java/com/team33/financetracker/user/security/RoleAuthorizationHandler.java" beforeDir="false" afterPath="$PROJECT_DIR$/user-service/src/main/java/com/team33/financetracker/user/security/RoleAuthorizationHandler.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/user-service/src/main/java/com/team33/financetracker/user/security/SignatureValidationHandler.java" beforeDir="false" afterPath="$PROJECT_DIR$/user-service/src/main/java/com/team33/financetracker/user/security/SignatureValidationHandler.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/user-service/src/main/java/com/team33/financetracker/user/security/TokenExtractionHandler.java" beforeDir="false" afterPath="$PROJECT_DIR$/user-service/src/main/java/com/team33/financetracker/user/security/TokenExtractionHandler.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/user-service/src/main/java/com/team33/financetracker/user/security/UserLoaderHandler.java" beforeDir="false" afterPath="$PROJECT_DIR$/user-service/src/main/java/com/team33/financetracker/user/security/UserLoaderHandler.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/user-service/src/main/java/com/team33/financetracker/user/service/AuthService.java" beforeDir="false" afterPath="$PROJECT_DIR$/user-service/src/main/java/com/team33/financetracker/user/service/AuthService.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/user-service/src/main/java/com/team33/financetracker/user/service/FinancialGoalService.java" beforeDir="false" afterPath="$PROJECT_DIR$/user-service/src/main/java/com/team33/financetracker/user/service/FinancialGoalService.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/user-service/src/main/java/com/team33/financetracker/user/service/UserService.java" beforeDir="false" afterPath="$PROJECT_DIR$/user-service/src/main/java/com/team33/financetracker/user/service/UserService.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/user-service/src/main/resources/application.yml" beforeDir="false" afterPath="$PROJECT_DIR$/user-service/src/main/resources/application.yml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/user-service/src/test/java/com/team33/financetracker/user/UserServiceApplicationTests.java" beforeDir="false" afterPath="$PROJECT_DIR$/user-service/src/test/java/com/team33/financetracker/user/UserServiceApplicationTests.java" afterDir="false" />
+    </list>
+    <option name="SHOW_DIALOG" value="false" />
+    <option name="HIGHLIGHT_CONFLICTS" value="true" />
+    <option name="HIGHLIGHT_NON_ACTIVE_CHANGELIST" value="false" />
+    <option name="LAST_RESOLUTION" value="IGNORE" />
+  </component>
+  <component name="FileTemplateManagerImpl">
+    <option name="RECENT_TEMPLATES">
+      <list>
+        <option value="Enum" />
+        <option value="Interface" />
+        <option value="Class" />
+      </list>
+    </option>
+  </component>
+  <component name="Git.Settings">
+    <option name="RECENT_GIT_ROOT_PATH" value="$PROJECT_DIR$" />
+  </component>
+  <component name="GitHubPullRequestSearchHistory">{
+  &quot;lastFilter&quot;: {
+    &quot;state&quot;: &quot;OPEN&quot;,
+    &quot;assignee&quot;: &quot;Bodzawy&quot;
+  }
+}</component>
+  <component name="GithubPullRequestsUISettings">{
+  &quot;selectedUrlAndAccountId&quot;: {
+    &quot;url&quot;: &quot;https://github.com/MohamedddAli/33-Team1-Finance.git&quot;,
+    &quot;accountId&quot;: &quot;8496be2f-581c-4251-adb0-d792917ccf31&quot;
+  }
+}</component>
+  <component name="ProjectColorInfo">{
+  &quot;associatedIndex&quot;: 0
+}</component>
+  <component name="ProjectId" id="3D8VbkW6Dm0G3fKxVui3NHt1JQb" />
+  <component name="ProjectViewState">
+    <option name="hideEmptyMiddlePackages" value="true" />
+    <option name="showLibraryContents" value="true" />
+  </component>
+  <component name="PropertiesComponent"><![CDATA[{
+  "keyToString": {
+    "ModuleVcsDetector.initialDetectionPerformed": "true",
+    "RunOnceActivity.ShowReadmeOnStart": "true",
+    "RunOnceActivity.TerminalTabsStorage.copyFrom.TerminalArrangementManager.252": "true",
+    "RunOnceActivity.git.unshallow": "true",
+    "Spring Boot.AccountServiceApplication.executor": "Run",
+    "Spring Boot.ReportingServiceApplication.executor": "Run",
+    "git-widget-placeholder": "Cherry-picking in feat/reporting/S5-F10/43-14182",
+    "kotlin-language-version-configured": "true",
+    "last_opened_file_path": "/Users/ahmedtaha/Desktop/33-Team1-Finance"
+  }
+}]]></component>
+  <component name="RunManager" selected="Spring Boot.ReportingServiceApplication">
+    <configuration name="AccountServiceApplication" type="SpringBootApplicationConfigurationType" factoryName="Spring Boot" temporary="true" nameIsGenerated="true">
+      <option name="FRAME_DEACTIVATION_UPDATE_POLICY" value="UnknownPolicyInFreeMode" />
+      <module name="account-service" />
+      <option name="SPRING_BOOT_MAIN_CLASS" value="com.team33.financetracker.account.AccountServiceApplication" />
+      <extension name="coverage">
+        <pattern>
+          <option name="PATTERN" value="com.team33.financetracker.account.*" />
+          <option name="ENABLED" value="true" />
+        </pattern>
+      </extension>
+      <method v="2">
+        <option name="Make" enabled="true" />
+      </method>
+    </configuration>
+    <configuration name="ReportingServiceApplication" type="SpringBootApplicationConfigurationType" factoryName="Spring Boot" temporary="true" nameIsGenerated="true">
+      <option name="FRAME_DEACTIVATION_UPDATE_POLICY" value="UnknownPolicyInFreeMode" />
+      <module name="reporting-service" />
+      <option name="SPRING_BOOT_MAIN_CLASS" value="com.team33.financetracker.reporting.ReportingServiceApplication" />
+      <extension name="coverage">
+        <pattern>
+          <option name="PATTERN" value="com.team33.financetracker.reporting.*" />
+          <option name="ENABLED" value="true" />
+        </pattern>
+      </extension>
+      <method v="2">
+        <option name="Make" enabled="true" />
+      </method>
+    </configuration>
+    <recent_temporary>
+      <list>
+        <item itemvalue="Spring Boot.ReportingServiceApplication" />
+        <item itemvalue="Spring Boot.AccountServiceApplication" />
+      </list>
+    </recent_temporary>
+  </component>
+  <component name="SharedIndexes">
+    <attachedChunks>
+      <set>
+        <option value="bundled-jdk-30f59d01ecdd-2fc7cc6b9a17-intellij.indexing.shared.core-IU-253.30387.90" />
+      </set>
+    </attachedChunks>
+  </component>
+  <component name="TaskManager">
+    <task active="true" id="Default" summary="Default task">
+      <changelist id="a68d0366-fe83-4507-b2f0-772cd5d26900" name="Changes" comment="" />
+      <created>1777663756546</created>
+      <option name="number" value="Default" />
+      <option name="presentableId" value="Default" />
+      <updated>1777663756546</updated>
+    </task>
+    <servers />
+  </component>
+  <component name="Vcs.Log.Tabs.Properties">
+    <option name="TAB_STATES">
+      <map>
+        <entry key="MAIN">
+          <value>
+            <State />
+          </value>
+        </entry>
+      </map>
+    </option>
+  </component>
+</project>

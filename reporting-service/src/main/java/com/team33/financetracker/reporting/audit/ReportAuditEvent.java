@@ -1,5 +1,6 @@
 package com.team33.financetracker.reporting.audit;
 
+import com.team33.financetracker.reporting.model.MongoEvent;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.mapping.Document;
 
@@ -8,7 +9,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 @Document(collection = "report_audit_trail")
-public class ReportAuditEvent {
+public class ReportAuditEvent implements MongoEvent {
 
     @Id
     private String id;
@@ -18,83 +19,33 @@ public class ReportAuditEvent {
     private String reportType;
     private String action;
     private String message;
-    private LocalDateTime createdAt;
-    private Map<String, Object> metadata = new HashMap<>();
+    private Double pagesGenerated;
+    private LocalDateTime timestamp;
+    private Map<String, Object> details = new HashMap<>();
 
-    public ReportAuditEvent() {
-    }
+    public ReportAuditEvent() {}
 
-    public ReportAuditEvent(Long reportId, Long userId, String reportType, String action, String message) {
-        this.reportId = reportId;
-        this.userId = userId;
-        this.reportType = reportType;
-        this.action = action;
-        this.message = message;
-        this.createdAt = LocalDateTime.now();
-        this.metadata = new HashMap<>();
-    }
+    // ── MongoEvent ───────────────────────────────────────────────────────────
+    @Override public String getId()                   { return id; }
+    @Override public LocalDateTime getTimestamp()     { return timestamp; }
+    @Override public String getAction()               { return action; }
+    @Override public Map<String, Object> getDetails() { return details; }
 
-    public String getId() {
-        return id;
-    }
+    // ── Getters ──────────────────────────────────────────────────────────────
+    public Long getReportId()         { return reportId; }
+    public Long getUserId()           { return userId; }
+    public String getReportType()     { return reportType; }
+    public String getMessage()        { return message; }
+    public Double getPagesGenerated() { return pagesGenerated; }
 
-    public Long getReportId() {
-        return reportId;
-    }
-
-    public Long getUserId() {
-        return userId;
-    }
-
-    public String getReportType() {
-        return reportType;
-    }
-
-    public String getAction() {
-        return action;
-    }
-
-    public String getMessage() {
-        return message;
-    }
-
-    public LocalDateTime getCreatedAt() {
-        return createdAt;
-    }
-
-    public Map<String, Object> getMetadata() {
-        return metadata;
-    }
-
-    public void setId(String id) {
-        this.id = id;
-    }
-
-    public void setReportId(Long reportId) {
-        this.reportId = reportId;
-    }
-
-    public void setUserId(Long userId) {
-        this.userId = userId;
-    }
-
-    public void setReportType(String reportType) {
-        this.reportType = reportType;
-    }
-
-    public void setAction(String action) {
-        this.action = action;
-    }
-
-    public void setMessage(String message) {
-        this.message = message;
-    }
-
-    public void setCreatedAt(LocalDateTime createdAt) {
-        this.createdAt = createdAt;
-    }
-
-    public void setMetadata(Map<String, Object> metadata) {
-        this.metadata = metadata;
-    }
+    // ── Setters ──────────────────────────────────────────────────────────────
+    public void setId(String id)                         { this.id = id; }
+    public void setReportId(Long reportId)               { this.reportId = reportId; }
+    public void setUserId(Long userId)                   { this.userId = userId; }
+    public void setReportType(String reportType)         { this.reportType = reportType; }
+    public void setAction(String action)                 { this.action = action; }
+    public void setMessage(String message)               { this.message = message; }
+    public void setPagesGenerated(Double pagesGenerated) { this.pagesGenerated = pagesGenerated; }
+    public void setTimestamp(LocalDateTime timestamp)    { this.timestamp = timestamp; }
+    public void setDetails(Map<String, Object> details)  { this.details = details; }
 }
