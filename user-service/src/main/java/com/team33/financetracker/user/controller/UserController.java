@@ -13,10 +13,13 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import com.team33.financetracker.user.dto.RoleChangeRequest;
+import org.springframework.security.core.Authentication;
+import com.team33.financetracker.user.dto.ActivityEventDTO;
 
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
+import org.springframework.data.domain.Page;
 
 @RestController
 @RequestMapping("/api/users")
@@ -120,5 +123,15 @@ public class UserController {
 
         return ResponseEntity.ok(userService.changeUserRole(id, request.getRole()));
 
+    }
+    @GetMapping("/{id}/activity")
+    public ResponseEntity<Page<ActivityEventDTO>> getUserActivityFeed(@PathVariable Long id, @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "10") int size, Authentication authentication) {
+
+        User caller = (User) authentication.getPrincipal();
+        Long callerUid = caller.getId();
+        String callerRole = caller.getRole().name();
+
+        Page<ActivityEventDTO> feed = userService.getUserActivityFeed(id, callerUid, callerRole, page, size);
+        return ResponseEntity.ok(feed);
     }
 }
