@@ -7,6 +7,9 @@ import com.team33.financetracker.transaction.dto.TransferEstimateDTO;
 import com.team33.financetracker.transaction.dto.TransferEstimateRequest;
 import com.team33.financetracker.transaction.model.Transaction;
 import com.team33.financetracker.transaction.model.TransactionStatus;
+import com.team33.financetracker.transaction.model.TransactionType;
+import com.team33.financetracker.transaction.observer.TransactionEventPublisher;
+import com.team33.financetracker.transaction.service.TransactionPatternService;
 import com.team33.financetracker.transaction.service.TransactionService;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
@@ -14,15 +17,23 @@ import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
+import java.util.LinkedHashMap;
 
 @RestController
 @RequestMapping("/api/transactions")
 public class TransactionController {
 
     private final TransactionService transactionService;
+    private final TransactionPatternService transactionPatternService;
+    private final TransactionEventPublisher eventPublisher;
 
-    public TransactionController(TransactionService transactionService) {
+    public TransactionController(TransactionService transactionService, 
+                                 TransactionPatternService transactionPatternService,
+                                 TransactionEventPublisher eventPublisher) {
         this.transactionService = transactionService;
+        this.transactionPatternService = transactionPatternService;
+        this.eventPublisher = eventPublisher;
     }
 
     @GetMapping("/search")
@@ -99,5 +110,59 @@ public class TransactionController {
     @GetMapping("/{transactionId}/details")
     public ResponseEntity<TransactionDetailsDTO> getTransactionDetails(@PathVariable Long transactionId) {
         return ResponseEntity.ok(transactionService.getTransactionDetails(transactionId));
+    }
+
+    @PostMapping("/{transactionId}/record-pattern")
+    public ResponseEntity<String> recordPattern(
+            @PathVariable Long transactionId,
+            @RequestHeader(value = "Authorization", required = false) String token) {
+        
+        if (token == null || !token.startsWith("Bearer ")) {
+            return ResponseEntity.status(401).body("Missing or invalid token");
+        }
+
+        Transaction transaction = transactionService.getTransactionById(transactionId);
+
+        if (transaction.getStatus() != TransactionStatus.COMPLETED) {
+            return ResponseEntity.status(400).body("Transaction is not completed");
+        }
+
+        if (transaction.getType() == TransactionType.TRANSFER) {
+            return ResponseEntity.ok("Transfer transaction skipped");
+        }
+
+        List<Object[]> userDetails = transactionService.getUserDetailsByTransactionId(transactionId);
+        if (userDetails.isEmpty()) {
+            return ResponseEntity.status(404).body("User not found for transaction");
+        }
+        
+        Object[] row = userDetails.get(0);
+        Long userId = ((Number) row[0]).longValue();
+        String userName = (String) row[1];
+        String preferences = (String) row[2];
+
+        String categoryType = transaction.getType() == TransactionType.INCOME ? "INCOME_CATEGORY" : "EXPENSE_CATEGORY";
+
+        boolean mutated = transactionPatternService.recordSpendingPattern(
+                transactionId,
+                userId,
+                userName,
+                preferences,
+                transaction.getCategory().name(),
+                categoryType,
+                transaction.getAmount(),
+                transaction.getTransactionDate()
+        );
+
+        if (mutated) {
+            Map<String, Object> payload = new LinkedHashMap<>();
+            payload.put("transactionId", transactionId);
+            payload.put("userId", userId);
+            payload.put("category", transaction.getCategory().name());
+            payload.put("amount", transaction.getAmount());
+            eventPublisher.notifyObservers("PATTERN_RECORDED", payload);
+        }
+
+        return ResponseEntity.ok("Pattern recorded successfully");
     }
 }

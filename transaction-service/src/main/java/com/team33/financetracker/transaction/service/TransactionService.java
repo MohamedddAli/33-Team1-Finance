@@ -294,4 +294,8 @@ public class TransactionService {
 
         return transactionRepository.save(transaction);
     }
+
+    public List<Object[]> getUserDetailsByTransactionId(Long transactionId) {
+        return transactionRepository.findUserDetailsByTransactionId(transactionId);
+    }
 }
