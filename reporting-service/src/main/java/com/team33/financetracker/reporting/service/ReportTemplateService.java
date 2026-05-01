@@ -19,20 +19,29 @@ public class ReportTemplateService {
         this.reportTemplateRepository = reportTemplateRepository;
     }
 
-    public List<ReportTemplate> getAllTemplates() { return reportTemplateRepository.findAll(); }
-    public Optional<ReportTemplate> getTemplateById(Long id) { return reportTemplateRepository.findById(id); }
+    public List<ReportTemplate> getAllTemplates() {
+        return reportTemplateRepository.findAll();
+    }
+
+    public Optional<ReportTemplate> getTemplateById(Long id) {
+        return reportTemplateRepository.findById(id);
+    }
 
     public ReportTemplate findTemplateOrThrow(Long id) {
         return reportTemplateRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "template not found"));
     }
 
-    public ReportTemplate createTemplate(ReportTemplate reportTemplate) { return reportTemplateRepository.save(reportTemplate); }
+    public ReportTemplate createTemplate(ReportTemplate reportTemplate) {
+        return reportTemplateRepository.save(reportTemplate);
+    }
 
     public ReportTemplate updateTemplate(Long id, ReportTemplate updatedTemplate) {
         Optional<ReportTemplate> existingTemplate = reportTemplateRepository.findById(id);
+
         if (existingTemplate.isPresent()) {
             ReportTemplate template = existingTemplate.get();
+
             template.setCode(updatedTemplate.getCode());
             template.setTemplateType(updatedTemplate.getTemplateType());
             template.setActive(updatedTemplate.getActive());
@@ -40,11 +49,19 @@ public class ReportTemplateService {
             template.setMaxPages(updatedTemplate.getMaxPages());
             template.setMaxUses(updatedTemplate.getMaxUses());
             template.setCurrentUses(updatedTemplate.getCurrentUses());
+            template.setMetadata(updatedTemplate.getMetadata());
+
             return reportTemplateRepository.save(template);
         }
+
         return null;
     }
 
-    public void deleteTemplate(Long id) { reportTemplateRepository.deleteById(id); }
-    public ReportTemplate save(ReportTemplate reportTemplate) { return reportTemplateRepository.save(reportTemplate); }
+    public void deleteTemplate(Long id) {
+        reportTemplateRepository.deleteById(id);
+    }
+
+    public ReportTemplate save(ReportTemplate reportTemplate) {
+        return reportTemplateRepository.save(reportTemplate);
+    }
 }

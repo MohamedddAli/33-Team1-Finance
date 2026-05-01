@@ -8,7 +8,7 @@ public record TemplateUsageDto(
         Long templateId,
         String code,
         TemplateType templateType,
-        Integer maxPages,
+        Double maxPages,
         Integer timesUsed,
         BigDecimal totalPagesGenerated,
         boolean active,
