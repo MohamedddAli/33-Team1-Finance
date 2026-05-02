@@ -19,6 +19,10 @@ import org.springframework.web.server.ResponseStatusException;
 import com.team33.financetracker.user.event.AuthAction;
 import com.team33.financetracker.user.event.AuthEvent;
 import com.team33.financetracker.user.model.UserRole;
+import com.team33.financetracker.user.dto.ActivityEventDTO;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -150,7 +154,7 @@ public class UserService {
         }
         Object[] result = results.get(0);
         return new UserTransactionSummaryDTO(
-                ((Number) result[0]).longValue(),   // user Id
+                ((Number) result[0]).longValue(),   // user id
                 (String) result[1],                  // name
                 ((Number) result[2]).longValue(),    // total Transactions
                 ((Number) result[3]).longValue(),    // completed Transactions
@@ -214,6 +218,21 @@ public class UserService {
         }
 
         return user;
+    }
+    public Page<ActivityEventDTO> getUserActivityFeed(Long id, Long callerUid, String callerRole, int page, int size) {
+        // ownership check
+        if (!callerUid.equals(id) && !callerRole.equals(UserRole.ADMIN.name())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Access denied");
+        }
+        // 404 if user not found
+        userRepository.findById(id).orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + id));
+
+        // max size at 100
+        if (size > 100) size = 100;
+        Pageable pageable = PageRequest.of(page, size);
+        Page<AuthEvent> events = authEventRepository.findByUserIdOrderByTimestampDesc(id, pageable);
+
+        return events.map(event -> new ActivityEventDTO(event.getAction(), event.getTimestamp(), event.getDetails()));
     }
 
 }
