@@ -81,6 +81,28 @@ public interface TransactionRepository extends JpaRepository<Transaction, Long> 
     );
 
     @Query(value =
+            "SELECT category::text, COUNT(*) " +
+            "FROM transactions " +
+            "WHERE transaction_date >= :startDate AND transaction_date <= :endDate " +
+            "GROUP BY category",
+            nativeQuery = true)
+    List<Object[]> countByCategory(
+            @Param("startDate") LocalDateTime startDate,
+            @Param("endDate") LocalDateTime endDate
+    );
+
+    @Query(value =
+            "SELECT status::text, COUNT(*) " +
+            "FROM transactions " +
+            "WHERE transaction_date >= :startDate AND transaction_date <= :endDate " +
+            "GROUP BY status",
+            nativeQuery = true)
+    List<Object[]> countByStatus(
+            @Param("startDate") LocalDateTime startDate,
+            @Param("endDate") LocalDateTime endDate
+    );
+
+    @Query(value =
             "SELECT u.id, u.name, u.preferences " +
             "FROM transactions t " +
             "JOIN accounts a ON t.account_id = a.id " +

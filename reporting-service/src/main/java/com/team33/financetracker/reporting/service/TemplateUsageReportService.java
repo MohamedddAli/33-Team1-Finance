@@ -8,7 +8,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
-import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
@@ -34,13 +34,18 @@ public class TemplateUsageReportService {
     }
 
     private TemplateUsageDto toDto(TemplateUsageProjection projection) {
-        LocalDate expiryDate = projection.getExpiryDate();
-        boolean expired = expiryDate != null && expiryDate.isBefore(LocalDate.now());
+        LocalDateTime expiryDate = projection.getExpiryDate();
+        boolean expired = expiryDate != null && expiryDate.isBefore(LocalDateTime.now());
+
+        TemplateType templateType = null;
+        if (projection.getTemplateType() != null) {
+            templateType = TemplateType.valueOf(projection.getTemplateType().toUpperCase());
+        }
 
         return new TemplateUsageDto(
                 projection.getTemplateId(),
                 projection.getCode(),
-                TemplateType.valueOf(projection.getTemplateType()),
+                templateType,
                 projection.getMaxPages(),
                 projection.getTimesUsed(),
                 projection.getTotalPagesGenerated() == null ? BigDecimal.ZERO : projection.getTotalPagesGenerated(),

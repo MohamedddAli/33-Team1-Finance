@@ -1,28 +1,20 @@
 package com.team33.financetracker.transaction.observer;
 
-import org.springframework.data.mongodb.core.MongoTemplate;
+import com.team33.financetracker.transaction.event.TransactionEvent;
+import com.team33.financetracker.transaction.event.TransactionEventRepository;
 import org.springframework.stereotype.Component;
 
-import java.time.LocalDateTime;
-import java.util.LinkedHashMap;
-import java.util.Map;
-
 @Component
-public class MongoEventLogger implements EntityObserver {
+public class MongoEventLogger implements TransactionObserver {
 
-    private final MongoTemplate mongoTemplate;
+    private final TransactionEventRepository transactionEventRepository;
 
-    public MongoEventLogger(MongoTemplate mongoTemplate) {
-        this.mongoTemplate = mongoTemplate;
+    public MongoEventLogger(TransactionEventRepository transactionEventRepository) {
+        this.transactionEventRepository = transactionEventRepository;
     }
 
     @Override
-    public void onEvent(String eventType, Object payload) {
-        Map<String, Object> eventDoc = new LinkedHashMap<>();
-        eventDoc.put("eventType", eventType);
-        eventDoc.put("payload", payload);
-        eventDoc.put("timestamp", LocalDateTime.now());
-
-        mongoTemplate.insert(eventDoc, "transaction_events");
+    public void onEvent(TransactionEvent event) {
+        transactionEventRepository.save(event);
     }
 }
