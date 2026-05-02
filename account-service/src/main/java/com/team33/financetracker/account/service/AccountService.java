@@ -268,4 +268,11 @@ public class AccountService {
         return result;
     }
 
+    public List<Account> searchAccounts(String keyword) {
+        if (keyword == null || keyword.isEmpty()) {
+            return List.of();
+        }
+        return accountRepository.searchAccounts(keyword);
+    }
+
 }
