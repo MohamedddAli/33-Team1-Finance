@@ -126,4 +126,9 @@ public class AccountController {
     public List<Account> searchAccounts(@RequestParam String keyword) {
         return accountService.searchAccounts(keyword);
     }
+
+    @GetMapping("/dashboard")
+    public Map<String, Object> getDashboard() {
+        return accountService.getDashboard();
+    }
 }
