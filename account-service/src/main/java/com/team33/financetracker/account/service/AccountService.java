@@ -274,5 +274,14 @@ public class AccountService {
         }
         return accountRepository.searchAccounts(keyword);
     }
+    public Map<String, Object> getDashboard() {
+        Map<String, Object> data = new HashMap<>();
+
+        data.put("totalAccounts", accountRepository.count());
+        data.put("activeAccounts", accountRepository.countByStatus("ACTIVE"));
+
+        return data;
+    }
+
 
 }

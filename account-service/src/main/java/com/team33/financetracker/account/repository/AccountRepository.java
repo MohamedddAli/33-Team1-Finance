@@ -82,4 +82,5 @@ public interface AccountRepository extends JpaRepository<Account, Long> {
     @Query("SELECT a FROM Account a WHERE LOWER(a.name) LIKE LOWER(CONCAT('%', :keyword, '%'))")
     List<Account> searchAccounts(@Param("keyword") String keyword);
 
+    long countByStatus(String status);
 }
