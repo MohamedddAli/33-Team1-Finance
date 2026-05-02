@@ -8,9 +8,15 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import jakarta.persistence.*;
 
 @Entity
-@Table(name = "accounts")
+@Table(
+        name = "account",
+        indexes = {
+                @Index(name = "idx_account_name", columnList = "name")
+        }
+)
 public class Account {
 
     @Id

@@ -77,4 +77,10 @@ public interface AccountRepository extends JpaRepository<Account, Long> {
         WHERE s.expiry_date < CURRENT_DATE
         """, nativeQuery = true)
     List<Account> findAccountsWithExpiredStatements();
+
+//sf10
+    @Query("SELECT a FROM Account a WHERE LOWER(a.name) LIKE LOWER(CONCAT('%', :keyword, '%'))")
+    List<Account> searchAccounts(@Param("keyword") String keyword);
+
+    long countByStatus(String status);
 }
