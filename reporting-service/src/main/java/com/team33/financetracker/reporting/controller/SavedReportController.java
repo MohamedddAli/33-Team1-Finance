@@ -11,6 +11,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import com.team33.financetracker.reporting.dto.ReportAnalyticsDTO;
 import com.team33.financetracker.reporting.dto.UserReportSummaryDTO;
+import com.team33.financetracker.reporting.dto.RegenerateReportRequest;
+import com.team33.financetracker.reporting.dto.RegenerateReportResult;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -114,5 +116,14 @@ public class SavedReportController {
     public ResponseEntity<SavedReport> regenerateFailedReport(@PathVariable Long id) {
         SavedReport updatedReport = savedReportService.regenerateFailedReport(id);
         return ResponseEntity.ok(updatedReport);
+    }
+
+    @PutMapping("/{id}/regenerate-with-snapshot")
+    public ResponseEntity<RegenerateReportResult> regenerateReportWithSnapshot(
+            @PathVariable Long id,
+            @RequestBody(required = false) RegenerateReportRequest request
+    ) {
+        RegenerateReportResult result = savedReportService.regenerateReportWithSnapshot(id, request);
+        return ResponseEntity.ok(result);
     }
 }

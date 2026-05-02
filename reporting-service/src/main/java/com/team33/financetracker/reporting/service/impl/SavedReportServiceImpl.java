@@ -16,6 +16,10 @@ import org.springframework.transaction.annotation.Transactional;
 import com.team33.financetracker.reporting.dto.ReportAnalyticsDTO;
 import com.team33.financetracker.reporting.dto.UserReportSummaryDTO;
 import java.time.temporal.ChronoUnit;
+import com.team33.financetracker.reporting.dto.RegenerateReportRequest;
+import com.team33.financetracker.reporting.dto.RegenerateReportResult;
+import com.team33.financetracker.reporting.strategy.RegenerationStrategy;
+import com.team33.financetracker.reporting.strategy.RegenerationStrategySelector;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -30,9 +34,12 @@ import java.util.stream.Collectors;
 public class SavedReportServiceImpl implements SavedReportService {
 
     private final SavedReportRepository savedReportRepository;
+    private final RegenerationStrategySelector regenerationStrategySelector;
 
-    public SavedReportServiceImpl(SavedReportRepository savedReportRepository) {
+    public SavedReportServiceImpl(SavedReportRepository savedReportRepository,
+                                  RegenerationStrategySelector regenerationStrategySelector) {
         this.savedReportRepository = savedReportRepository;
+        this.regenerationStrategySelector = regenerationStrategySelector;
     }
 
     @Override
@@ -279,5 +286,19 @@ public class SavedReportServiceImpl implements SavedReportService {
         report.setReportConfig(config);
 
         return savedReportRepository.save(report);
+    }
+
+    @Override
+    @Transactional
+    public RegenerateReportResult regenerateReportWithSnapshot(Long id, RegenerateReportRequest request) {
+        SavedReport report = findReportOrThrow(id);
+
+        if (request == null) {
+            request = new RegenerateReportRequest();
+        }
+
+        RegenerationStrategy strategy = regenerationStrategySelector.select(report, request);
+
+        return strategy.regenerate(report, request);
     }
 }

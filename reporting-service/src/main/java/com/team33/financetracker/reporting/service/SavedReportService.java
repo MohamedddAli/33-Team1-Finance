@@ -7,6 +7,8 @@ import com.team33.financetracker.reporting.dto.UserReportSummaryDTO;
 import com.team33.financetracker.reporting.model.ReportStatus;
 import com.team33.financetracker.reporting.model.ReportType;
 import com.team33.financetracker.reporting.model.SavedReport;
+import com.team33.financetracker.reporting.dto.RegenerateReportRequest;
+import com.team33.financetracker.reporting.dto.RegenerateReportResult;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -45,4 +47,5 @@ public interface SavedReportService {
     UserReportSummaryDTO getUserReportSummary(Long userId);
 
     ReportAnalyticsDTO getReportAnalytics();
+    RegenerateReportResult regenerateReportWithSnapshot(Long id, RegenerateReportRequest request);
 }
