@@ -24,6 +24,12 @@ spring:
     mongodb:
       uri: mongodb://root:rootpass@mongo:27017/financemongo?authSource=admin
 
+  neo4j:
+    uri: bolt://neo4j:7687
+    authentication:
+      username: neo4j
+      password: neo4jpass
+
 jwt:
   secret: REPLACE_WITH_A_VALID_44_CHAR_BASE64_SECRET
   expiration: 86400000
