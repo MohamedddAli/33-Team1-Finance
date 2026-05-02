@@ -1,39 +1,24 @@
 package com.team33.financetracker.transaction.service;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.data.neo4j.core.Neo4jClient;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
-import java.util.Map;
 import java.util.Optional;
 
 @Service
 public class TransactionPatternService {
 
     private final Neo4jClient neo4jClient;
-    private final ObjectMapper objectMapper;
 
-    public TransactionPatternService(Neo4jClient neo4jClient, ObjectMapper objectMapper) {
+    public TransactionPatternService(Neo4jClient neo4jClient) {
         this.neo4jClient = neo4jClient;
-        this.objectMapper = objectMapper;
     }
 
     public boolean recordSpendingPattern(Long transactionId, Long userId, String userName, String preferencesJson,
                                          String categoryName, String categoryType, Double amount, LocalDateTime txDate) {
-        
-        String currencyPreference = "USD"; // Default
-        if (preferencesJson != null && !preferencesJson.isEmpty()) {
-            try {
-                Map<String, Object> prefs = objectMapper.readValue(preferencesJson, Map.class);
-                if (prefs.containsKey("currencyPreference")) {
-                    currencyPreference = String.valueOf(prefs.get("currencyPreference"));
-                }
-            } catch (JsonProcessingException e) {
-                // Ignore and use default
-            }
-        }
+
+        String currencyPreference = parseCurrencyPreference(preferencesJson);
 
         String cypher = "" +
                 "MERGE (u:UserNode {userId: $userId}) " +
@@ -65,4 +50,20 @@ public class TransactionPatternService {
 
         return result.orElse(false);
     }
+
+    private String parseCurrencyPreference(String preferencesJson) {
+        if (preferencesJson == null || preferencesJson.isBlank()) return "USD";
+        try {
+            int idx = preferencesJson.indexOf("\"currencyPreference\"");
+            if (idx == -1) return "USD";
+            int colon = preferencesJson.indexOf(':', idx);
+            int start = preferencesJson.indexOf('"', colon + 1) + 1;
+            int end = preferencesJson.indexOf('"', start);
+            if (start > 0 && end > start) {
+                return preferencesJson.substring(start, end);
+            }
+        } catch (Exception ignored) {}
+        return "USD";
+    }
 }
+

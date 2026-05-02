@@ -7,7 +7,7 @@ import java.util.List;
 @Component
 public class TransactionEventPublisher extends ObservableSubject {
 
-    public TransactionEventPublisher(List<EntityObserver> observers) {
+    public TransactionEventPublisher(List<TransactionObserver> observers) {
         observers.forEach(this::register);
     }
 }
