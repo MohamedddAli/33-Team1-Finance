@@ -101,4 +101,13 @@ public interface TransactionRepository extends JpaRepository<Transaction, Long> 
             @Param("startDate") LocalDateTime startDate,
             @Param("endDate") LocalDateTime endDate
     );
+
+    @Query(value =
+            "SELECT u.id, u.name, u.preferences " +
+            "FROM transactions t " +
+            "JOIN accounts a ON t.account_id = a.id " +
+            "JOIN users u ON a.user_id = u.id " +
+            "WHERE t.id = :transactionId",
+            nativeQuery = true)
+    List<Object[]> findUserDetailsByTransactionId(@Param("transactionId") Long transactionId);
 }
