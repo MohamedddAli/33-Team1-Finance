@@ -2,11 +2,17 @@ package com.team33.financetracker.transaction.service;
 
 import com.team33.financetracker.transaction.dto.SplitDetailsDTO;
 import com.team33.financetracker.transaction.dto.TransactionAnalyticsDTO;
+import com.team33.financetracker.transaction.dto.TransactionAnalyticsDashboardDTO;
 import com.team33.financetracker.transaction.dto.TransactionDetailsDTO;
 import com.team33.financetracker.transaction.dto.TransactionUpdateDTO;
 import com.team33.financetracker.transaction.dto.TransferEstimateDTO;
+import com.team33.financetracker.transaction.event.TransactionEvent;
+import com.team33.financetracker.transaction.factory.EventType;
+import com.team33.financetracker.transaction.factory.TransactionEventFactory;
 import com.team33.financetracker.transaction.model.*;
+import com.team33.financetracker.transaction.observer.TransactionObserver;
 import com.team33.financetracker.transaction.repository.TransactionRepository;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,15 +23,76 @@ import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 @Service
 public class TransactionService {
 
     private final TransactionRepository transactionRepository;
+    private final List<TransactionObserver> observers;
 
-    public TransactionService(TransactionRepository transactionRepository) {
+    public TransactionService(TransactionRepository transactionRepository,
+                              List<TransactionObserver> observers) {
         this.transactionRepository = transactionRepository;
+        this.observers = observers;
+    }
+
+    private void notifyObservers(TransactionEvent event) {
+        observers.forEach(o -> o.onEvent(event));
+    }
+
+    public void logAnalyticsViewed(LocalDate startDate, LocalDate endDate) {
+        Map<String, Object> data = Map.of(
+                "startDate", startDate.toString(),
+                "endDate", endDate.toString()
+        );
+        TransactionEvent event = TransactionEventFactory.create(EventType.ANALYTICS_VIEWED, data);
+        notifyObservers(event);
+    }
+
+    @Cacheable(cacheNames = "transaction-service", key = "'S3-F10::' + #startDate + '-' + #endDate")
+    public TransactionAnalyticsDashboardDTO getAnalyticsDashboard(LocalDate startDate, LocalDate endDate) {
+        LocalDateTime startDateTime = startDate.atStartOfDay();
+        LocalDateTime endDateTime = endDate.atTime(23, 59, 59, 999_000_000);
+
+        Object[] row = transactionRepository.aggregateAnalytics(startDateTime, endDateTime);
+        Object[] values = (row != null && row.length == 1 && row[0] instanceof Object[])
+                ? (Object[]) row[0]
+                : row;
+
+        long totalTransactions     = toLong(values[0]);
+        long completedTransactions = toLong(values[1]);
+        BigDecimal totalIncome     = toBigDecimal(values[3]);
+        BigDecimal totalExpenses   = toBigDecimal(values[4]);
+
+        double netFlow = totalIncome.subtract(totalExpenses).doubleValue();
+        double completionRate = totalTransactions > 0
+                ? (double) completedTransactions / totalTransactions
+                : 0.0;
+
+        List<Object[]> categoryRows = transactionRepository.countByCategory(startDateTime, endDateTime);
+        Map<String, Long> byCategory = new LinkedHashMap<>();
+        for (Object[] r : categoryRows) {
+            byCategory.put(r[0].toString(), toLong(r[1]));
+        }
+
+        List<Object[]> statusRows = transactionRepository.countByStatus(startDateTime, endDateTime);
+        Map<String, Long> byStatus = new LinkedHashMap<>();
+        for (Object[] r : statusRows) {
+            byStatus.put(r[0].toString(), toLong(r[1]));
+        }
+
+        return TransactionAnalyticsDashboardDTO.builder()
+                .totalTransactions(totalTransactions)
+                .totalIncome(totalIncome.doubleValue())
+                .totalExpenses(totalExpenses.doubleValue())
+                .netFlow(netFlow)
+                .completionRate(completionRate)
+                .transactionsByCategory(byCategory)
+                .transactionsByStatus(byStatus)
+                .build();
     }
 
     public List<Transaction> searchTransactions(TransactionStatus status, LocalDate startDate, LocalDate endDate) {
