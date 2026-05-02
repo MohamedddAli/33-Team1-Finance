@@ -3,6 +3,7 @@ package com.team33.financetracker.transaction.service;
 import com.team33.financetracker.transaction.model.Transaction;
 import com.team33.financetracker.transaction.model.TransactionSplit;
 import com.team33.financetracker.transaction.model.SplitStatus;
+import com.team33.financetracker.transaction.observer.TransactionEventPublisher;
 import com.team33.financetracker.transaction.repository.TransactionRepository;
 import com.team33.financetracker.transaction.repository.TransactionSplitRepository;
 import org.springframework.http.HttpStatus;
@@ -16,10 +17,12 @@ public class TransactionSplitService {
 
     private final TransactionSplitRepository transactionSplitRepository;
     private final TransactionRepository transactionRepository;
+    private final TransactionEventPublisher eventPublisher;
 
-    public TransactionSplitService(TransactionSplitRepository transactionSplitRepository, TransactionRepository transactionRepository) {
+    public TransactionSplitService(TransactionSplitRepository transactionSplitRepository, TransactionRepository transactionRepository, TransactionEventPublisher eventPublisher) {
         this.transactionSplitRepository = transactionSplitRepository;
         this.transactionRepository = transactionRepository;
+        this.eventPublisher = eventPublisher;
     }
 
     public TransactionSplit createTransactionSplit(Long transactionId, TransactionSplit split) {
@@ -41,7 +44,9 @@ public class TransactionSplitService {
         }
 
         transaction.getSplits().add(split);
-        return transactionSplitRepository.save(split);
+        TransactionSplit savedSplit = transactionSplitRepository.save(split);
+        eventPublisher.notifyObservers("TRANSACTION_SPLIT_CREATED", savedSplit);
+        return savedSplit;
     }
 
     public TransactionSplit getTransactionSplitById(Long id) {
@@ -64,11 +69,14 @@ public class TransactionSplitService {
         if (splitDetails.getStatus() != null) split.setStatus(splitDetails.getStatus());
         if (splitDetails.getMetadata() != null) split.setMetadata(splitDetails.getMetadata());
 
-        return transactionSplitRepository.save(split);
+        TransactionSplit savedSplit = transactionSplitRepository.save(split);
+        eventPublisher.notifyObservers("TRANSACTION_SPLIT_UPDATED", savedSplit);
+        return savedSplit;
     }
 
     public void deleteTransactionSplit(Long id) {
         TransactionSplit split = getTransactionSplitById(id);
         transactionSplitRepository.delete(split);
+        eventPublisher.notifyObservers("TRANSACTION_SPLIT_DELETED", split);
     }
 }

@@ -6,6 +6,7 @@ import com.team33.financetracker.transaction.dto.TransactionDetailsDTO;
 import com.team33.financetracker.transaction.dto.TransactionUpdateDTO;
 import com.team33.financetracker.transaction.dto.TransferEstimateDTO;
 import com.team33.financetracker.transaction.model.*;
+import com.team33.financetracker.transaction.observer.TransactionEventPublisher;
 import com.team33.financetracker.transaction.repository.TransactionRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -23,9 +24,11 @@ import java.util.List;
 public class TransactionService {
 
     private final TransactionRepository transactionRepository;
+    private final TransactionEventPublisher eventPublisher;
 
-    public TransactionService(TransactionRepository transactionRepository) {
+    public TransactionService(TransactionRepository transactionRepository, TransactionEventPublisher eventPublisher) {
         this.transactionRepository = transactionRepository;
+        this.eventPublisher = eventPublisher;
     }
 
     public List<Transaction> searchTransactions(TransactionStatus status, LocalDate startDate, LocalDate endDate) {
@@ -65,7 +68,9 @@ public class TransactionService {
             transactionRepository.updateAccountBalance(transaction.getToAccountId(), transaction.getAmount());
         }
 
-        return transactionRepository.save(transaction);
+        Transaction savedTransaction = transactionRepository.save(transaction);
+        eventPublisher.notifyObservers("TRANSACTION_APPROVED", savedTransaction);
+        return savedTransaction;
     }
 
     public TransferEstimateDTO estimateTransfer(Long accountId, Long toAccountId, Double amount) {
@@ -120,7 +125,9 @@ public class TransactionService {
 
         transaction.setStatus(TransactionStatus.VOIDED);
 
-        return transactionRepository.save(transaction);
+        Transaction savedTransaction = transactionRepository.save(transaction);
+        eventPublisher.notifyObservers("TRANSACTION_VOIDED", savedTransaction);
+        return savedTransaction;
     }
 
     public Transaction createTransaction(Transaction transaction) {
@@ -136,7 +143,9 @@ public class TransactionService {
         if (transaction.getCategory() == null) {
             transaction.setCategory(TransactionCategory.OTHER);
         }
-        return transactionRepository.save(transaction);
+        Transaction savedTransaction = transactionRepository.save(transaction);
+        eventPublisher.notifyObservers("TRANSACTION_CREATED", savedTransaction);
+        return savedTransaction;
     }
 
     public TransactionDetailsDTO getTransactionDetails(Long transactionId) {
@@ -203,13 +212,16 @@ public class TransactionService {
         if (dto.getMetadata() != null)       transaction.setMetadata(dto.getMetadata());
         if (dto.getTransactionDate() != null) transaction.setTransactionDate(dto.getTransactionDate());
         if (dto.getCompletedAt() != null)    transaction.setCompletedAt(dto.getCompletedAt());
-        return transactionRepository.save(transaction);
+        Transaction savedTransaction = transactionRepository.save(transaction);
+        eventPublisher.notifyObservers("TRANSACTION_UPDATED", savedTransaction);
+        return savedTransaction;
     }
 
     @Transactional
     public void deleteTransaction(Long id) {
         Transaction transaction = getTransactionById(id);
         transactionRepository.delete(transaction);
+        eventPublisher.notifyObservers("TRANSACTION_DELETED", transaction);
     }
 
     public TransactionAnalyticsDTO getAnalytics(LocalDate startDate, LocalDate endDate) {
@@ -292,6 +304,8 @@ public class TransactionService {
                 transaction.getTransactionDate().toLocalDate()
         );
 
-        return transactionRepository.save(transaction);
+        Transaction savedTransaction = transactionRepository.save(transaction);
+        eventPublisher.notifyObservers("TRANSACTION_COMPLETED", savedTransaction);
+        return savedTransaction;
     }
 }
