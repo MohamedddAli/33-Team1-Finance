@@ -221,21 +221,10 @@ public class TransactionService {
         Transaction transaction = transactionRepository.findById(transactionId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Transaction not found"));
 
-        TransactionDetailsDTO dto = new TransactionDetailsDTO();
-        dto.setTransactionId(transaction.getId());
-        dto.setAccountId(transaction.getAccountId());
-        dto.setUserId(transaction.getUserId());
-        dto.setStatus(transaction.getStatus());
-        dto.setAmount(transaction.getAmount());
-        dto.setMetadata(transaction.getMetadata());
-
         long totalSplits = transaction.getSplits().size();
         long settledSplits = transaction.getSplits().stream()
                 .filter(s -> s.getStatus() == SplitStatus.SETTLED)
                 .count();
-
-        dto.setTotalSplits(totalSplits);
-        dto.setSettledSplits(settledSplits);
 
         List<SplitDetailsDTO> splitDtos = transaction.getSplits().stream()
                 .sorted(java.util.Comparator.comparing(TransactionSplit::getSplitOrder))
@@ -252,9 +241,17 @@ public class TransactionService {
                 })
                 .collect(java.util.stream.Collectors.toList());
 
-        dto.setSplits(splitDtos);
-
-        return dto;
+        return TransactionDetailsDTO.builder()
+                .transactionId(transaction.getId())
+                .accountId(transaction.getAccountId())
+                .userId(transaction.getUserId())
+                .status(transaction.getStatus())
+                .amount(transaction.getAmount())
+                .metadata(transaction.getMetadata())
+                .totalSplits(totalSplits)
+                .settledSplits(settledSplits)
+                .splits(splitDtos)
+                .build();
     }
 
     @Cacheable(cacheNames = "transaction-service", key = "'crud::ById::transaction::' + #id")
