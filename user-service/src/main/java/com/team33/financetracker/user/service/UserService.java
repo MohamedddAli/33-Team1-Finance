@@ -37,13 +37,15 @@ public class UserService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final AuthEventRepository authEventRepository;
+    private final RedisCacheService redisCacheService;
 
 
     @Autowired
-    public UserService(UserRepository userRepository, PasswordEncoder passwordEncoder, AuthEventRepository authEventRepository) {
+    public UserService(UserRepository userRepository, PasswordEncoder passwordEncoder, AuthEventRepository authEventRepository, RedisCacheService redisCacheService) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.authEventRepository = authEventRepository;
+        this.redisCacheService = redisCacheService;
 
     }
 
@@ -52,8 +54,14 @@ public class UserService {
     }
 
     public User getUserById(Long id) {
-        return userRepository.findById(id)
+        String key = "user-service::user::" + id;
+        User cached = redisCacheService.get(key, new com.fasterxml.jackson.core.type.TypeReference<User>() {});
+        if (cached != null) return cached;
+
+        User user = userRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + id));
+        redisCacheService.set(key, user, 15);
+        return user;
     }
 
     @Transactional
@@ -77,17 +85,32 @@ public class UserService {
         if (userDetails.getPassword() != null && !userDetails.getPassword().isBlank()) {
             user.setPassword(passwordEncoder.encode(userDetails.getPassword()));
         }
-        return userRepository.save(user);
+        User saved = userRepository.save(user);
+        redisCacheService.delete("user-service::user::" + id);
+        redisCacheService.deleteByPattern("user-service::S1-F1::*");
+        redisCacheService.deleteByPattern("user-service::S1-F3::" + id);
+        redisCacheService.deleteByPattern("user-service::S1-F8::" + id);
+        redisCacheService.deleteByPattern("user-service::S1-F9::*");
+        return saved;
     }
 
     @Transactional
     public void deleteUser(Long id) {
         User user = getUserById(id);
         userRepository.delete(user);
+        redisCacheService.delete("user-service::user::" + id);
+        redisCacheService.deleteByPattern("user-service::S1-F1::*");
+        redisCacheService.deleteByPattern("user-service::S1-F3::" + id);
+        redisCacheService.deleteByPattern("user-service::S1-F8::" + id);
+        redisCacheService.deleteByPattern("user-service::S1-F9::*");
     }
 
     @Transactional(readOnly = true)
     public UserProfileDTO getUserProfile(Long id) {
+        String cacheKey = "user-service::S1-F8::" + id;
+        UserProfileDTO cached = redisCacheService.get(cacheKey, new com.fasterxml.jackson.core.type.TypeReference<UserProfileDTO>() {});
+        if (cached != null) return cached;
+
         User user = getUserById(id);
 
         List<FinancialGoalDTO> goalDTOs = user.getFinancialGoals().stream()
@@ -101,7 +124,7 @@ public class UserService {
                 ))
                 .collect(Collectors.toList());
 
-        return new UserProfileDTO(
+        UserProfileDTO dto = new UserProfileDTO(
                 user.getId(),
                 user.getName(),
                 user.getEmail(),
@@ -110,24 +133,38 @@ public class UserService {
                 goalDTOs,
                 goalDTOs.size()
         );
+        redisCacheService.set(cacheKey, dto, 15);
+        return dto;
     }
 
     public List<TopSaverDTO> getTopSavers(LocalDateTime startDate, LocalDateTime endDate, int limit) {
         if (startDate.isAfter(endDate)) {
             throw new IllegalArgumentException("startDate cannot be after endDate");
         }
-        return userRepository.findTopSaversNative(startDate, endDate, limit).stream()
-                .map(result -> new TopSaverDTO(
-                        ((Number) result[0]).longValue(),
-                        (String) result[1],
-                        (BigDecimal) result[2],
-                        ((Number) result[3]).longValue()
+        String cacheKey = "user-service::S1-F6::" + startDate + "::" + endDate + "::" + limit;
+        List<TopSaverDTO> cached = redisCacheService.get(cacheKey, new com.fasterxml.jackson.core.type.TypeReference<List<TopSaverDTO>>() {});
+        if (cached != null) return cached;
+
+        List<TopSaverDTO> result = userRepository.findTopSaversNative(startDate, endDate, limit).stream()
+                .map(r -> new TopSaverDTO(
+                        ((Number) r[0]).longValue(),
+                        (String) r[1],
+                        (BigDecimal) r[2],
+                        ((Number) r[3]).longValue()
                 ))
                 .collect(Collectors.toList());
+        redisCacheService.set(cacheKey, result, 10);
+        return result;
     }
 
-    public List<User> searchByPreference(String key, String value) {
-        return userRepository.findByPreference(key, value);
+    public List<User> searchByPreference(String prefKey, String value) {
+        String cacheKey = "user-service::S1-F5::" + prefKey + "::" + value;
+        List<User> cached = redisCacheService.get(cacheKey, new com.fasterxml.jackson.core.type.TypeReference<List<User>>() {});
+        if (cached != null) return cached;
+
+        List<User> result = userRepository.findByPreference(prefKey, value);
+        redisCacheService.set(cacheKey, result, 5);
+        return result;
     }
 
     @Transactional
@@ -141,32 +178,42 @@ public class UserService {
         user.setStatus(UserStatus.DEACTIVATED);
         userRepository.voidPendingTransactions(userId);
         userRepository.save(user);
+        redisCacheService.delete("user-service::user::" + userId);
+        redisCacheService.deleteByPattern("user-service::S1-F1::*");
+        redisCacheService.deleteByPattern("user-service::S1-F8::" + userId);
     }
 
     public UserTransactionSummaryDTO getUserTransactionSummary(Long userId) {
+        String key = "user-service::S1-F3::" + userId;
+        UserTransactionSummaryDTO cached = redisCacheService.get(key, new com.fasterxml.jackson.core.type.TypeReference<UserTransactionSummaryDTO>() {});
+        if (cached != null) return cached;
+
         User user = userRepository.findById(userId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
         List<Object[]> results = userRepository.getUserTransactionSummary(userId);
 
+        UserTransactionSummaryDTO dto;
         if (results == null || results.isEmpty()) {
-            return new UserTransactionSummaryDTO(userId, user.getName(),
+            dto = new UserTransactionSummaryDTO(userId, user.getName(),
                     0L, 0L, 0L, 0.0, 0.0
             );
+        } else {
+            Object[] result = results.get(0);
+            dto = new UserTransactionSummaryDTO(
+                    ((Number) result[0]).longValue(),
+                    (String) result[1],
+                    ((Number) result[2]).longValue(),
+                    ((Number) result[3]).longValue(),
+                    ((Number) result[4]).longValue(),
+                    ((Number) result[5]).doubleValue(),
+                    ((Number) result[6]).doubleValue()
+            );
         }
-        Object[] result = results.get(0);
-        return new UserTransactionSummaryDTO(
-                ((Number) result[0]).longValue(),   // user id
-                (String) result[1],                  // name
-                ((Number) result[2]).longValue(),    // total Transactions
-                ((Number) result[3]).longValue(),    // completed Transactions
-                ((Number) result[4]).longValue(),    // voided Transactions
-                ((Number) result[5]).doubleValue(),  // total Income
-                ((Number) result[6]).doubleValue()   // total Expenses
-        );
+        redisCacheService.set(key, dto, 10);
+        return dto;
     }
 
     @Transactional
     public User updateUserPreferences(Long userId, Map<String, Object> newPreferences) {
-        //404
         User user = userRepository.findById(userId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
 
         Map<String, Object> existingPreferences = user.getPreferences();
@@ -175,11 +222,24 @@ public class UserService {
         }
         existingPreferences.putAll(newPreferences);
         user.setPreferences(existingPreferences);
-        return userRepository.save(user);
+        User saved = userRepository.save(user);
+        redisCacheService.delete("user-service::user::" + userId);
+        redisCacheService.deleteByPattern("user-service::S1-F1::*");
+        redisCacheService.deleteByPattern("user-service::S1-F3::" + userId);
+        redisCacheService.deleteByPattern("user-service::S1-F5::*");
+        redisCacheService.deleteByPattern("user-service::S1-F8::" + userId);
+        redisCacheService.deleteByPattern("user-service::S1-F9::*");
+        return saved;
     }
 
     public List<User> searchUsers(String name, String email, String role) {
-        return userRepository.searchUsers(name, email, role);
+        String key = "user-service::S1-F1::" + name + "::" + email + "::" + role;
+        List<User> cached = redisCacheService.get(key, new com.fasterxml.jackson.core.type.TypeReference<List<User>>() {});
+        if (cached != null) return cached;
+
+        List<User> result = userRepository.searchUsers(name, email, role);
+        redisCacheService.set(key, result, 5);
+        return result;
     }
 
     public List<User> getUsersByCurrencyAndMinTransactions(String currency, int minTransactions) {
@@ -187,7 +247,13 @@ public class UserService {
             throw new BadRequestException("Currency cannot be blank");
         }
 
-        return userRepository.findByCurrencyAndMinTransactions(currency, minTransactions);
+        String cacheKey = "user-service::S1-F9::" + currency + "::" + minTransactions;
+        List<User> cached = redisCacheService.get(cacheKey, new com.fasterxml.jackson.core.type.TypeReference<List<User>>() {});
+        if (cached != null) return cached;
+
+        List<User> result = userRepository.findByCurrencyAndMinTransactions(currency, minTransactions);
+        redisCacheService.set(cacheKey, result, 10);
+        return result;
     }
 
     @Transactional
@@ -217,6 +283,9 @@ public class UserService {
             logger.warn("Failed to log ROLE_CHANGED event to MongoDB: {}", e.getMessage());
         }
 
+        redisCacheService.delete("user-service::user::" + id);
+        redisCacheService.deleteByPattern("user-service::S1-F12::" + id + "::*");
+
         return user;
     }
     public Page<ActivityEventDTO> getUserActivityFeed(Long id, Long callerUid, String callerRole, int page, int size) {
@@ -224,15 +293,30 @@ public class UserService {
         if (!callerUid.equals(id) && !callerRole.equals(UserRole.ADMIN.name())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Access denied");
         }
+
         // 404 if user not found
-        userRepository.findById(id).orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + id));
+        userRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + id));
 
         // max size at 100
         if (size > 100) size = 100;
+
+        String cacheKey = "user-service::S1-F12::" + id + "::" + page + "::" + size;
+        Page<ActivityEventDTO> cached = redisCacheService.get(cacheKey,
+                new com.fasterxml.jackson.core.type.TypeReference<org.springframework.data.domain.PageImpl<ActivityEventDTO>>() {});
+        if (cached != null) return cached;
+
         Pageable pageable = PageRequest.of(page, size);
         Page<AuthEvent> events = authEventRepository.findByUserIdOrderByTimestampDesc(id, pageable);
 
-        return events.map(event -> new ActivityEventDTO(event.getAction(), event.getTimestamp(), event.getDetails()));
+        Page<ActivityEventDTO> result = events.map(event -> new ActivityEventDTO(
+                event.getAction(),
+                event.getTimestamp(),
+                event.getDetails()
+        ));
+
+        redisCacheService.set(cacheKey, result, 5);
+        return result;
     }
 
 }
