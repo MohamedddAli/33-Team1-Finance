@@ -16,11 +16,13 @@ public class FinancialGoalService {
 
     private final FinancialGoalRepository financialGoalRepository;
     private final UserService userService;
+    private final RedisCacheService redisCacheService;
 
     @Autowired
-    public FinancialGoalService(FinancialGoalRepository financialGoalRepository, UserService userService) {
+    public FinancialGoalService(FinancialGoalRepository financialGoalRepository, UserService userService, RedisCacheService redisCacheService) {
         this.financialGoalRepository = financialGoalRepository;
         this.userService = userService;
+        this.redisCacheService = redisCacheService;
     }
 
     public List<FinancialGoal> getAllFinancialGoals() {
@@ -79,6 +81,9 @@ public class FinancialGoalService {
         user.getFinancialGoals().forEach(goal -> goal.setIsPrimary(false));
         targetGoal.setIsPrimary(true);
 
-        return userService.createUser(user); // Reusing createUser for saving since it's just userRepo.save(user)
+        User saved = userService.createUser(user);
+        redisCacheService.delete("user-service::user::" + userId);
+        redisCacheService.deleteByPattern("user-service::S1-F8::" + userId);
+        return saved;
     }
 }
