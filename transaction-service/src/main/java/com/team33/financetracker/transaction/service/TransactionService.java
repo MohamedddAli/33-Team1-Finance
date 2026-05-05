@@ -12,7 +12,9 @@ import com.team33.financetracker.transaction.factory.TransactionEventFactory;
 import com.team33.financetracker.transaction.model.*;
 import com.team33.financetracker.transaction.observer.TransactionObserver;
 import com.team33.financetracker.transaction.repository.TransactionRepository;
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
+import org.springframework.cache.annotation.Caching;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -104,6 +106,10 @@ public class TransactionService {
     }
 
     @Transactional
+    @Caching(evict = {
+        @CacheEvict(cacheNames = "transaction-service", key = "crud::ById::transaction::' + #id"),
+        @CacheEvict(cacheNames = "transaction-service", key = "'S3-F12::' + #transactionId")
+    })
     public Transaction approveTransaction(Long transactionId, Long approverId) {
         Transaction transaction = transactionRepository.findById(transactionId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Transaction not found"));
@@ -166,6 +172,10 @@ public class TransactionService {
     }
 
     @Transactional
+    @Caching(evict = {
+        @CacheEvict(cacheNames = "transaction-service", key = "crud::ById::transaction::' + #id"),
+        @CacheEvict(cacheNames = "transaction-service", key = "'S3-F12::' + #transactionId")
+    })
     public Transaction voidTransaction(Long transactionId) {
         Transaction transaction = transactionRepository.findById(transactionId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Transaction not found"));
@@ -206,6 +216,7 @@ public class TransactionService {
         return transactionRepository.save(transaction);
     }
 
+    @Cacheable(cacheNames = "transaction-service", key = "'S3-F12::' + #transactionId")
     public TransactionDetailsDTO getTransactionDetails(Long transactionId) {
         Transaction transaction = transactionRepository.findById(transactionId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Transaction not found"));
@@ -245,6 +256,8 @@ public class TransactionService {
 
         return dto;
     }
+
+    @Cacheable(cacheNames = "transaction-service", key = "'crud::ById::transaction::' + #id")
     public Transaction getTransactionById(Long id) {
         return transactionRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Transaction not found"));
@@ -255,6 +268,10 @@ public class TransactionService {
     }
 
     @Transactional
+    @Caching(evict = {
+        @CacheEvict(cacheNames = "transaction-service", key = "crud::ById::transaction::' + #id"),
+        @CacheEvict(cacheNames = "transaction-service", key = "'S3-F12::' + #id")
+    })
     public Transaction updateTransaction(Long id, TransactionUpdateDTO dto) {
         Transaction transaction = getTransactionById(id);
         if (dto.getAccountId() != null)      transaction.setAccountId(dto.getAccountId());
@@ -274,6 +291,10 @@ public class TransactionService {
     }
 
     @Transactional
+    @Caching(evict = {
+        @CacheEvict(cacheNames = "transaction-service", key = "crud::ById::transaction::' + #id"),
+        @CacheEvict(cacheNames = "transaction-service", key = "'S3-F12::' + #id")
+    })
     public void deleteTransaction(Long id) {
         Transaction transaction = getTransactionById(id);
         transactionRepository.delete(transaction);
@@ -338,6 +359,10 @@ public class TransactionService {
     }
 
     @Transactional
+    @Caching(evict = {
+        @CacheEvict(cacheNames = "transaction-service", key = "crud::ById::transaction::' + #id"),
+        @CacheEvict(cacheNames = "transaction-service", key = "'S3-F12::' + #transactionId")
+    })
     public Transaction completeTransaction(Long transactionId) {
         Transaction transaction = transactionRepository.findById(transactionId)
                 .orElseThrow(() -> new ResponseStatusException(
