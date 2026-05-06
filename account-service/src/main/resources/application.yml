@@ -27,5 +27,5 @@ spring:
     type: redis
 
 jwt:
-  secret: my-secret-key-123456789
-  expiration: 3600000
+  secret: ${JWT_SECRET:WL2GIPbAK8ifui7qP5q+reFVrYXFt2Z3O6FQbOZfzzE=}
+  expiration: ${JWT_EXPIRATION_MS:3600000}
