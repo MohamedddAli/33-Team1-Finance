@@ -38,5 +38,5 @@ server:
   port: 8080
 
 jwt:
-  secret: ${JWT_SECRET:REPLACE_WITH_A_VALID_44_CHAR_BASE64_SECRET}
+  secret: ${JWT_SECRET:WL2GIPbAK8ifui7qP5q+reFVrYXFt2Z3O6FQbOZfzzE=}
   expiration: ${JWT_EXPIRATION_MS:86400000}

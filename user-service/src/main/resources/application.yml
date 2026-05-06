@@ -22,8 +22,8 @@ spring:
       uri: mongodb://root:rootpass@mongo:27017/financemongo?authSource=admin
 
 jwt:
-  secret: "<Base64-encoded shared secret across all 5 services>"
-  expiration: 86400000 # 24 hours in ms
+  secret: ${JWT_SECRET:WL2GIPbAK8ifui7qP5q+reFVrYXFt2Z3O6FQbOZfzzE=}
+  expiration: ${JWT_EXPIRATION_MS:86400000} # 24 hours in ms
 
 server:
-  port: 8080  
+  port: 8080
