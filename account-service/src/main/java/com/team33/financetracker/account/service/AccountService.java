@@ -1,17 +1,27 @@
 package com.team33.financetracker.account.service;
 
+import co.elastic.clients.elasticsearch._types.query_dsl.Query;
+import com.team33.financetracker.account.dto.AccountDashboardDTO;
 import com.team33.financetracker.account.dto.AccountStatementAlertDTO;
 import com.team33.financetracker.account.dto.AccountSummaryDTO;
 import com.team33.financetracker.account.dto.TopAccountDTO;
 import com.team33.financetracker.account.model.Account;
+import com.team33.financetracker.account.model.AccountDocument;
 import com.team33.financetracker.account.model.AccountStatement;
 import com.team33.financetracker.account.model.AccountStatus;
+import com.team33.financetracker.account.repository.AccountEventRepository;
 import com.team33.financetracker.account.repository.AccountRepository;
+import com.team33.financetracker.account.repository.AccountSearchRepository;
 import com.team33.financetracker.account.repository.AccountStatementRepository;
+import com.team33.financetracker.account.model.AccountEvent;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.data.elasticsearch.client.elc.NativeQuery;
+import org.springframework.data.elasticsearch.core.ElasticsearchOperations;
+import org.springframework.data.elasticsearch.core.SearchHits;
 import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
@@ -31,6 +41,18 @@ public class AccountService {
     private AccountStatementRepository accountStatementRepository;
 
     @Autowired
+    private AccountSearchRepository accountSearchRepository;
+
+    @Autowired
+    private ElasticsearchOperations elasticsearchOperations;
+
+    @Autowired
+    private AccountEventRepository accountEventRepository;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
+    @Autowired
     private List<AccountObserver> observers;
 
     private void notifyObservers(String action, Long id) {
@@ -38,22 +60,23 @@ public class AccountService {
             observer.update(action, id);
         }
     }
+
     // CREATE
     @CacheEvict(value = "accounts", allEntries = true)
     public Account createAccount(Account account) {
         Account saved = accountRepository.save(account);
-
-        notifyObservers("CREATE", saved.getId());   // ✅ ADD THIS ONLY
-
+        notifyObservers("CREATE", saved.getId());
+        accountSearchRepository.save(toDocument(saved));
         return saved;
     }
+
     // READ ALL
     @Cacheable(value = "accounts")
     public List<Account> getAllAccounts() {
         return accountRepository.findAll();
     }
 
-    // READ ONE (MOST IMPORTANT CACHE)
+    // READ ONE
     @Cacheable(value = "accounts", key = "#id")
     public Account getAccountById(Long id) {
         return accountRepository.findById(id).orElse(null);
@@ -63,7 +86,7 @@ public class AccountService {
     @CacheEvict(value = "accounts", key = "#id")
     public void deleteAccount(Long id) {
         accountRepository.deleteById(id);
-
+        accountSearchRepository.deleteById(id.toString());
         notifyObservers("DELETE", id);
     }
 
@@ -79,28 +102,21 @@ public class AccountService {
     // S2-F2: Update Account Details
     @CacheEvict(value = "accounts", key = "#id")
     public Account updateAccountDetails(Long id, Map<String, Object> newDetails) {
-
         Account account = accountRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND,
-                        "Account not found with id: " + id
-                ));
+                        HttpStatus.NOT_FOUND, "Account not found with id: " + id));
 
         Map<String, Object> existing = account.getAccountDetails();
-        if (existing == null) {
-            existing = new HashMap<>();
-        }
-
+        if (existing == null) existing = new HashMap<>();
         existing.putAll(newDetails);
         account.setAccountDetails(existing);
 
         Account updated = accountRepository.save(account);
-
-        // 🔥 OBSERVER TRIGGER
         notifyObservers("UPDATE", id);
-
+        accountSearchRepository.save(toDocument(updated));
         return updated;
     }
+
     // S2-F3: Transaction Summary
     public AccountSummaryDTO getTransactionSummary(Long accountId, LocalDate startDate, LocalDate endDate) {
         Account account = accountRepository.findById(accountId)
@@ -112,7 +128,6 @@ public class AccountService {
         double totalDeposits    = row[0] != null ? ((Number) row[0]).doubleValue() : 0.0;
         double totalWithdrawals = row[1] != null ? ((Number) row[1]).doubleValue() : 0.0;
         long transactionCount   = row[2] != null ? ((Number) row[2]).longValue()   : 0L;
-
         double netChange = totalDeposits - totalWithdrawals;
 
         return new AccountSummaryDTO(account.getId(), account.getName(),
@@ -183,12 +198,10 @@ public class AccountService {
 
         double currentRating = account.getRating() != null ? account.getRating() : 0.0;
         int totalRatings = account.getTotalRatings() != null ? account.getTotalRatings() : 0;
-
         double newRating = ((currentRating * totalRatings) + rating) / (totalRatings + 1);
 
         account.setRating(newRating);
         account.setTotalRatings(totalRatings + 1);
-
         accountRepository.save(account);
     }
 
@@ -210,8 +223,7 @@ public class AccountService {
         }
 
         if (statement.getExpiryDate().isBefore(LocalDate.now())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "Statement is expired");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Statement is expired");
         }
 
         Long userCount = accountRepository.countUsersById(verifiedBy);
@@ -222,29 +234,23 @@ public class AccountService {
 
         Long adminCount = accountRepository.countAdminUsers(verifiedBy);
         if (adminCount == null || adminCount == 0) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
-                    "User is not an ADMIN");
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "User is not an ADMIN");
         }
 
         statement.setVerified(true);
-
         Map<String, Object> metadata = statement.getMetadata();
         if (metadata == null) metadata = new HashMap<>();
-
         metadata.put("verifiedAt", LocalDateTime.now().toString());
         metadata.put("verifiedBy", verifiedBy);
-
         statement.setMetadata(metadata);
 
         accountStatementRepository.save(statement);
-
         return accountRepository.findById(accountId).get();
     }
 
     // S2-F9: Expired Statements
     public List<AccountStatementAlertDTO> getAccountsWithExpiredStatements() {
         List<Account> accounts = accountRepository.findAccountsWithExpiredStatements();
-
         List<AccountStatementAlertDTO> result = new ArrayList<>();
 
         for (Account account : accounts) {
@@ -256,32 +262,130 @@ public class AccountService {
 
             if (!expiredStatements.isEmpty()) {
                 result.add(new AccountStatementAlertDTO(
-                        account.getId(),
-                        account.getName(),
-                        account.getStatus().toString(),
-                        expiredStatements,
-                        expiredStatements.size()
-                ));
+                        account.getId(), account.getName(), account.getStatus().toString(),
+                        expiredStatements, expiredStatements.size()));
             }
         }
-
         return result;
     }
 
-    public List<Account> searchAccounts(String keyword) {
-        if (keyword == null || keyword.isEmpty()) {
-            return List.of();
+    // S2-F10: Full-Text Search (Elasticsearch)
+    public List<AccountDocument> fullTextSearch(String query, String type, String status,
+                                                Double minRating, Double maxRating) {
+        if (minRating != null && maxRating != null && minRating > maxRating) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "minRating cannot be greater than maxRating");
         }
-        return accountRepository.searchAccounts(keyword);
+
+        List<Query> must = new ArrayList<>();
+        List<Query> filters = new ArrayList<>();
+
+        if (query != null && !query.isBlank()) {
+            must.add(Query.of(q -> q.multiMatch(m -> m
+                    .fields("name^3", "description")
+                    .query(query)
+            )));
+        } else {
+            must.add(Query.of(q -> q.matchAll(m -> m)));
+        }
+
+        if (type != null && !type.isBlank()) {
+            filters.add(Query.of(q -> q.term(t -> t.field("type").value(type))));
+        }
+
+        if (status != null && !status.isBlank()) {
+            filters.add(Query.of(q -> q.term(t -> t.field("status").value(status))));
+        }
+
+        if (minRating != null || maxRating != null) {
+            final Double min = minRating;
+            final Double max = maxRating;
+            filters.add(Query.of(q -> q.range(r -> r.untyped(u -> {
+                u.field("rating");
+                if (min != null) u.gte(co.elastic.clients.json.JsonData.of(min));
+                if (max != null) u.lte(co.elastic.clients.json.JsonData.of(max));
+                return u;
+            }))));
+        }
+
+        NativeQuery nativeQuery = NativeQuery.builder()
+                .withQuery(q -> q.bool(b -> b.must(must).filter(filters)))
+                .build();
+
+        SearchHits<AccountDocument> hits =
+                elasticsearchOperations.search(nativeQuery, AccountDocument.class);
+
+        return hits.getSearchHits().stream()
+                .map(hit -> hit.getContent())
+                .collect(Collectors.toList());
     }
+
+    // S2-F11: Manual Index
+    public AccountDocument indexAccount(Long id) {
+        Account account = accountRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+                        "Account not found with id: " + id));
+        return accountSearchRepository.save(toDocument(account));
+    }
+
+    // S2-F12: Per-Account Dashboard
+    public AccountDashboardDTO getAccountDashboard(Long id) {
+        Account account = accountRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+                        "Account not found with id: " + id));
+
+        List<Object[]> rows = accountRepository.getAccountDashboardStats(id);
+        Object[] row = rows.isEmpty() ? new Object[]{0L, 0.0} : rows.get(0);
+        long totalOrders    = row[0] != null ? ((Number) row[0]).longValue()   : 0L;
+        double totalRevenue = row[1] != null ? ((Number) row[1]).doubleValue() : 0.0;
+
+        accountEventRepository.save(new AccountEvent("DASHBOARD_ACCESS", id));
+
+        return new AccountDashboardDTO(account.getId(), account.getName(), totalOrders, totalRevenue);
+    }
+
+    // General dashboard (kept for backwards compatibility)
     public Map<String, Object> getDashboard() {
         Map<String, Object> data = new HashMap<>();
-
         data.put("totalAccounts", accountRepository.count());
         data.put("activeAccounts", accountRepository.countByStatus("ACTIVE"));
-
         return data;
     }
 
+    public List<Account> searchAccounts(String keyword) {
+        if (keyword == null || keyword.isEmpty()) return List.of();
+        return accountRepository.searchAccounts(keyword);
+    }
 
+    // TC49 helper: independent JdbcTemplate query for cross-checking dashboard aggregates
+    public Map<String, Object> getRawTransactionStats(Long accountId) {
+        String sql = "SELECT COUNT(*) AS cnt, COALESCE(SUM(amount), 0.0) AS total FROM transactions WHERE account_id = ?";
+        Map<String, Object> row = jdbcTemplate.queryForMap(sql, accountId);
+        return Map.of(
+            "count",       ((Number) row.get("cnt")).longValue(),
+            "totalAmount", ((Number) row.get("total")).doubleValue()
+        );
+    }
+
+    // TC50 helper: MongoDB account_events document count
+    public long getEventsCount() {
+        return accountEventRepository.count();
+    }
+
+    private AccountDocument toDocument(Account account) {
+        AccountDocument doc = new AccountDocument();
+        doc.setId(account.getId().toString());
+        doc.setName(account.getName());
+        doc.setType(account.getType().name());
+        doc.setStatus(account.getStatus().name());
+        doc.setRating(account.getRating());
+        doc.setBalance(account.getBalance());
+        doc.setCurrency(account.getCurrency());
+
+        if (account.getAccountDetails() != null) {
+            Object desc = account.getAccountDetails().get("description");
+            if (desc != null) doc.setDescription(desc.toString());
+        }
+        return doc;
+    }
 }

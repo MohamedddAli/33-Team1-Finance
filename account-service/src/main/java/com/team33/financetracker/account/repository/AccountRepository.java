@@ -78,9 +78,16 @@ public interface AccountRepository extends JpaRepository<Account, Long> {
         """, nativeQuery = true)
     List<Account> findAccountsWithExpiredStatements();
 
-//sf10
     @Query("SELECT a FROM Account a WHERE LOWER(a.name) LIKE LOWER(CONCAT('%', :keyword, '%'))")
     List<Account> searchAccounts(@Param("keyword") String keyword);
+
+    // S2-F12
+    @Query(value = """
+        SELECT COUNT(t.id) AS total_orders, COALESCE(SUM(t.amount), 0.0) AS total_revenue
+        FROM transactions t
+        WHERE t.account_id = :accountId
+        """, nativeQuery = true)
+    List<Object[]> getAccountDashboardStats(@Param("accountId") Long accountId);
 
     long countByStatus(String status);
 }
