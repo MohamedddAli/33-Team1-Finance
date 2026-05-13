@@ -5,68 +5,116 @@ services:
     ports:
       - "8080:8080"
     environment:
-      SPRING_DATASOURCE_URL: jdbc:postgresql://finance-db:5432/financedb
+      SPRING_DATASOURCE_URL: jdbc:postgresql://user-postgres:5432/financedb-users
       SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: postgres
     depends_on:
-      - finance-db
+      - user-postgres
 
   account-service:
     build: ./account-service
     ports:
       - "8081:8080"
     environment:
-      SPRING_DATASOURCE_URL: jdbc:postgresql://finance-db:5432/financedb
+      SPRING_DATASOURCE_URL: jdbc:postgresql://account-postgres:5432/financedb-accounts
       SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: postgres
     depends_on:
-      - finance-db
+      - account-postgres
 
   transaction-service:
     build: ./transaction-service
     ports:
       - "8082:8080"
     environment:
-      SPRING_DATASOURCE_URL: jdbc:postgresql://finance-db:5432/financedb
+      SPRING_DATASOURCE_URL: jdbc:postgresql://transaction-postgres:5432/financedb-transactions
       SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: postgres
     depends_on:
-      - finance-db
+      - transaction-postgres
 
   budget-service:
     build: ./budget-service
     ports:
       - "8083:8080"
     environment:
-      SPRING_DATASOURCE_URL: jdbc:postgresql://finance-db:5432/financedb
+      SPRING_DATASOURCE_URL: jdbc:postgresql://budget-postgres:5432/financedb-budgets
       SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: postgres
     depends_on:
-      - finance-db
+      - budget-postgres
 
   reporting-service:
     build: ./reporting-service
     ports:
       - "8084:8080"
     environment:
-      SPRING_DATASOURCE_URL: jdbc:postgresql://finance-db:5432/financedb
+      SPRING_DATASOURCE_URL: jdbc:postgresql://reporting-postgres:5432/financedb-reporting
       SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: postgres
     depends_on:
-      - finance-db
+      - reporting-postgres
 
-  # PostgreSQL Service (Primary relational database)
-  finance-db:
+  # PostgreSQL Services (Separate relational databases per service)
+  user-postgres:
     image: postgres:17
-    container_name: finance-db
-    ports:
-      - "5432:5432"
+    container_name: user-postgres
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
-      POSTGRES_DB: financedb
+      POSTGRES_DB: financedb-users
+    ports:
+      - "5433:5432"
     volumes:
-      - pgdata:/var/lib/postgresql/data
+      - user-pgdata:/var/lib/postgresql/data
+
+  account-postgres:
+    image: postgres:17
+    container_name: account-postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: financedb-accounts
+    ports:
+      - "5434:5432"
+    volumes:
+      - account-pgdata:/var/lib/postgresql/data
+
+  transaction-postgres:
+    image: postgres:17
+    container_name: transaction-postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: financedb-transactions
+    ports:
+      - "5435:5432"
+    volumes:
+      - transaction-pgdata:/var/lib/postgresql/data
+
+  budget-postgres:
+    image: postgres:17
+    container_name: budget-postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: financedb-budgets
+    ports:
+      - "5436:5432"
+    volumes:
+      - budget-pgdata:/var/lib/postgresql/data
+
+  reporting-postgres:
+    image: postgres:17
+    container_name: reporting-postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: financedb-reporting
+    ports:
+      - "5437:5432"
+    volumes:
+      - reporting-pgdata:/var/lib/postgresql/data
 
 
     # MongoDB Service (Activity logs, event history, analytics)
@@ -167,4 +215,12 @@ services:
 
 
 volumes:
-  pgdata:
+  user-pgdata:
+  account-pgdata:
+  transaction-pgdata:
+  budget-pgdata:
+  reporting-pgdata:
+  mongo-data:
+  es-data:
+  neo4j-data:
+  cassandra-data:
