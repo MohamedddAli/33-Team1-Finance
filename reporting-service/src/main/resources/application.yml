@@ -3,7 +3,7 @@ spring:
     name: reporting-service
 
   datasource:
-    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/financedb}
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://reporting-postgres:5432/financedb-reporting}
     username: ${SPRING_DATASOURCE_USERNAME:postgres}
     password: ${SPRING_DATASOURCE_PASSWORD:postgres}
 

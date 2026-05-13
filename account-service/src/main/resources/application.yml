@@ -3,7 +3,7 @@ server:
 
 spring:
   datasource:
-    url: jdbc:postgresql://localhost:5432/financedb
+    url: jdbc:postgresql://account-postgres:5432/financedb-accounts
     username: postgres
     password: postgres
 

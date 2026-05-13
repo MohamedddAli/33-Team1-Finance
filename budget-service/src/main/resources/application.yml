@@ -3,7 +3,7 @@ spring:
     name: budget-service
 
   datasource:
-    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://postgres:5432/financedb}
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://budget-postgres:5432/financedb-budgets}
     username: ${SPRING_DATASOURCE_USERNAME:postgres}
     password: ${SPRING_DATASOURCE_PASSWORD:postgres}
 
