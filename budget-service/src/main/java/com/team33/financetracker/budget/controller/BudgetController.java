@@ -4,6 +4,7 @@ import com.team33.financetracker.budget.dto.BatchBudgetCreateRequest;
 import com.team33.financetracker.budget.dto.BatchBudgetCreateResponse;
 import com.team33.financetracker.budget.dto.BudgetAnalyticsDTO;
 import com.team33.financetracker.budget.dto.BudgetPerformanceDTO;
+import com.team33.financetracker.budget.dto.BudgetSummaryDTO;
 import com.team33.financetracker.budget.dto.BudgetUsageDTO;
 import com.team33.financetracker.budget.dto.BudgetUsageResponseDTO;
 import com.team33.financetracker.budget.dto.NearLimitBudgetDto;
@@ -119,12 +120,17 @@ public class BudgetController {
     }
 
     @GetMapping("/user/{userId}/summary")
-    public BudgetPerformanceDTO getBudgetPerformanceSummary(
+    public BudgetSummaryDTO getBudgetSummary(
             @PathVariable Long userId,
-            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
-            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate
     ) {
-        return budgetService.getBudgetPerformanceSummary(userId, startDate, endDate);
+        return budgetService.getBudgetSummary(userId, startDate, endDate);
+    }
+
+    @GetMapping("/user/{userId}/active-count")
+    public int countActiveBudgetsForUser(@PathVariable Long userId) {
+        return budgetService.countActiveBudgetsForUser(userId);
     }
 
     @DeleteMapping("/purge")
