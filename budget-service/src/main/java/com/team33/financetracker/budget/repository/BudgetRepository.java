@@ -114,6 +114,64 @@ public interface BudgetRepository extends JpaRepository<Budget, Long> {
     @Query(value = """
             SELECT *
             FROM budgets
+            WHERE user_id = :userId
+              AND category = :category
+              AND status = 'ACTIVE'
+            ORDER BY created_at DESC
+            LIMIT 1
+            """, nativeQuery = true)
+    Optional<Budget> findMatchingActiveBudgetForTransaction(
+            @Param("userId") Long userId,
+            @Param("category") String category
+    );
+
+    @Query(value = """
+            SELECT *
+            FROM budgets
+            WHERE user_id = :userId
+              AND category = :category
+              AND status IN ('ACTIVE', 'EXCEEDED')
+            ORDER BY created_at DESC
+            LIMIT 1
+            """, nativeQuery = true)
+    Optional<Budget> findLatestBudgetForRollback(
+            @Param("userId") Long userId,
+            @Param("category") String category
+    );
+
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query(value = """
+            UPDATE budgets
+            SET spent_amount = COALESCE(spent_amount, 0) + :amount,
+                status = CASE
+                    WHEN COALESCE(spent_amount, 0) + :amount > budget_amount THEN 'EXCEEDED'
+                    ELSE status
+                END
+            WHERE id = :budgetId
+            """, nativeQuery = true)
+    int applyTransactionCompleted(
+            @Param("budgetId") Long budgetId,
+            @Param("amount") Double amount
+    );
+
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query(value = """
+            UPDATE budgets
+            SET spent_amount = GREATEST(COALESCE(spent_amount, 0) - :amount, 0),
+                status = CASE
+                    WHEN GREATEST(COALESCE(spent_amount, 0) - :amount, 0) <= budget_amount THEN 'ACTIVE'
+                    ELSE status
+                END
+            WHERE id = :budgetId
+            """, nativeQuery = true)
+    int applyTransactionVoided(
+            @Param("budgetId") Long budgetId,
+            @Param("amount") Double amount
+    );
+
+    @Query(value = """
+            SELECT *
+            FROM budgets
             WHERE CAST(created_at AS date) BETWEEN :startDate AND :endDate
               AND (:category IS NULL OR category = :category)
             ORDER BY created_at ASC
