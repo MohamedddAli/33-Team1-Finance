@@ -1,0 +1,14 @@
+spring:
+  application:
+    name: api-gateway
+
+  cloud:
+    gateway:
+      routes:
+        - id: budget-service
+          uri: http://budget-service:8080
+          predicates:
+            - Path=/api/budgets/**
+
+server:
+  port: 8080
