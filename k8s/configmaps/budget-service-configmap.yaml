@@ -1,0 +1,11 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: budget-service-config
+  namespace: financetracker
+  labels:
+    app: budget-service
+data:
+  SPRING_DATASOURCE_URL: jdbc:postgresql://budget-postgres:5432/financedb-budgets
+  SPRING_RABBITMQ_HOST: rabbitmq
+  FEIGN_USER_SERVICE_URL: http://user-service:8080

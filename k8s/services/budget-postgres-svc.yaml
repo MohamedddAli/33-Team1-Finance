@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: budget-postgres
+  namespace: financetracker
+  labels:
+    app: budget-postgres
+spec:
+  clusterIP: None
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: 5432
+  selector:
+    app: budget-postgres
