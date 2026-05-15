@@ -1,17 +1,25 @@
 package com.team33.financetracker.transaction.service;
 
+import com.team33.financetracker.transaction.client.UserServiceClient;
+import com.team33.financetracker.transaction.config.RabbitMQConfig;
 import com.team33.financetracker.transaction.dto.SplitDetailsDTO;
 import com.team33.financetracker.transaction.dto.TransactionAnalyticsDTO;
 import com.team33.financetracker.transaction.dto.TransactionAnalyticsDashboardDTO;
 import com.team33.financetracker.transaction.dto.TransactionDetailsDTO;
 import com.team33.financetracker.transaction.dto.TransactionUpdateDTO;
 import com.team33.financetracker.transaction.dto.TransferEstimateDTO;
+import com.team33.financetracker.transaction.dto.UserDTO;
 import com.team33.financetracker.transaction.event.TransactionEvent;
+import com.team33.financetracker.transaction.events.TransactionApprovedEvent;
 import com.team33.financetracker.transaction.factory.EventType;
 import com.team33.financetracker.transaction.factory.TransactionEventFactory;
+import com.team33.financetracker.transaction.messaging.RabbitMQEventPublisher;
 import com.team33.financetracker.transaction.model.*;
 import com.team33.financetracker.transaction.observer.TransactionObserver;
 import com.team33.financetracker.transaction.repository.TransactionRepository;
+import feign.FeignException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.cache.annotation.Caching;
@@ -32,13 +40,21 @@ import java.util.Map;
 @Service
 public class TransactionService {
 
+    private static final Logger log = LoggerFactory.getLogger(TransactionService.class);
+
     private final TransactionRepository transactionRepository;
     private final List<TransactionObserver> observers;
+    private final UserServiceClient userServiceClient;
+    private final RabbitMQEventPublisher rabbitMQEventPublisher;
 
     public TransactionService(TransactionRepository transactionRepository,
-                              List<TransactionObserver> observers) {
+                              List<TransactionObserver> observers,
+                              UserServiceClient userServiceClient,
+                              RabbitMQEventPublisher rabbitMQEventPublisher) {
         this.transactionRepository = transactionRepository;
         this.observers = observers;
+        this.userServiceClient = userServiceClient;
+        this.rabbitMQEventPublisher = rabbitMQEventPublisher;
     }
 
     private void notifyObservers(TransactionEvent event) {
@@ -107,7 +123,7 @@ public class TransactionService {
 
     @Transactional
     @Caching(evict = {
-        @CacheEvict(cacheNames = "transaction-service", key = "crud::ById::transaction::' + #id"),
+        @CacheEvict(cacheNames = "transaction-service", key = "'crud::ById::transaction::' + #transactionId"),
         @CacheEvict(cacheNames = "transaction-service", key = "'S3-F12::' + #transactionId")
     })
     public Transaction approveTransaction(Long transactionId, Long approverId) {
@@ -118,27 +134,36 @@ public class TransactionService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Only PENDING transactions can be approved");
         }
 
-        String role = transactionRepository.findUserRoleById(approverId);
-        if (role == null) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found");
+        UserDTO approver;
+        try {
+            approver = userServiceClient.getUser(approverId);
+        } catch (FeignException.NotFound e) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Approver not found");
+        } catch (FeignException e) {
+            log.warn("user-service unavailable for approver {}: {}", approverId, e.getMessage());
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "User service temporarily unavailable");
         }
-        if (!"ADMIN".equals(role)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "User is not an ADMIN");
+
+        if (!"ADMIN".equals(approver.role())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Approver must be ADMIN");
         }
 
         transaction.setApproverId(approverId);
         transaction.setStatus(TransactionStatus.APPROVED);
+        transactionRepository.save(transaction);
 
-        if (transaction.getType() == TransactionType.INCOME) {
-            transactionRepository.updateAccountBalance(transaction.getAccountId(), transaction.getAmount());
-        } else if (transaction.getType() == TransactionType.EXPENSE) {
-            transactionRepository.updateAccountBalance(transaction.getAccountId(), -transaction.getAmount());
-        } else if (transaction.getType() == TransactionType.TRANSFER) {
-            transactionRepository.updateAccountBalance(transaction.getAccountId(), -transaction.getAmount());
-            transactionRepository.updateAccountBalance(transaction.getToAccountId(), transaction.getAmount());
-        }
+        rabbitMQEventPublisher.publish(
+                RabbitMQConfig.TRANSACTION_EVENTS_EXCHANGE,
+                "transaction.approved",
+                new TransactionApprovedEvent(
+                        transaction.getId(),
+                        transaction.getAccountId(),
+                        transaction.getToAccountId(),
+                        transaction.getType().name(),
+                        transaction.getAmount(),
+                        approverId));
 
-        return transactionRepository.save(transaction);
+        return transaction;
     }
 
     public TransferEstimateDTO estimateTransfer(Long accountId, Long toAccountId, Double amount) {
