@@ -1,6 +1,8 @@
 package com.team33.financetracker.account.service;
 
 import co.elastic.clients.elasticsearch._types.query_dsl.Query;
+import com.team33.financetracker.account.client.TransactionServiceClient;
+import com.team33.financetracker.account.client.dto.AccountTransactionSummaryDTO;
 import com.team33.financetracker.account.dto.AccountBalanceSummaryDTO;
 import com.team33.financetracker.account.dto.AccountDashboardDTO;
 import com.team33.financetracker.account.dto.AccountStatementAlertDTO;
@@ -8,6 +10,7 @@ import com.team33.financetracker.account.dto.AccountSummaryDTO;
 import com.team33.financetracker.account.dto.AccountsExistDTO;
 import com.team33.financetracker.account.dto.OwnerDTO;
 import com.team33.financetracker.account.dto.TopAccountDTO;
+import com.team33.financetracker.account.exception.RemoteResourceNotFoundException;
 import com.team33.financetracker.account.model.Account;
 import com.team33.financetracker.account.model.AccountDocument;
 import com.team33.financetracker.account.model.AccountStatement;
@@ -57,6 +60,13 @@ public class AccountService {
 
     @Autowired
     private List<AccountObserver> observers;
+
+    private final TransactionServiceClient transactionServiceClient;
+
+    @Autowired
+    public AccountService(TransactionServiceClient transactionServiceClient) {
+        this.transactionServiceClient = transactionServiceClient;
+    }
 
     private void notifyObservers(String action, Long id) {
         for (AccountObserver observer : observers) {
@@ -150,20 +160,26 @@ public class AccountService {
     }
 
     // S2-F3: Transaction Summary
-    public AccountSummaryDTO getTransactionSummary(Long accountId, LocalDate startDate, LocalDate endDate) {
+    public AccountSummaryDTO getTransactionSummary(Long accountId, String startDate, String endDate) {
         Account account = accountRepository.findById(accountId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
                         "Account not found with id: " + accountId));
 
-        Object[] row = accountRepository.getTransactionSummary(accountId, startDate, endDate);
+        if (startDate == null || endDate == null) {
+            return new AccountSummaryDTO(account.getId(), account.getName(), 0.0, 0.0, 0.0, 0L);
+        }
 
-        double totalDeposits    = row[0] != null ? ((Number) row[0]).doubleValue() : 0.0;
-        double totalWithdrawals = row[1] != null ? ((Number) row[1]).doubleValue() : 0.0;
-        long transactionCount   = row[2] != null ? ((Number) row[2]).longValue()   : 0L;
-        double netChange = totalDeposits - totalWithdrawals;
-
-        return new AccountSummaryDTO(account.getId(), account.getName(),
-                totalDeposits, totalWithdrawals, netChange, transactionCount);
+        // RemoteResourceNotFoundException caught here so the controller stays Pattern A (no try-catch)
+        try {
+            AccountTransactionSummaryDTO remote =
+                    transactionServiceClient.getAccountTransactionSummary(accountId, startDate, endDate);
+            return new AccountSummaryDTO(account.getId(), account.getName(),
+                    remote.getTotalDeposits(), remote.getTotalWithdrawals(),
+                    remote.getNetChange(), remote.getTransactionCount());
+        } catch (RemoteResourceNotFoundException e) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND,
+                    "Transaction data not found for account: " + accountId);
+        }
     }
 
     // S2-F4: Freeze Account
