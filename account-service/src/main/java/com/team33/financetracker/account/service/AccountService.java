@@ -1,9 +1,12 @@
 package com.team33.financetracker.account.service;
 
 import co.elastic.clients.elasticsearch._types.query_dsl.Query;
+import com.team33.financetracker.account.dto.AccountBalanceSummaryDTO;
 import com.team33.financetracker.account.dto.AccountDashboardDTO;
 import com.team33.financetracker.account.dto.AccountStatementAlertDTO;
 import com.team33.financetracker.account.dto.AccountSummaryDTO;
+import com.team33.financetracker.account.dto.AccountsExistDTO;
+import com.team33.financetracker.account.dto.OwnerDTO;
 import com.team33.financetracker.account.dto.TopAccountDTO;
 import com.team33.financetracker.account.model.Account;
 import com.team33.financetracker.account.model.AccountDocument;
@@ -115,6 +118,35 @@ public class AccountService {
         notifyObservers("UPDATE", id);
         accountSearchRepository.save(toDocument(updated));
         return updated;
+    }
+
+    // S2-F3 lookup: owner
+    public OwnerDTO getAccountOwner(Long id) {
+        Account account = accountRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+                        "Account not found with id: " + id));
+        return new OwnerDTO(account.getUserId());
+    }
+
+    // S2-F3 lookup: exists
+    public AccountsExistDTO accountsExist(List<Long> ids) {
+        List<Account> found = accountRepository.findAllById(ids);
+        return new AccountsExistDTO(found.size() == ids.size());
+    }
+
+    // S2-F3 lookup: balance summary
+    public AccountBalanceSummaryDTO getBalanceSummary(Long userId) {
+        List<Account> active = accountRepository.findActiveAccountsByUserId(userId);
+        long count = active.size();
+        double total = active.stream()
+                .mapToDouble(a -> a.getBalance() != null ? a.getBalance() : 0.0)
+                .sum();
+        Map<String, Double> breakdown = active.stream()
+                .collect(Collectors.groupingBy(
+                        Account::getCurrency,
+                        Collectors.summingDouble(a -> a.getBalance() != null ? a.getBalance() : 0.0)
+                ));
+        return new AccountBalanceSummaryDTO(count, total, breakdown);
     }
 
     // S2-F3: Transaction Summary

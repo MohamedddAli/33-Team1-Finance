@@ -1,9 +1,12 @@
 package com.team33.financetracker.account.controller;
 
+import com.team33.financetracker.account.dto.AccountBalanceSummaryDTO;
 import com.team33.financetracker.account.dto.AccountDashboardDTO;
 import com.team33.financetracker.account.dto.AccountStatementAlertDTO;
 import com.team33.financetracker.account.dto.AccountSummaryDTO;
+import com.team33.financetracker.account.dto.AccountsExistDTO;
 import com.team33.financetracker.account.dto.FreezeAccountRequest;
+import com.team33.financetracker.account.dto.OwnerDTO;
 import com.team33.financetracker.account.dto.RateAccountRequest;
 import com.team33.financetracker.account.dto.VerifyStatementRequest;
 import com.team33.financetracker.account.model.Account;
@@ -68,6 +71,23 @@ public class AccountController {
             @PathVariable Long id,
             @RequestBody Map<String, Object> newDetails) {
         return ResponseEntity.ok(accountService.updateAccountDetails(id, newDetails));
+    }
+
+    // ── S2-F3 lookups ─────────────────────────────────────────────────────────
+
+    @GetMapping("/{id}/owner")
+    public ResponseEntity<OwnerDTO> getAccountOwner(@PathVariable Long id) {
+        return ResponseEntity.ok(accountService.getAccountOwner(id));
+    }
+
+    @GetMapping("/exists")
+    public ResponseEntity<AccountsExistDTO> accountsExist(@RequestParam List<Long> ids) {
+        return ResponseEntity.ok(accountService.accountsExist(ids));
+    }
+
+    @GetMapping("/user/{userId}/balance-summary")
+    public ResponseEntity<AccountBalanceSummaryDTO> getBalanceSummary(@PathVariable Long userId) {
+        return ResponseEntity.ok(accountService.getBalanceSummary(userId));
     }
 
     // ── S2-F3: Transaction Summary ────────────────────────────────────────────

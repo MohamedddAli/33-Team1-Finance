@@ -81,6 +81,10 @@ public interface AccountRepository extends JpaRepository<Account, Long> {
     @Query("SELECT a FROM Account a WHERE LOWER(a.name) LIKE LOWER(CONCAT('%', :keyword, '%'))")
     List<Account> searchAccounts(@Param("keyword") String keyword);
 
+    // S2-F3 lookup: balance summary
+    @Query("SELECT a FROM Account a WHERE a.userId = :userId AND a.status = com.team33.financetracker.account.model.AccountStatus.ACTIVE")
+    List<Account> findActiveAccountsByUserId(@Param("userId") Long userId);
+
     // S2-F12
     @Query(value = """
         SELECT COUNT(t.id) AS total_orders, COALESCE(SUM(t.amount), 0.0) AS total_revenue
