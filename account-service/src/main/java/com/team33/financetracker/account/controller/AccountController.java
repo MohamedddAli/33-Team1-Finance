@@ -13,6 +13,7 @@ import com.team33.financetracker.account.model.Account;
 import com.team33.financetracker.account.model.AccountDocument;
 import com.team33.financetracker.account.model.AccountStatus;
 import com.team33.financetracker.account.service.AccountService;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -188,9 +189,9 @@ public class AccountController {
     // ── S2-F12: Per-Account Dashboard ────────────────────────────────────────
 
     @GetMapping("/{id}/dashboard")
-    public ResponseEntity<?> getAccountDashboard(@PathVariable Long id) {
+    public ResponseEntity<?> getAccountDashboard(@PathVariable Long id, HttpServletRequest request) {
         try {
-            return ResponseEntity.ok(accountService.getAccountDashboard(id));
+            return ResponseEntity.ok(accountService.getAccountDashboard(id, request));
         } catch (Exception e) {
             int status = e instanceof org.springframework.web.server.ResponseStatusException rse
                     ? rse.getStatusCode().value()

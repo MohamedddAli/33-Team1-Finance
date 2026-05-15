@@ -12,6 +12,14 @@ import com.team33.financetracker.account.dto.OwnerDTO;
 import com.team33.financetracker.account.dto.TopAccountDTO;
 import com.team33.financetracker.account.exception.RemoteResourceNotFoundException;
 import com.team33.financetracker.account.model.Account;
+import com.team33.financetracker.account.patterns.singleton.JwtConfigurationManager;
+import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.io.Decoders;
+import io.jsonwebtoken.security.Keys;
+import jakarta.servlet.http.HttpServletRequest;
+import javax.crypto.SecretKey;
+import java.nio.charset.StandardCharsets;
 import com.team33.financetracker.account.model.AccountDocument;
 import com.team33.financetracker.account.model.AccountStatement;
 import com.team33.financetracker.account.model.AccountStatus;
@@ -377,19 +385,74 @@ public class AccountService {
     }
 
     // S2-F12: Per-Account Dashboard
-    public AccountDashboardDTO getAccountDashboard(Long id) {
+    public AccountDashboardDTO getAccountDashboard(Long id, HttpServletRequest request) {
+        // Step A: verify account exists locally
         Account account = accountRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
                         "Account not found with id: " + id));
 
-        List<Object[]> rows = accountRepository.getAccountDashboardStats(id);
-        Object[] row = rows.isEmpty() ? new Object[]{0L, 0.0} : rows.get(0);
-        long totalOrders    = row[0] != null ? ((Number) row[0]).longValue()   : 0L;
-        double totalRevenue = row[1] != null ? ((Number) row[1]).doubleValue() : 0.0;
+        // Step B: JWT ownership check (owner OR admin)
+        assertCanViewDashboard(account, request);
 
-        accountEventRepository.save(new AccountEvent("DASHBOARD_ACCESS", id));
+        // Step C: Feign — null dates = all-time aggregation
+        AccountTransactionSummaryDTO txSummary;
+        try {
+            txSummary = transactionServiceClient.getAccountTransactionSummary(id, null, null);
+        } catch (RemoteResourceNotFoundException e) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND,
+                    "Transaction data not found for account: " + id);
+        }
 
-        return new AccountDashboardDTO(account.getId(), account.getName(), totalOrders, totalRevenue);
+        // Step D: local statement count
+        long statementsCount = accountStatementRepository.countByAccountId(id);
+
+        // Step E: audit log
+        accountEventRepository.save(new AccountEvent("DASHBOARD_VIEWED", id));
+
+        // Step F: build response
+        return new AccountDashboardDTO(
+                txSummary.getTransactionCount(),
+                txSummary.getTotalDeposits(),
+                txSummary.getTotalWithdrawals(),
+                txSummary.getNetChange(),
+                statementsCount);
+    }
+
+    private void assertCanViewDashboard(Account account, HttpServletRequest request) {
+        String authHeader = request.getHeader("Authorization");
+        String token = (authHeader != null && authHeader.startsWith("Bearer "))
+                ? authHeader.substring(7) : null;
+        if (token == null) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Not authorized to view this dashboard");
+        }
+        try {
+            String secret = JwtConfigurationManager.getInstance().getSecret();
+            byte[] keyBytes;
+            try {
+                keyBytes = Decoders.BASE64.decode(secret);
+            } catch (IllegalArgumentException e) {
+                keyBytes = secret.getBytes(StandardCharsets.UTF_8);
+            }
+            SecretKey key = Keys.hmacShaKeyFor(keyBytes);
+            Claims claims = Jwts.parserBuilder()
+                    .setSigningKey(key)
+                    .build()
+                    .parseClaimsJws(token)
+                    .getBody();
+            Object uidObj = claims.get("uid");
+            Long uid = uidObj instanceof Number ? ((Number) uidObj).longValue() : null;
+            String role = (String) claims.get("role");
+            if (!account.getUserId().equals(uid) && !"ADMIN".equals(role)) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                        "Not authorized to view this dashboard");
+            }
+        } catch (ResponseStatusException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Not authorized to view this dashboard");
+        }
     }
 
     // General dashboard (kept for backwards compatibility)
