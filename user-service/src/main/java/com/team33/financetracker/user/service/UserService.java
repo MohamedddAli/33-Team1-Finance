@@ -1,5 +1,7 @@
 package com.team33.financetracker.user.service;
 
+import com.team33.financetracker.user.client.BudgetServiceClient;
+import com.team33.financetracker.user.client.TransactionServiceClient;
 import com.team33.financetracker.user.exception.BadRequestException;
 import com.team33.financetracker.user.dto.FinancialGoalDTO;
 import com.team33.financetracker.user.dto.UserProfileDTO;
@@ -38,14 +40,18 @@ public class UserService {
     private final PasswordEncoder passwordEncoder;
     private final AuthEventRepository authEventRepository;
     private final RedisCacheService redisCacheService;
+    private final TransactionServiceClient transactionServiceClient;
+    private final BudgetServiceClient budgetServiceClient;
 
 
     @Autowired
-    public UserService(UserRepository userRepository, PasswordEncoder passwordEncoder, AuthEventRepository authEventRepository, RedisCacheService redisCacheService) {
+    public UserService(UserRepository userRepository, PasswordEncoder passwordEncoder, AuthEventRepository authEventRepository, RedisCacheService redisCacheService,TransactionServiceClient transactionServiceClient, BudgetServiceClient budgetServiceClient ) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.authEventRepository = authEventRepository;
         this.redisCacheService = redisCacheService;
+        this.transactionServiceClient = transactionServiceClient;
+        this.budgetServiceClient = budgetServiceClient;
 
     }
 
@@ -188,26 +194,21 @@ public class UserService {
         UserTransactionSummaryDTO cached = redisCacheService.get(key, new com.fasterxml.jackson.core.type.TypeReference<UserTransactionSummaryDTO>() {});
         if (cached != null) return cached;
 
-        User user = userRepository.findById(userId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
-        List<Object[]> results = userRepository.getUserTransactionSummary(userId);
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
 
-        UserTransactionSummaryDTO dto;
-        if (results == null || results.isEmpty()) {
-            dto = new UserTransactionSummaryDTO(userId, user.getName(),
-                    0L, 0L, 0L, 0.0, 0.0
-            );
-        } else {
-            Object[] result = results.get(0);
-            dto = new UserTransactionSummaryDTO(
-                    ((Number) result[0]).longValue(),
-                    (String) result[1],
-                    ((Number) result[2]).longValue(),
-                    ((Number) result[3]).longValue(),
-                    ((Number) result[4]).longValue(),
-                    ((Number) result[5]).doubleValue(),
-                    ((Number) result[6]).doubleValue()
-            );
-        }
+        UserTransactionSummaryDTO fromTransaction = transactionServiceClient.getUserTransactionSummary(userId);
+
+        UserTransactionSummaryDTO dto = new UserTransactionSummaryDTO(
+                userId,
+                user.getName(),
+                fromTransaction.getTotalTransactions(),
+                fromTransaction.getCompletedTransactions(),
+                fromTransaction.getVoidedTransactions(),
+                fromTransaction.getTotalIncome(),
+                fromTransaction.getTotalExpenses()
+        );
+
         redisCacheService.set(key, dto, 10);
         return dto;
     }

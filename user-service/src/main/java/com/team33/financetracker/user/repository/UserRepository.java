@@ -55,20 +55,6 @@ public interface UserRepository extends JpaRepository<User, Long> {
     @Query(value = "UPDATE transactions SET status = 'VOIDED' WHERE user_id = :userId AND status = 'PENDING'", nativeQuery = true)
     void voidPendingTransactions(@Param("userId") Long userId);
 
-    @Query(value = "SELECT " +
-                   "u.id, " +
-                   "u.name, " +
-                   "COUNT(t.id) as total_transactions, " +
-                   "SUM(CASE WHEN t.status = 'COMPLETED' THEN 1 ELSE 0 END) as completed, " +
-                   "SUM(CASE WHEN t.status = 'VOIDED' THEN 1 ELSE 0 END) as voided, " +
-                   "COALESCE(SUM(CASE WHEN t.type = 'INCOME' AND t.status = 'COMPLETED' THEN t.amount ELSE 0 END), 0) as total_income, " +
-                   "COALESCE(SUM(CASE WHEN t.type = 'EXPENSE' AND t.status = 'COMPLETED' THEN t.amount ELSE 0 END), 0) as total_expenses " +
-                   "FROM users u " +
-                   "LEFT JOIN transactions t ON u.id = t.user_id " +
-                   "WHERE u.id = :userId " +
-                   "GROUP BY u.id, u.name", nativeQuery = true)
-    List<Object[]> getUserTransactionSummary(@Param("userId") Long userId);
-
     @Query(value = "SELECT * FROM users WHERE " +
                    "(:name IS NULL OR LOWER(name) LIKE LOWER(CONCAT('%', :name, '%'))) AND " +
                    "(:email IS NULL OR LOWER(email) LIKE LOWER(CONCAT('%', :email, '%'))) AND " +

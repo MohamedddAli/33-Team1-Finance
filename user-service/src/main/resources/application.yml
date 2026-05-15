@@ -27,3 +27,9 @@ jwt:
 
 server:
   port: 8080
+
+feign:
+  transaction-service:
+    url: http://transaction-service:8080
+  budget-service:
+    url: http://budget-service:8080
