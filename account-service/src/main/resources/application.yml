@@ -38,3 +38,9 @@ spring:
 jwt:
   secret: ${JWT_SECRET:WL2GIPbAK8ifui7qP5q+reFVrYXFt2Z3O6FQbOZfzzE=}
   expiration: ${JWT_EXPIRATION_MS:3600000}
+
+feign:
+  transaction-service:
+    url: ${TRANSACTION_SERVICE_URL:http://localhost:8082}
+  user-service:
+    url: ${USER_SERVICE_URL:http://localhost:8080}
