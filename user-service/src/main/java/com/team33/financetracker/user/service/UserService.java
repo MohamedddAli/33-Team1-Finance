@@ -25,6 +25,7 @@ import com.team33.financetracker.user.dto.ActivityEventDTO;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import com.team33.financetracker.user.dto.NetIncomeDTO;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -32,6 +33,7 @@ import java.util.List;
 import java.util.stream.Collectors;
 import java.util.HashMap;
 import java.util.Map;
+import java.time.LocalDate;
 
 @Service
 public class UserService {
@@ -143,22 +145,37 @@ public class UserService {
         return dto;
     }
 
-    public List<TopSaverDTO> getTopSavers(LocalDateTime startDate, LocalDateTime endDate, int limit) {
-        if (startDate.isAfter(endDate)) {
+    public List<TopSaverDTO> getTopSavers(String startDate, String endDate, int limit) {
+        if (LocalDate.parse(startDate).isAfter(LocalDate.parse(endDate))) {
             throw new IllegalArgumentException("startDate cannot be after endDate");
         }
+
         String cacheKey = "user-service::S1-F6::" + startDate + "::" + endDate + "::" + limit;
         List<TopSaverDTO> cached = redisCacheService.get(cacheKey, new com.fasterxml.jackson.core.type.TypeReference<List<TopSaverDTO>>() {});
         if (cached != null) return cached;
 
-        List<TopSaverDTO> result = userRepository.findTopSaversNative(startDate, endDate, limit).stream()
-                .map(r -> new TopSaverDTO(
-                        ((Number) r[0]).longValue(),
-                        (String) r[1],
-                        (BigDecimal) r[2],
-                        ((Number) r[3]).longValue()
-                ))
+        List<User> users = userRepository.findAll();
+
+        List<TopSaverDTO> result = users.stream()
+                .map(user -> {
+                    try {
+                        NetIncomeDTO netIncome = transactionServiceClient.getUserNetIncome(
+                                user.getId(), startDate, endDate);
+                        return new TopSaverDTO(
+                                user.getId(),
+                                user.getName(),
+                                netIncome.getNetSavings(),
+                                (long) netIncome.getTransactionCount()
+                        );
+                    } catch (Exception e) {
+                        logger.warn("Failed to get net income for user {}: {}", user.getId(), e.getMessage());
+                        return new TopSaverDTO(user.getId(), user.getName(), java.math.BigDecimal.ZERO, 0L);
+                    }
+                })
+                .sorted((a, b) -> b.getNetSavings().compareTo(a.getNetSavings()))
+                .limit(limit)
                 .collect(Collectors.toList());
+
         redisCacheService.set(cacheKey, result, 10);
         return result;
     }
