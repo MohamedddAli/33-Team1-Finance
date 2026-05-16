@@ -9,6 +9,10 @@ public class UserTransactionSummaryDTO {
     private Double totalIncome;
     private Double totalExpenses;
 
+    public UserTransactionSummaryDTO() {
+
+    }
+
     public UserTransactionSummaryDTO(Long userId, String name, Long totalTransactions, Long completedTransactions, Long voidedTransactions, Double totalIncome, Double totalExpenses) {
         this.userId = userId;
         this.name = name;
