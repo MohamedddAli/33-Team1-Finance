@@ -272,7 +272,20 @@ public class UserService {
         List<User> cached = redisCacheService.get(cacheKey, new com.fasterxml.jackson.core.type.TypeReference<List<User>>() {});
         if (cached != null) return cached;
 
-        List<User> result = userRepository.findByCurrencyAndMinTransactions(currency, minTransactions);
+        List<User> usersWithCurrency = userRepository.findByCurrency(currency);
+
+        List<User> result = usersWithCurrency.stream()
+                .filter(user -> {
+                    try {
+                        long count = transactionServiceClient.getCompletedTransactionCount(user.getId());
+                        return count >= minTransactions;
+                    } catch (Exception e) {
+                        logger.warn("Failed to get completed transaction count for user {}: {}", user.getId(), e.getMessage());
+                        return false;
+                    }
+                })
+                .collect(Collectors.toList());
+
         redisCacheService.set(cacheKey, result, 10);
         return result;
     }
