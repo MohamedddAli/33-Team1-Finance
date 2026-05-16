@@ -26,6 +26,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import com.team33.financetracker.user.dto.NetIncomeDTO;
+import com.team33.financetracker.user.dto.UserDTO;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -351,6 +352,17 @@ public class UserService {
 
         redisCacheService.set(cacheKey, result, 5);
         return result;
+    }
+    public List<UserDTO> getUsersByIds(List<Long> ids) {
+        if (ids.size() > 100) {
+            throw new ResponseStatusException(HttpStatus.valueOf(414), "Too many IDs, max 100");
+        }
+        if (ids.isEmpty()) {
+            return List.of();
+        }
+        return userRepository.findAllByIds(ids).stream()
+                .map(user -> new UserDTO(user.getId(), user.getName(), user.getEmail(), user.getRole(), user.getStatus(), user.getPreferences()))
+                .collect(Collectors.toList());
     }
 
 }

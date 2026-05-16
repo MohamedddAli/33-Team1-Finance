@@ -38,4 +38,8 @@ public interface UserRepository extends JpaRepository<User, Long> {
     List<User> searchUsers(@Param("name") String name,
                            @Param("email") String email,
                            @Param("role") String role);
+
+    @Query(value = "SELECT * FROM users WHERE id IN :ids", nativeQuery = true)
+    List<User> findAllByIds(@Param("ids") List<Long> ids);
+
 }

@@ -15,6 +15,8 @@ import org.springframework.web.bind.annotation.*;
 import com.team33.financetracker.user.dto.RoleChangeRequest;
 import org.springframework.security.core.Authentication;
 import com.team33.financetracker.user.dto.ActivityEventDTO;
+import com.team33.financetracker.user.dto.UserDTO;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -135,4 +137,13 @@ public class UserController {
         Page<ActivityEventDTO> feed = userService.getUserActivityFeed(id, callerUid, callerRole, page, size);
         return ResponseEntity.ok(feed);
     }
+    @GetMapping("/by-ids")
+    public ResponseEntity<List<UserDTO>> getUsersByIds(@RequestParam List<Long> ids) {
+        try {
+            return ResponseEntity.ok(userService.getUsersByIds(ids));
+        } catch (ResponseStatusException e) {
+            return ResponseEntity.status(e.getStatusCode()).build();
+        }
+    }
+
 }
