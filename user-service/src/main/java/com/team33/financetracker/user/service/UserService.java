@@ -175,15 +175,18 @@ public class UserService {
 
     @Transactional
     public void deactivateUser(Long userId) {
-        User user = userRepository.findById(userId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
-        Long activeBudgets = userRepository.countActiveBudgets(userId);
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+
+        int activeBudgets = budgetServiceClient.getActiveBudgetCount(userId);
         if (activeBudgets > 0) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unable to deactivate a user with active budgets");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "User has active budgets");
         }
 
         user.setStatus(UserStatus.DEACTIVATED);
-        userRepository.voidPendingTransactions(userId);
         userRepository.save(user);
+        // TODO: publish user.deactivated event to RabbitMQ (M3 RabbitMQ phase)
+
         redisCacheService.delete("user-service::user::" + userId);
         redisCacheService.deleteByPattern("user-service::S1-F1::*");
         redisCacheService.deleteByPattern("user-service::S1-F8::" + userId);

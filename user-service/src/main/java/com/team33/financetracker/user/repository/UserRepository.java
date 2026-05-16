@@ -48,12 +48,7 @@ public interface UserRepository extends JpaRepository<User, Long> {
     @Query(value = "SELECT * FROM users WHERE preferences ->> :key = :value", nativeQuery = true)
     List<User> findByPreference(@Param("key") String key, @Param("value") String value);
 
-    @Query(value = "SELECT COUNT(*) FROM budgets WHERE user_id = :userId AND status = 'ACTIVE'", nativeQuery = true)
-    Long countActiveBudgets(@Param("userId") Long userId);
-
     @Modifying
-    @Query(value = "UPDATE transactions SET status = 'VOIDED' WHERE user_id = :userId AND status = 'PENDING'", nativeQuery = true)
-    void voidPendingTransactions(@Param("userId") Long userId);
 
     @Query(value = "SELECT * FROM users WHERE " +
                    "(:name IS NULL OR LOWER(name) LIKE LOWER(CONCAT('%', :name, '%'))) AND " +
