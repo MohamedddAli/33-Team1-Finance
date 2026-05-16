@@ -33,19 +33,6 @@ public interface AccountRepository extends JpaRepository<Account, Long> {
     @Query(nativeQuery = true, value = "SELECT id, name, balance FROM accounts ORDER BY balance DESC LIMIT :limit")
     List<Object[]> findTopBalanceAccounts(int limit);
 
-    // S2-F8
-    @Query(value = """
-        SELECT COUNT(*) FROM users
-        WHERE id = :userId AND role = 'ADMIN'
-        """, nativeQuery = true)
-    Long countAdminUsers(@Param("userId") Long userId);
-
-    @Query(value = """
-        SELECT COUNT(*) FROM users
-        WHERE id = :userId
-        """, nativeQuery = true)
-    Long countUsersById(@Param("userId") Long userId);
-
     // S2-F9
     @Query(value = """
         SELECT DISTINCT a.* FROM accounts a
