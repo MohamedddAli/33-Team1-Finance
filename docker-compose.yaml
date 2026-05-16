@@ -8,6 +8,7 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://user-postgres:5432/financedb-users
       SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: postgres
+      SPRING_RABBITMQ_HOST: rabbitmq
     depends_on:
       - user-postgres
 
@@ -30,6 +31,7 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://transaction-postgres:5432/financedb-transactions
       SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: postgres
+      SPRING_RABBITMQ_HOST: rabbitmq
     depends_on:
       - transaction-postgres
 
@@ -41,6 +43,7 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://budget-postgres:5432/financedb-budgets
       SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: postgres
+      SPRING_RABBITMQ_HOST: rabbitmq
     depends_on:
       - budget-postgres
 
@@ -54,6 +57,29 @@ services:
       SPRING_DATASOURCE_PASSWORD: postgres
     depends_on:
       - reporting-postgres
+
+  api-gateway:
+    build: ./api-gateway
+    ports:
+      - "30080:8080"
+    environment:
+      JWT_SECRET: WL2GIPbAK8ifui7qP5q+reFVrYXFt2Z3O6FQbOZfzzE=
+    depends_on:
+      - user-service
+      - account-service
+      - transaction-service
+      - budget-service
+      - reporting-service
+
+  rabbitmq:
+    image: rabbitmq:3-management
+    container_name: finance-rabbitmq
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    environment:
+      RABBITMQ_DEFAULT_USER: guest
+      RABBITMQ_DEFAULT_PASS: guest
 
   # PostgreSQL Services (Separate relational databases per service)
   user-postgres:
