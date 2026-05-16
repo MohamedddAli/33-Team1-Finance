@@ -1,6 +1,8 @@
 package com.team33.financetracker.transaction.service;
 
+import com.team33.financetracker.transaction.client.AccountServiceClient;
 import com.team33.financetracker.transaction.client.UserServiceClient;
+import com.team33.financetracker.transaction.dto.AccountsExistDTO;
 import com.team33.financetracker.transaction.config.RabbitMQConfig;
 import com.team33.financetracker.transaction.dto.SplitDetailsDTO;
 import com.team33.financetracker.transaction.dto.TransactionAnalyticsDTO;
@@ -45,15 +47,18 @@ public class TransactionService {
     private final TransactionRepository transactionRepository;
     private final List<TransactionObserver> observers;
     private final UserServiceClient userServiceClient;
+    private final AccountServiceClient accountServiceClient;
     private final RabbitMQEventPublisher rabbitMQEventPublisher;
 
     public TransactionService(TransactionRepository transactionRepository,
                               List<TransactionObserver> observers,
                               UserServiceClient userServiceClient,
+                              AccountServiceClient accountServiceClient,
                               RabbitMQEventPublisher rabbitMQEventPublisher) {
         this.transactionRepository = transactionRepository;
         this.observers = observers;
         this.userServiceClient = userServiceClient;
+        this.accountServiceClient = accountServiceClient;
         this.rabbitMQEventPublisher = rabbitMQEventPublisher;
     }
 
@@ -167,11 +172,16 @@ public class TransactionService {
     }
 
     public TransferEstimateDTO estimateTransfer(Long accountId, Long toAccountId, Double amount) {
-        if (transactionRepository.countAccountById(accountId) == 0) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Source account not found");
-        }
-        if (transactionRepository.countAccountById(toAccountId) == 0) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Destination account not found");
+        try {
+            AccountsExistDTO existence = accountServiceClient.accountsExist(List.of(accountId, toAccountId));
+            if (!Boolean.TRUE.equals(existence.allExist())) {
+                throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Account not found");
+            }
+        } catch (ResponseStatusException e) {
+            throw e;
+        } catch (feign.FeignException e) {
+            log.warn("account-service unavailable during estimate: {}", e.getMessage());
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Account service temporarily unavailable");
         }
         if (amount == null || amount <= 0) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Amount must be positive");
