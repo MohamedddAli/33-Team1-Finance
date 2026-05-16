@@ -1,15 +1,31 @@
 package com.team33.financetracker.user.dto;
 
-import lombok.AllArgsConstructor;
-import lombok.Builder;
-import lombok.Data;
-import lombok.NoArgsConstructor;
+import java.math.BigDecimal;
 
-@Data
-@Builder
-@NoArgsConstructor
-@AllArgsConstructor
 public class NetIncomeDTO {
-    private double netSavings;
-    private int transactionCount;
+    private BigDecimal netSavings;
+    private Long transactionCount;
+
+    public NetIncomeDTO() {}
+
+    public NetIncomeDTO(BigDecimal netSavings, Long transactionCount) {
+        this.netSavings = netSavings;
+        this.transactionCount = transactionCount;
+    }
+
+    public BigDecimal getNetSavings() {
+        return netSavings;
+    }
+
+    public void setNetSavings(BigDecimal netSavings) {
+        this.netSavings = netSavings;
+    }
+
+    public Long getTransactionCount() {
+        return transactionCount;
+    }
+
+    public void setTransactionCount(Long transactionCount) {
+        this.transactionCount = transactionCount;
+    }
 }

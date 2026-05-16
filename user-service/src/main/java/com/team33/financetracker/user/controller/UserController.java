@@ -76,7 +76,8 @@ public class UserController {
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
             @RequestParam(defaultValue = "10") int limit) {
         try {
-            return ResponseEntity.ok(userService.getTopSavers(startDate.atStartOfDay(), endDate.atTime(23, 59, 59), limit));
+            return ResponseEntity.ok(userService.getTopSavers(
+                    startDate.toString(), endDate.toString(), limit));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().build();
         }
