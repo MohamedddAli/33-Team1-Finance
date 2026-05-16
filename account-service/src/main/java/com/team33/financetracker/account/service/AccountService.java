@@ -11,6 +11,7 @@ import com.team33.financetracker.account.dto.AccountsExistDTO;
 import com.team33.financetracker.account.dto.OwnerDTO;
 import com.team33.financetracker.account.dto.TopAccountDTO;
 import com.team33.financetracker.account.exception.RemoteResourceNotFoundException;
+import feign.FeignException;
 import com.team33.financetracker.account.model.Account;
 import com.team33.financetracker.account.patterns.singleton.JwtConfigurationManager;
 import io.jsonwebtoken.Claims;
@@ -187,6 +188,12 @@ public class AccountService {
         } catch (RemoteResourceNotFoundException e) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND,
                     "Transaction data not found for account: " + accountId);
+        } catch (FeignException.Unauthorized e) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,
+                    "Authentication failed when calling transaction-service", e);
+        } catch (FeignException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,
+                    "transaction-service error: " + e.status() + " " + e.getMessage(), e);
         }
     }
 
@@ -398,9 +405,15 @@ public class AccountService {
         AccountTransactionSummaryDTO txSummary;
         try {
             txSummary = transactionServiceClient.getAccountTransactionSummary(id, null, null);
-        } catch (RemoteResourceNotFoundException e) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND,
-                    "Transaction data not found for account: " + id);
+            } catch (RemoteResourceNotFoundException e) {
+                throw new ResponseStatusException(HttpStatus.NOT_FOUND,
+                "Transaction data not found for account: " + id);
+            } catch (FeignException.Unauthorized e) {
+                throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,
+                "Authentication failed when calling transaction-service", e);
+        } catch (FeignException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,
+            "transaction-service error: " + e.status() + " " + e.getMessage(), e);
         }
 
         // Step D: local statement count
