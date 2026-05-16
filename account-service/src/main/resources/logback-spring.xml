@@ -1,17 +1,19 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <configuration>
 
-    <!-- Console appender (keep default Spring Boot console output) -->
     <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
         <encoder>
             <pattern>%d{yyyy-MM-dd HH:mm:ss.SSS} %5p [%t] %-40.40logger{39} : %m%n</pattern>
         </encoder>
     </appender>
 
-    <!-- Loki4J appender -->
     <appender name="LOKI" class="com.github.loki4j.logback.Loki4jAppender">
-        <http>
+        <drainOnStop>false</drainOnStop>
+        <metricsEnabled>false</metricsEnabled>
+        <http class="com.github.loki4j.logback.JavaHttpSender">
             <url>${LOKI_URL:-http://localhost:3100}/loki/api/v1/push</url>
+            <connectionTimeoutMs>3000</connectionTimeoutMs>
+            <requestTimeoutMs>3000</requestTimeoutMs>
         </http>
         <format>
             <label>
@@ -22,6 +24,7 @@
             </message>
             <sortByTime>true</sortByTime>
         </format>
+        <verbose>false</verbose>
     </appender>
 
     <root level="INFO">
