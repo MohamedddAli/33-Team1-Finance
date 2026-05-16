@@ -7,6 +7,12 @@ spring:
     username: postgres
     password: postgres
 
+  rabbitmq:
+    host: rabbitmq
+    port: 5672
+    username: guest
+    password: guest
+
   jpa:
     hibernate:
       ddl-auto: update
@@ -33,3 +39,4 @@ feign:
     url: http://transaction-service:8080
   budget-service:
     url: http://budget-service:8080
+

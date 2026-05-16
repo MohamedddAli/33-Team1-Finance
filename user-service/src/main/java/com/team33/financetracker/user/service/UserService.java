@@ -27,6 +27,8 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import com.team33.financetracker.user.dto.NetIncomeDTO;
 import com.team33.financetracker.user.dto.UserDTO;
+import org.springframework.amqp.rabbit.core.RabbitTemplate;
+import com.team33.financetracker.user.config.RabbitMQConfig;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -45,16 +47,18 @@ public class UserService {
     private final RedisCacheService redisCacheService;
     private final TransactionServiceClient transactionServiceClient;
     private final BudgetServiceClient budgetServiceClient;
+    private final RabbitTemplate rabbitTemplate;
 
 
     @Autowired
-    public UserService(UserRepository userRepository, PasswordEncoder passwordEncoder, AuthEventRepository authEventRepository, RedisCacheService redisCacheService,TransactionServiceClient transactionServiceClient, BudgetServiceClient budgetServiceClient ) {
+    public UserService(UserRepository userRepository, PasswordEncoder passwordEncoder, AuthEventRepository authEventRepository, RedisCacheService redisCacheService,TransactionServiceClient transactionServiceClient, BudgetServiceClient budgetServiceClient, RabbitTemplate rabbitTemplate ) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.authEventRepository = authEventRepository;
         this.redisCacheService = redisCacheService;
         this.transactionServiceClient = transactionServiceClient;
         this.budgetServiceClient = budgetServiceClient;
+        this.rabbitTemplate = rabbitTemplate;
 
     }
 
@@ -203,7 +207,14 @@ public class UserService {
 
         user.setStatus(UserStatus.DEACTIVATED);
         userRepository.save(user);
-        // TODO: publish user.deactivated event to RabbitMQ (M3 RabbitMQ phase)
+   // publish user.deactivated event to RabbitMQ
+        try {
+            Map<String, Object> eventPayload = new HashMap<>();
+            eventPayload.put("userId", userId);
+            rabbitTemplate.convertAndSend(RabbitMQConfig.USER_EVENTS_EXCHANGE, "user.deactivated", eventPayload);
+        } catch (Exception e) {
+            logger.warn("Failed to publish user.deactivated event: {}", e.getMessage());
+        }
 
         redisCacheService.delete("user-service::user::" + userId);
         redisCacheService.deleteByPattern("user-service::S1-F1::*");
