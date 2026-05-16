@@ -26,6 +26,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import com.team33.financetracker.user.dto.NetIncomeDTO;
+import com.team33.financetracker.user.dto.UserDTO;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -272,7 +273,20 @@ public class UserService {
         List<User> cached = redisCacheService.get(cacheKey, new com.fasterxml.jackson.core.type.TypeReference<List<User>>() {});
         if (cached != null) return cached;
 
-        List<User> result = userRepository.findByCurrencyAndMinTransactions(currency, minTransactions);
+        List<User> usersWithCurrency = userRepository.findByCurrency(currency);
+
+        List<User> result = usersWithCurrency.stream()
+                .filter(user -> {
+                    try {
+                        long count = transactionServiceClient.getCompletedTransactionCount(user.getId());
+                        return count >= minTransactions;
+                    } catch (Exception e) {
+                        logger.warn("Failed to get completed transaction count for user {}: {}", user.getId(), e.getMessage());
+                        return false;
+                    }
+                })
+                .collect(Collectors.toList());
+
         redisCacheService.set(cacheKey, result, 10);
         return result;
     }
@@ -338,6 +352,17 @@ public class UserService {
 
         redisCacheService.set(cacheKey, result, 5);
         return result;
+    }
+    public List<UserDTO> getUsersByIds(List<Long> ids) {
+        if (ids.size() > 100) {
+            throw new ResponseStatusException(HttpStatus.valueOf(414), "Too many IDs, max 100");
+        }
+        if (ids.isEmpty()) {
+            return List.of();
+        }
+        return userRepository.findAllByIds(ids).stream()
+                .map(user -> new UserDTO(user.getId(), user.getName(), user.getEmail(), user.getRole(), user.getStatus(), user.getPreferences()))
+                .collect(Collectors.toList());
     }
 
 }

@@ -24,26 +24,6 @@ public interface UserRepository extends JpaRepository<User, Long> {
            nativeQuery = true)
     List<User> findByCurrency(@Param("currency") String currency);
 
-    @Query(value = "SELECT u.* FROM users u " +
-                   "JOIN transactions t ON u.id = t.user_id " +
-                   "WHERE u.preferences ->> 'currency' = :currency " +
-                   "GROUP BY u.id " +
-                   "HAVING COUNT(t.id) >= :minTransactions",
-           nativeQuery = true)
-    List<User> findByCurrencyAndMinTransactions(@Param("currency") String currency, @Param("minTransactions") int minTransactions);
-
-    @Query(value = "SELECT u.id as userId, u.name as name, " +
-                   "SUM(CASE WHEN t.type = 'INCOME' THEN t.amount ELSE -t.amount END) as netSavings, " +
-                   "COUNT(t.id) as transactionCount " +
-                   "FROM users u " +
-                   "JOIN transactions t ON u.id = t.user_id " +
-                   "WHERE t.date BETWEEN :startDate AND :endDate AND t.status = 'COMPLETED' " +
-                   "GROUP BY u.id, u.name " +
-                   "ORDER BY netSavings DESC " +
-                   "LIMIT :limit", nativeQuery = true)
-    List<Object[]> findTopSaversNative(@Param("startDate") LocalDateTime startDate, 
-                                       @Param("endDate") LocalDateTime endDate, 
-                                       @Param("limit") int limit);
 
     @Query(value = "SELECT * FROM users WHERE preferences ->> :key = :value", nativeQuery = true)
     List<User> findByPreference(@Param("key") String key, @Param("value") String value);
@@ -58,4 +38,8 @@ public interface UserRepository extends JpaRepository<User, Long> {
     List<User> searchUsers(@Param("name") String name,
                            @Param("email") String email,
                            @Param("role") String role);
+
+    @Query(value = "SELECT * FROM users WHERE id IN :ids", nativeQuery = true)
+    List<User> findAllByIds(@Param("ids") List<Long> ids);
+
 }
