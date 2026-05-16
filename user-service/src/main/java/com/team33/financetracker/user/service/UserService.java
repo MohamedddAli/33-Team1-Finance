@@ -1,5 +1,7 @@
 package com.team33.financetracker.user.service;
 
+import com.team33.financetracker.user.client.BudgetServiceClient;
+import com.team33.financetracker.user.client.TransactionServiceClient;
 import com.team33.financetracker.user.exception.BadRequestException;
 import com.team33.financetracker.user.dto.FinancialGoalDTO;
 import com.team33.financetracker.user.dto.UserProfileDTO;
@@ -23,6 +25,10 @@ import com.team33.financetracker.user.dto.ActivityEventDTO;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import com.team33.financetracker.user.dto.NetIncomeDTO;
+import com.team33.financetracker.user.dto.UserDTO;
+import org.springframework.amqp.rabbit.core.RabbitTemplate;
+import com.team33.financetracker.user.config.RabbitMQConfig;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -30,6 +36,7 @@ import java.util.List;
 import java.util.stream.Collectors;
 import java.util.HashMap;
 import java.util.Map;
+import java.time.LocalDate;
 
 @Service
 public class UserService {
@@ -38,14 +45,20 @@ public class UserService {
     private final PasswordEncoder passwordEncoder;
     private final AuthEventRepository authEventRepository;
     private final RedisCacheService redisCacheService;
+    private final TransactionServiceClient transactionServiceClient;
+    private final BudgetServiceClient budgetServiceClient;
+    private final RabbitTemplate rabbitTemplate;
 
 
     @Autowired
-    public UserService(UserRepository userRepository, PasswordEncoder passwordEncoder, AuthEventRepository authEventRepository, RedisCacheService redisCacheService) {
+    public UserService(UserRepository userRepository, PasswordEncoder passwordEncoder, AuthEventRepository authEventRepository, RedisCacheService redisCacheService,TransactionServiceClient transactionServiceClient, BudgetServiceClient budgetServiceClient, RabbitTemplate rabbitTemplate ) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.authEventRepository = authEventRepository;
         this.redisCacheService = redisCacheService;
+        this.transactionServiceClient = transactionServiceClient;
+        this.budgetServiceClient = budgetServiceClient;
+        this.rabbitTemplate = rabbitTemplate;
 
     }
 
@@ -137,22 +150,37 @@ public class UserService {
         return dto;
     }
 
-    public List<TopSaverDTO> getTopSavers(LocalDateTime startDate, LocalDateTime endDate, int limit) {
-        if (startDate.isAfter(endDate)) {
+    public List<TopSaverDTO> getTopSavers(String startDate, String endDate, int limit) {
+        if (LocalDate.parse(startDate).isAfter(LocalDate.parse(endDate))) {
             throw new IllegalArgumentException("startDate cannot be after endDate");
         }
+
         String cacheKey = "user-service::S1-F6::" + startDate + "::" + endDate + "::" + limit;
         List<TopSaverDTO> cached = redisCacheService.get(cacheKey, new com.fasterxml.jackson.core.type.TypeReference<List<TopSaverDTO>>() {});
         if (cached != null) return cached;
 
-        List<TopSaverDTO> result = userRepository.findTopSaversNative(startDate, endDate, limit).stream()
-                .map(r -> new TopSaverDTO(
-                        ((Number) r[0]).longValue(),
-                        (String) r[1],
-                        (BigDecimal) r[2],
-                        ((Number) r[3]).longValue()
-                ))
+        List<User> users = userRepository.findAll();
+
+        List<TopSaverDTO> result = users.stream()
+                .map(user -> {
+                    try {
+                        NetIncomeDTO netIncome = transactionServiceClient.getUserNetIncome(
+                                user.getId(), startDate, endDate);
+                        return new TopSaverDTO(
+                                user.getId(),
+                                user.getName(),
+                                netIncome.getNetSavings(),
+                                (long) netIncome.getTransactionCount()
+                        );
+                    } catch (Exception e) {
+                        logger.warn("Failed to get net income for user {}: {}", user.getId(), e.getMessage());
+                        return new TopSaverDTO(user.getId(), user.getName(), java.math.BigDecimal.ZERO, 0L);
+                    }
+                })
+                .sorted((a, b) -> b.getNetSavings().compareTo(a.getNetSavings()))
+                .limit(limit)
                 .collect(Collectors.toList());
+
         redisCacheService.set(cacheKey, result, 10);
         return result;
     }
@@ -169,15 +197,25 @@ public class UserService {
 
     @Transactional
     public void deactivateUser(Long userId) {
-        User user = userRepository.findById(userId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
-        Long activeBudgets = userRepository.countActiveBudgets(userId);
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+
+        int activeBudgets = budgetServiceClient.getActiveBudgetCount(userId);
         if (activeBudgets > 0) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unable to deactivate a user with active budgets");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "User has active budgets");
         }
 
         user.setStatus(UserStatus.DEACTIVATED);
-        userRepository.voidPendingTransactions(userId);
         userRepository.save(user);
+   // publish user.deactivated event to RabbitMQ
+        try {
+            Map<String, Object> eventPayload = new HashMap<>();
+            eventPayload.put("userId", userId);
+            rabbitTemplate.convertAndSend(RabbitMQConfig.USER_EVENTS_EXCHANGE, "user.deactivated", eventPayload);
+        } catch (Exception e) {
+            logger.warn("Failed to publish user.deactivated event: {}", e.getMessage());
+        }
+
         redisCacheService.delete("user-service::user::" + userId);
         redisCacheService.deleteByPattern("user-service::S1-F1::*");
         redisCacheService.deleteByPattern("user-service::S1-F8::" + userId);
@@ -188,26 +226,21 @@ public class UserService {
         UserTransactionSummaryDTO cached = redisCacheService.get(key, new com.fasterxml.jackson.core.type.TypeReference<UserTransactionSummaryDTO>() {});
         if (cached != null) return cached;
 
-        User user = userRepository.findById(userId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
-        List<Object[]> results = userRepository.getUserTransactionSummary(userId);
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
 
-        UserTransactionSummaryDTO dto;
-        if (results == null || results.isEmpty()) {
-            dto = new UserTransactionSummaryDTO(userId, user.getName(),
-                    0L, 0L, 0L, 0.0, 0.0
-            );
-        } else {
-            Object[] result = results.get(0);
-            dto = new UserTransactionSummaryDTO(
-                    ((Number) result[0]).longValue(),
-                    (String) result[1],
-                    ((Number) result[2]).longValue(),
-                    ((Number) result[3]).longValue(),
-                    ((Number) result[4]).longValue(),
-                    ((Number) result[5]).doubleValue(),
-                    ((Number) result[6]).doubleValue()
-            );
-        }
+        UserTransactionSummaryDTO fromTransaction = transactionServiceClient.getUserTransactionSummary(userId);
+
+        UserTransactionSummaryDTO dto = new UserTransactionSummaryDTO(
+                userId,
+                user.getName(),
+                fromTransaction.getTotalTransactions(),
+                fromTransaction.getCompletedTransactions(),
+                fromTransaction.getVoidedTransactions(),
+                fromTransaction.getTotalIncome(),
+                fromTransaction.getTotalExpenses()
+        );
+
         redisCacheService.set(key, dto, 10);
         return dto;
     }
@@ -251,7 +284,20 @@ public class UserService {
         List<User> cached = redisCacheService.get(cacheKey, new com.fasterxml.jackson.core.type.TypeReference<List<User>>() {});
         if (cached != null) return cached;
 
-        List<User> result = userRepository.findByCurrencyAndMinTransactions(currency, minTransactions);
+        List<User> usersWithCurrency = userRepository.findByCurrency(currency);
+
+        List<User> result = usersWithCurrency.stream()
+                .filter(user -> {
+                    try {
+                        long count = transactionServiceClient.getCompletedTransactionCount(user.getId());
+                        return count >= minTransactions;
+                    } catch (Exception e) {
+                        logger.warn("Failed to get completed transaction count for user {}: {}", user.getId(), e.getMessage());
+                        return false;
+                    }
+                })
+                .collect(Collectors.toList());
+
         redisCacheService.set(cacheKey, result, 10);
         return result;
     }
@@ -317,6 +363,17 @@ public class UserService {
 
         redisCacheService.set(cacheKey, result, 5);
         return result;
+    }
+    public List<UserDTO> getUsersByIds(List<Long> ids) {
+        if (ids.size() > 100) {
+            throw new ResponseStatusException(HttpStatus.valueOf(414), "Too many IDs, max 100");
+        }
+        if (ids.isEmpty()) {
+            return List.of();
+        }
+        return userRepository.findAllByIds(ids).stream()
+                .map(user -> new UserDTO(user.getId(), user.getName(), user.getEmail(), user.getRole(), user.getStatus(), user.getPreferences()))
+                .collect(Collectors.toList());
     }
 
 }

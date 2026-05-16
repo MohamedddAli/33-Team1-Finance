@@ -1,5 +1,7 @@
 package com.team33.financetracker.account.service;
-
+import com.team33.financetracker.account.messaging.AccountEventPublisher;
+import com.team33.financetracker.account.exception.RemoteResourceNotFoundException;
+import feign.FeignException;
 import co.elastic.clients.elasticsearch._types.query_dsl.Query;
 import com.team33.financetracker.account.client.TransactionServiceClient;
 import com.team33.financetracker.account.client.dto.AccountTransactionSummaryDTO;
@@ -48,8 +50,11 @@ import java.util.stream.Collectors;
 import com.team33.financetracker.account.client.UserServiceClient;
 import com.team33.financetracker.account.client.dto.UserDTO;
 
+
 @Service
 public class AccountService {
+    @Autowired
+    private AccountEventPublisher accountEventPublisher;
 
     @Autowired
     private AccountRepository accountRepository;
@@ -211,15 +216,37 @@ public class AccountService {
                         "Account not found with id: " + accountId));
 
         if ("FROZEN".equalsIgnoreCase(requestedStatus)) {
-            Long pendingCount = accountRepository.countPendingTransactions(accountId);
-            if (pendingCount != null && pendingCount > 0) {
+            int pendingCount;
+            try {
+                pendingCount = transactionServiceClient.getPendingTransactionCount(accountId);
+            } catch (RemoteResourceNotFoundException e) {
+                throw new ResponseStatusException(HttpStatus.NOT_FOUND,
+                        "Account not found in transaction-service: " + accountId);
+            } catch (FeignException.Unauthorized e) {
+                throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,
+                        "Authentication failed when calling transaction-service", e);
+            } catch (FeignException e) {
+                throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,
+                        "transaction-service error: " + e.status() + " " + e.getMessage(), e);
+            }
+
+            if (pendingCount > 0) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                        "Cannot freeze account: there are " + pendingCount + " pending transaction(s).");
+                        "Account has pending transactions");
             }
         }
 
-        account.setStatus(AccountStatus.valueOf(requestedStatus.toUpperCase()));
+        String oldStatus = account.getStatus().name();
+        String newStatus = requestedStatus.toUpperCase();
+
+        account.setStatus(AccountStatus.valueOf(newStatus));
         accountRepository.save(account);
+
+        accountEventPublisher.publishStatusChanged(
+                account.getId(),
+                account.getUserId(),
+                oldStatus,
+                newStatus);
     }
 
     // S2-F5: Filter by Detail Field
@@ -271,6 +298,11 @@ public class AccountService {
         account.setRating(newRating);
         account.setTotalRatings(totalRatings + 1);
         accountRepository.save(account);
+
+        accountEventPublisher.publishAccountRated(
+                account.getId(),
+                statementId,
+                newRating);
     }
 
     // S2-F8: Verify Statement

@@ -15,13 +15,7 @@ public interface AccountRepository extends JpaRepository<Account, Long> {
     List<Account> findByStatusAndBalanceBetweenOrderByBalanceDesc(
         AccountStatus status, Double minBalance, Double maxBalance);
 
-    // S2-F4
-    @Query(value = """
-        SELECT COUNT(*) FROM transactions
-        WHERE account_id = :accountId
-          AND status = 'PENDING'
-        """, nativeQuery = true)
-    Long countPendingTransactions(@Param("accountId") Long accountId);
+
 
     // S2-F5
     @Query(value = """

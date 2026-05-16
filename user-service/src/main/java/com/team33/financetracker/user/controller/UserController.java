@@ -15,6 +15,8 @@ import org.springframework.web.bind.annotation.*;
 import com.team33.financetracker.user.dto.RoleChangeRequest;
 import org.springframework.security.core.Authentication;
 import com.team33.financetracker.user.dto.ActivityEventDTO;
+import com.team33.financetracker.user.dto.UserDTO;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -76,7 +78,8 @@ public class UserController {
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
             @RequestParam(defaultValue = "10") int limit) {
         try {
-            return ResponseEntity.ok(userService.getTopSavers(startDate.atStartOfDay(), endDate.atTime(23, 59, 59), limit));
+            return ResponseEntity.ok(userService.getTopSavers(
+                    startDate.toString(), endDate.toString(), limit));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().build();
         }
@@ -134,4 +137,13 @@ public class UserController {
         Page<ActivityEventDTO> feed = userService.getUserActivityFeed(id, callerUid, callerRole, page, size);
         return ResponseEntity.ok(feed);
     }
+    @GetMapping("/by-ids")
+    public ResponseEntity<List<UserDTO>> getUsersByIds(@RequestParam List<Long> ids) {
+        try {
+            return ResponseEntity.ok(userService.getUsersByIds(ids));
+        } catch (ResponseStatusException e) {
+            return ResponseEntity.status(e.getStatusCode()).build();
+        }
+    }
+
 }

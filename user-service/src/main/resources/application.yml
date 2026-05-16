@@ -7,6 +7,20 @@ spring:
     username: postgres
     password: postgres
 
+  rabbitmq:
+    host: rabbitmq
+    port: 5672
+    username: guest
+    password: guest
+    listener:
+      simple:
+        acknowledge-mode: auto
+        retry:
+          enabled: true
+          initial-interval: 1000ms
+          max-attempts: 3
+          multiplier: 2.0
+
   jpa:
     hibernate:
       ddl-auto: update
@@ -27,3 +41,10 @@ jwt:
 
 server:
   port: 8080
+
+feign:
+  transaction-service:
+    url: http://transaction-service:8080
+  budget-service:
+    url: http://budget-service:8080
+

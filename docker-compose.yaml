@@ -8,8 +8,19 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://user-postgres:5432/financedb-users
       SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: postgres
+      SPRING_DATA_MONGODB_URI: mongodb://root:rootpass@mongo:27017/financemongo?authSource=admin
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: 6379
+      SPRING_DATA_REDIS_PASSWORD: redispass
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_PORT: 5672
+      SPRING_RABBITMQ_USERNAME: guest
+      SPRING_RABBITMQ_PASSWORD: guest
     depends_on:
       - user-postgres
+      - mongo
+      - redis
+      - rabbitmq
 
   account-service:
     build: ./account-service
@@ -19,8 +30,17 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://account-postgres:5432/financedb-accounts
       SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: postgres
+      SPRING_DATA_MONGODB_URI: mongodb://root:rootpass@mongo:27017/financemongo?authSource=admin
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: 6379
+      SPRING_DATA_REDIS_PASSWORD: redispass
+      SPRING_ELASTICSEARCH_URIS: http://elasticsearch:9200
+      TRANSACTION_SERVICE_URL: http://transaction-service:8080
     depends_on:
       - account-postgres
+      - mongo
+      - redis
+      - elasticsearch
 
   transaction-service:
     build: ./transaction-service
@@ -30,8 +50,27 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://transaction-postgres:5432/financedb-transactions
       SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: postgres
+      SPRING_DATA_MONGODB_URI: mongodb://root:rootpass@mongo:27017/financemongo?authSource=admin
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: 6379
+      SPRING_DATA_REDIS_PASSWORD: redispass
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_PORT: 5672
+      SPRING_RABBITMQ_USERNAME: guest
+      SPRING_RABBITMQ_PASSWORD: guest
+      SPRING_NEO4J_URI: bolt://neo4j:7687
+      SPRING_NEO4J_AUTHENTICATION_USERNAME: neo4j
+      SPRING_NEO4J_AUTHENTICATION_PASSWORD: neo4jpass
+      USER_SERVICE_URL: http://user-service:8080
+      ACCOUNT_SERVICE_URL: http://account-service:8080
     depends_on:
       - transaction-postgres
+      - mongo
+      - redis
+      - rabbitmq
+      - neo4j
+      - user-service
+      - account-service
 
   budget-service:
     build: ./budget-service
@@ -41,8 +80,24 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://budget-postgres:5432/financedb-budgets
       SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: postgres
+      SPRING_DATA_MONGODB_URI: mongodb://root:rootpass@mongo:27017/financemongo?authSource=admin
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: 6379
+      SPRING_DATA_REDIS_PASSWORD: redispass
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_PORT: 5672
+      SPRING_RABBITMQ_USERNAME: guest
+      SPRING_RABBITMQ_PASSWORD: guest
+      SPRING_CASSANDRA_CONTACT_POINTS: cassandra
+      SPRING_CASSANDRA_PORT: 9042
+      SPRING_CASSANDRA_LOCAL_DATACENTER: datacenter1
+      SPRING_CASSANDRA_KEYSPACE_NAME: financeks
     depends_on:
       - budget-postgres
+      - mongo
+      - redis
+      - rabbitmq
+      - cassandra
 
   reporting-service:
     build: ./reporting-service
@@ -52,8 +107,44 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://reporting-postgres:5432/financedb-reporting
       SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: postgres
+
+      SPRING_DATA_MONGODB_URI: mongodb://root:rootpass@mongo:27017/financemongo?authSource=admin
+
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: 6379
+      SPRING_DATA_REDIS_PASSWORD: redispass
+
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_PORT: 5672
+      SPRING_RABBITMQ_USERNAME: guest
+      SPRING_RABBITMQ_PASSWORD: guest
+
+      USER_SERVICE_URL: http://user-service:8080
+      ACCOUNT_SERVICE_URL: http://account-service:8080
+      TRANSACTION_SERVICE_URL: http://transaction-service:8080
+      BUDGET_SERVICE_URL: http://budget-service:8080
     depends_on:
       - reporting-postgres
+      - mongo
+      - redis
+      - rabbitmq
+      - user-service
+      - account-service
+      - transaction-service
+      - budget-service
+
+  api-gateway:
+    build: ./api-gateway
+    ports:
+      - "30080:8080"
+    environment:
+      JWT_SECRET: WL2GIPbAK8ifui7qP5q+reFVrYXFt2Z3O6FQbOZfzzE=
+    depends_on:
+      - user-service
+      - account-service
+      - transaction-service
+      - budget-service
+      - reporting-service
 
   # PostgreSQL Services (Separate relational databases per service)
   user-postgres:
@@ -116,8 +207,7 @@ services:
     volumes:
       - reporting-pgdata:/var/lib/postgresql/data
 
-
-    # MongoDB Service (Activity logs, event history, analytics)
+  # MongoDB Service (Activity logs, event history, analytics)
   mongo:
     image: mongo:latest
     container_name: finance-mongo
@@ -134,7 +224,6 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
-    # Default memory for MongoDB is often well-behaved, no explicit limits needed unless hitting issues.
 
   # Redis Service (Caching layer)
   redis:
@@ -148,7 +237,22 @@ services:
       interval: 5s
       timeout: 5s
       retries: 5
-    # Memory limits applied via command line argument, as per spec.
+
+  # RabbitMQ Service (Event-driven communication)
+  rabbitmq:
+    image: rabbitmq:3-management
+    container_name: finance-rabbitmq
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    environment:
+      RABBITMQ_DEFAULT_USER: guest
+      RABBITMQ_DEFAULT_PASS: guest
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
 
   # Elasticsearch Service (Full-text search)
   elasticsearch:
@@ -157,7 +261,7 @@ services:
     environment:
       discovery.type: single-node
       xpack.security.enabled: false
-      ES_JAVA_OPTS: "-Xms512m -Xmx512m" # Memory limits as per spec
+      ES_JAVA_OPTS: "-Xms512m -Xmx512m"
     ports:
       - "9200:9200"
     volumes:
@@ -167,8 +271,7 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
-      start_period: 30s # Give Elasticsearch more time to start up
-    # Memory limits applied via ES_JAVA_OPTS environment variable.
+      start_period: 30s
 
   # Neo4j Service (Category-recommendation graph)
   neo4j:
@@ -176,11 +279,11 @@ services:
     container_name: finance-neo4j
     environment:
       NEO4J_AUTH: neo4j/neo4jpass
-      NEO4J_server_memory_heap_max__size: 512m # Memory limits as per spec
-      NEO4J_server_memory_heap_initial__size: 256m # Memory limits as per spec
+      NEO4J_server_memory_heap_max__size: 512m
+      NEO4J_server_memory_heap_initial__size: 256m
     ports:
-      - "7474:7474" # Browser UI
-      - "7687:7687" # Bolt connector
+      - "7474:7474"
+      - "7687:7687"
     volumes:
       - neo4j-data:/data
     healthcheck:
@@ -188,8 +291,7 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
-      start_period: 30s # Give Neo4j more time to start up
-    # Memory limits applied via NEO4J_server_memory_heap_max__size and NEO4J_server_memory_heap_initial__size environment variables.
+      start_period: 30s
 
   # Cassandra Service (Time-series budget-usage snapshots)
   cassandra:
@@ -199,8 +301,8 @@ services:
       CASSANDRA_CLUSTER_NAME: financecluster
       CASSANDRA_DC: datacenter1
       CASSANDRA_KEYSPACE: financeks
-      MAX_HEAP_SIZE: 512M # Memory limits as per spec
-      HEAP_NEWSIZE: 128M # Memory limits as per spec
+      MAX_HEAP_SIZE: 512M
+      HEAP_NEWSIZE: 128M
     ports:
       - "9042:9042"
     volumes:
@@ -210,9 +312,7 @@ services:
       interval: 15s
       timeout: 10s
       retries: 10
-      start_period: 60s # Give Cassandra more time to start up
-    # Memory limits applied via MAX_HEAP_SIZE and HEAP_NEWSIZE environment variables.
-
+      start_period: 60s
 
 volumes:
   user-pgdata:

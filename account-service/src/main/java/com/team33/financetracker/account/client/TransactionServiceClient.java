@@ -16,4 +16,7 @@ public interface TransactionServiceClient {
             @RequestParam(required = false) String startDate,
             @RequestParam(required = false) String endDate
     ) throws RemoteResourceNotFoundException;
+    @GetMapping("/api/transactions/account/{accountId}/pending-count")
+    int getPendingTransactionCount(@PathVariable Long accountId)
+            throws RemoteResourceNotFoundException;
 }
