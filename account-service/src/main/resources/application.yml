@@ -7,6 +7,11 @@ spring:
     username: postgres
     password: postgres
 
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USER:guest}
+    password: ${RABBITMQ_PASS:guest}
   jpa:
     hibernate:
       ddl-auto: update
@@ -44,3 +49,4 @@ feign:
     url: ${TRANSACTION_SERVICE_URL:http://localhost:8082}
   user-service:
     url: ${USER_SERVICE_URL:http://localhost:8080}
+
