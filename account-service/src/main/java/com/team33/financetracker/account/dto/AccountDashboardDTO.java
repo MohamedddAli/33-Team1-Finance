@@ -2,29 +2,35 @@ package com.team33.financetracker.account.dto;
 
 public class AccountDashboardDTO {
 
-    private Long accountId;
-    private String accountName;
-    private Long totalOrders;
-    private Double totalRevenue;
+    private Long totalTransactions;
+    private Double totalIncome;
+    private Double totalExpenses;
+    private Double netChange;
+    private Long activeStatementsCount;
 
     public AccountDashboardDTO() {}
 
-    public AccountDashboardDTO(Long accountId, String accountName, Long totalOrders, Double totalRevenue) {
-        this.accountId = accountId;
-        this.accountName = accountName;
-        this.totalOrders = totalOrders;
-        this.totalRevenue = totalRevenue;
+    public AccountDashboardDTO(Long totalTransactions, Double totalIncome, Double totalExpenses,
+                               Double netChange, Long activeStatementsCount) {
+        this.totalTransactions = totalTransactions;
+        this.totalIncome = totalIncome;
+        this.totalExpenses = totalExpenses;
+        this.netChange = netChange;
+        this.activeStatementsCount = activeStatementsCount;
     }
 
-    public Long getAccountId() { return accountId; }
-    public void setAccountId(Long accountId) { this.accountId = accountId; }
+    public Long getTotalTransactions() { return totalTransactions; }
+    public void setTotalTransactions(Long totalTransactions) { this.totalTransactions = totalTransactions; }
 
-    public String getAccountName() { return accountName; }
-    public void setAccountName(String accountName) { this.accountName = accountName; }
+    public Double getTotalIncome() { return totalIncome; }
+    public void setTotalIncome(Double totalIncome) { this.totalIncome = totalIncome; }
 
-    public Long getTotalOrders() { return totalOrders; }
-    public void setTotalOrders(Long totalOrders) { this.totalOrders = totalOrders; }
+    public Double getTotalExpenses() { return totalExpenses; }
+    public void setTotalExpenses(Double totalExpenses) { this.totalExpenses = totalExpenses; }
 
-    public Double getTotalRevenue() { return totalRevenue; }
-    public void setTotalRevenue(Double totalRevenue) { this.totalRevenue = totalRevenue; }
+    public Double getNetChange() { return netChange; }
+    public void setNetChange(Double netChange) { this.netChange = netChange; }
+
+    public Long getActiveStatementsCount() { return activeStatementsCount; }
+    public void setActiveStatementsCount(Long activeStatementsCount) { this.activeStatementsCount = activeStatementsCount; }
 }

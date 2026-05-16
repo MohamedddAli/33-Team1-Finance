@@ -1,11 +1,26 @@
 package com.team33.financetracker.account.service;
 
 import co.elastic.clients.elasticsearch._types.query_dsl.Query;
+import com.team33.financetracker.account.client.TransactionServiceClient;
+import com.team33.financetracker.account.client.dto.AccountTransactionSummaryDTO;
+import com.team33.financetracker.account.dto.AccountBalanceSummaryDTO;
 import com.team33.financetracker.account.dto.AccountDashboardDTO;
 import com.team33.financetracker.account.dto.AccountStatementAlertDTO;
 import com.team33.financetracker.account.dto.AccountSummaryDTO;
+import com.team33.financetracker.account.dto.AccountsExistDTO;
+import com.team33.financetracker.account.dto.OwnerDTO;
 import com.team33.financetracker.account.dto.TopAccountDTO;
+import com.team33.financetracker.account.exception.RemoteResourceNotFoundException;
+import feign.FeignException;
 import com.team33.financetracker.account.model.Account;
+import com.team33.financetracker.account.patterns.singleton.JwtConfigurationManager;
+import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.io.Decoders;
+import io.jsonwebtoken.security.Keys;
+import jakarta.servlet.http.HttpServletRequest;
+import javax.crypto.SecretKey;
+import java.nio.charset.StandardCharsets;
 import com.team33.financetracker.account.model.AccountDocument;
 import com.team33.financetracker.account.model.AccountStatement;
 import com.team33.financetracker.account.model.AccountStatus;
@@ -54,6 +69,13 @@ public class AccountService {
 
     @Autowired
     private List<AccountObserver> observers;
+
+    private final TransactionServiceClient transactionServiceClient;
+
+    @Autowired
+    public AccountService(TransactionServiceClient transactionServiceClient) {
+        this.transactionServiceClient = transactionServiceClient;
+    }
 
     private void notifyObservers(String action, Long id) {
         for (AccountObserver observer : observers) {
@@ -117,21 +139,62 @@ public class AccountService {
         return updated;
     }
 
+    // S2-F3 lookup: owner
+    public OwnerDTO getAccountOwner(Long id) {
+        Account account = accountRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+                        "Account not found with id: " + id));
+        return new OwnerDTO(account.getUserId());
+    }
+
+    // S2-F3 lookup: exists
+    public AccountsExistDTO accountsExist(List<Long> ids) {
+        List<Account> found = accountRepository.findAllById(ids);
+        return new AccountsExistDTO(found.size() == ids.size());
+    }
+
+    // S2-F3 lookup: balance summary
+    public AccountBalanceSummaryDTO getBalanceSummary(Long userId) {
+        List<Account> active = accountRepository.findActiveAccountsByUserId(userId);
+        long count = active.size();
+        double total = active.stream()
+                .mapToDouble(a -> a.getBalance() != null ? a.getBalance() : 0.0)
+                .sum();
+        Map<String, Double> breakdown = active.stream()
+                .collect(Collectors.groupingBy(
+                        Account::getCurrency,
+                        Collectors.summingDouble(a -> a.getBalance() != null ? a.getBalance() : 0.0)
+                ));
+        return new AccountBalanceSummaryDTO(count, total, breakdown);
+    }
+
     // S2-F3: Transaction Summary
-    public AccountSummaryDTO getTransactionSummary(Long accountId, LocalDate startDate, LocalDate endDate) {
+    public AccountSummaryDTO getTransactionSummary(Long accountId, String startDate, String endDate) {
         Account account = accountRepository.findById(accountId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
                         "Account not found with id: " + accountId));
 
-        Object[] row = accountRepository.getTransactionSummary(accountId, startDate, endDate);
+        if (startDate == null || endDate == null) {
+            return new AccountSummaryDTO(account.getId(), account.getName(), 0.0, 0.0, 0.0, 0L);
+        }
 
-        double totalDeposits    = row[0] != null ? ((Number) row[0]).doubleValue() : 0.0;
-        double totalWithdrawals = row[1] != null ? ((Number) row[1]).doubleValue() : 0.0;
-        long transactionCount   = row[2] != null ? ((Number) row[2]).longValue()   : 0L;
-        double netChange = totalDeposits - totalWithdrawals;
-
-        return new AccountSummaryDTO(account.getId(), account.getName(),
-                totalDeposits, totalWithdrawals, netChange, transactionCount);
+        // RemoteResourceNotFoundException caught here so the controller stays Pattern A (no try-catch)
+        try {
+            AccountTransactionSummaryDTO remote =
+                    transactionServiceClient.getAccountTransactionSummary(accountId, startDate, endDate);
+            return new AccountSummaryDTO(account.getId(), account.getName(),
+                    remote.getTotalDeposits(), remote.getTotalWithdrawals(),
+                    remote.getNetChange(), remote.getTransactionCount());
+        } catch (RemoteResourceNotFoundException e) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND,
+                    "Transaction data not found for account: " + accountId);
+        } catch (FeignException.Unauthorized e) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,
+                    "Authentication failed when calling transaction-service", e);
+        } catch (FeignException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,
+                    "transaction-service error: " + e.status() + " " + e.getMessage(), e);
+        }
     }
 
     // S2-F4: Freeze Account
@@ -329,19 +392,80 @@ public class AccountService {
     }
 
     // S2-F12: Per-Account Dashboard
-    public AccountDashboardDTO getAccountDashboard(Long id) {
+    public AccountDashboardDTO getAccountDashboard(Long id, HttpServletRequest request) {
+        // Step A: verify account exists locally
         Account account = accountRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
                         "Account not found with id: " + id));
 
-        List<Object[]> rows = accountRepository.getAccountDashboardStats(id);
-        Object[] row = rows.isEmpty() ? new Object[]{0L, 0.0} : rows.get(0);
-        long totalOrders    = row[0] != null ? ((Number) row[0]).longValue()   : 0L;
-        double totalRevenue = row[1] != null ? ((Number) row[1]).doubleValue() : 0.0;
+        // Step B: JWT ownership check (owner OR admin)
+        assertCanViewDashboard(account, request);
 
-        accountEventRepository.save(new AccountEvent("DASHBOARD_ACCESS", id));
+        // Step C: Feign — null dates = all-time aggregation
+        AccountTransactionSummaryDTO txSummary;
+        try {
+            txSummary = transactionServiceClient.getAccountTransactionSummary(id, null, null);
+            } catch (RemoteResourceNotFoundException e) {
+                throw new ResponseStatusException(HttpStatus.NOT_FOUND,
+                "Transaction data not found for account: " + id);
+            } catch (FeignException.Unauthorized e) {
+                throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,
+                "Authentication failed when calling transaction-service", e);
+        } catch (FeignException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,
+            "transaction-service error: " + e.status() + " " + e.getMessage(), e);
+        }
 
-        return new AccountDashboardDTO(account.getId(), account.getName(), totalOrders, totalRevenue);
+        // Step D: local statement count
+        long statementsCount = accountStatementRepository.countByAccountId(id);
+
+        // Step E: audit log
+        accountEventRepository.save(new AccountEvent("DASHBOARD_VIEWED", id));
+
+        // Step F: build response
+        return new AccountDashboardDTO(
+                txSummary.getTransactionCount(),
+                txSummary.getTotalDeposits(),
+                txSummary.getTotalWithdrawals(),
+                txSummary.getNetChange(),
+                statementsCount);
+    }
+
+    private void assertCanViewDashboard(Account account, HttpServletRequest request) {
+        String authHeader = request.getHeader("Authorization");
+        String token = (authHeader != null && authHeader.startsWith("Bearer "))
+                ? authHeader.substring(7) : null;
+        if (token == null) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Not authorized to view this dashboard");
+        }
+        try {
+            String secret = JwtConfigurationManager.getInstance().getSecret();
+            byte[] keyBytes;
+            try {
+                keyBytes = Decoders.BASE64.decode(secret);
+            } catch (IllegalArgumentException e) {
+                keyBytes = secret.getBytes(StandardCharsets.UTF_8);
+            }
+            SecretKey key = Keys.hmacShaKeyFor(keyBytes);
+            Claims claims = Jwts.parserBuilder()
+                    .setSigningKey(key)
+                    .build()
+                    .parseClaimsJws(token)
+                    .getBody();
+            Object uidObj = claims.get("uid");
+            Long uid = uidObj instanceof Number ? ((Number) uidObj).longValue() : null;
+            String role = (String) claims.get("role");
+            if (!account.getUserId().equals(uid) && !"ADMIN".equals(role)) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                        "Not authorized to view this dashboard");
+            }
+        } catch (ResponseStatusException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Not authorized to view this dashboard");
+        }
     }
 
     // General dashboard (kept for backwards compatibility)

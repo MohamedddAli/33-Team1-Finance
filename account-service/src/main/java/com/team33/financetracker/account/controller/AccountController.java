@@ -1,20 +1,22 @@
 package com.team33.financetracker.account.controller;
 
+import com.team33.financetracker.account.dto.AccountBalanceSummaryDTO;
 import com.team33.financetracker.account.dto.AccountDashboardDTO;
 import com.team33.financetracker.account.dto.AccountStatementAlertDTO;
 import com.team33.financetracker.account.dto.AccountSummaryDTO;
+import com.team33.financetracker.account.dto.AccountsExistDTO;
 import com.team33.financetracker.account.dto.FreezeAccountRequest;
+import com.team33.financetracker.account.dto.OwnerDTO;
 import com.team33.financetracker.account.dto.RateAccountRequest;
 import com.team33.financetracker.account.dto.VerifyStatementRequest;
 import com.team33.financetracker.account.model.Account;
 import com.team33.financetracker.account.model.AccountDocument;
 import com.team33.financetracker.account.model.AccountStatus;
 import com.team33.financetracker.account.service.AccountService;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 
@@ -70,13 +72,30 @@ public class AccountController {
         return ResponseEntity.ok(accountService.updateAccountDetails(id, newDetails));
     }
 
+    // ── S2-F3 lookups ─────────────────────────────────────────────────────────
+
+    @GetMapping("/{id}/owner")
+    public ResponseEntity<OwnerDTO> getAccountOwner(@PathVariable Long id) {
+        return ResponseEntity.ok(accountService.getAccountOwner(id));
+    }
+
+    @GetMapping("/exists")
+    public ResponseEntity<AccountsExistDTO> accountsExist(@RequestParam List<Long> ids) {
+        return ResponseEntity.ok(accountService.accountsExist(ids));
+    }
+
+    @GetMapping("/user/{userId}/balance-summary")
+    public ResponseEntity<AccountBalanceSummaryDTO> getBalanceSummary(@PathVariable Long userId) {
+        return ResponseEntity.ok(accountService.getBalanceSummary(userId));
+    }
+
     // ── S2-F3: Transaction Summary ────────────────────────────────────────────
 
     @GetMapping("/{id}/summary")
     public ResponseEntity<AccountSummaryDTO> getTransactionSummary(
             @PathVariable Long id,
-            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
-            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate) {
+            @RequestParam(required = false) String startDate,
+            @RequestParam(required = false) String endDate) {
         return ResponseEntity.ok(accountService.getTransactionSummary(id, startDate, endDate));
     }
 
@@ -170,9 +189,9 @@ public class AccountController {
     // ── S2-F12: Per-Account Dashboard ────────────────────────────────────────
 
     @GetMapping("/{id}/dashboard")
-    public ResponseEntity<?> getAccountDashboard(@PathVariable Long id) {
+    public ResponseEntity<?> getAccountDashboard(@PathVariable Long id, HttpServletRequest request) {
         try {
-            return ResponseEntity.ok(accountService.getAccountDashboard(id));
+            return ResponseEntity.ok(accountService.getAccountDashboard(id, request));
         } catch (Exception e) {
             int status = e instanceof org.springframework.web.server.ResponseStatusException rse
                     ? rse.getStatusCode().value()
