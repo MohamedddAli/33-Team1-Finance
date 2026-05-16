@@ -12,10 +12,15 @@ services:
       SPRING_DATA_REDIS_HOST: redis
       SPRING_DATA_REDIS_PORT: 6379
       SPRING_DATA_REDIS_PASSWORD: redispass
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_PORT: 5672
+      SPRING_RABBITMQ_USERNAME: guest
+      SPRING_RABBITMQ_PASSWORD: guest
     depends_on:
       - user-postgres
       - mongo
       - redis
+      - rabbitmq
 
   account-service:
     build: ./account-service
@@ -57,12 +62,15 @@ services:
       SPRING_NEO4J_AUTHENTICATION_USERNAME: neo4j
       SPRING_NEO4J_AUTHENTICATION_PASSWORD: neo4jpass
       USER_SERVICE_URL: http://user-service:8080
+      ACCOUNT_SERVICE_URL: http://account-service:8080
     depends_on:
       - transaction-postgres
       - mongo
       - redis
       - rabbitmq
       - neo4j
+      - user-service
+      - account-service
 
   budget-service:
     build: ./budget-service
@@ -76,6 +84,10 @@ services:
       SPRING_DATA_REDIS_HOST: redis
       SPRING_DATA_REDIS_PORT: 6379
       SPRING_DATA_REDIS_PASSWORD: redispass
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_PORT: 5672
+      SPRING_RABBITMQ_USERNAME: guest
+      SPRING_RABBITMQ_PASSWORD: guest
       SPRING_CASSANDRA_CONTACT_POINTS: cassandra
       SPRING_CASSANDRA_PORT: 9042
       SPRING_CASSANDRA_LOCAL_DATACENTER: datacenter1
@@ -84,6 +96,7 @@ services:
       - budget-postgres
       - mongo
       - redis
+      - rabbitmq
       - cassandra
 
   reporting-service:
@@ -119,6 +132,19 @@ services:
       - account-service
       - transaction-service
       - budget-service
+
+  api-gateway:
+    build: ./api-gateway
+    ports:
+      - "30080:8080"
+    environment:
+      JWT_SECRET: WL2GIPbAK8ifui7qP5q+reFVrYXFt2Z3O6FQbOZfzzE=
+    depends_on:
+      - user-service
+      - account-service
+      - transaction-service
+      - budget-service
+      - reporting-service
 
   # PostgreSQL Services (Separate relational databases per service)
   user-postgres:
@@ -214,11 +240,14 @@ services:
 
   # RabbitMQ Service (Event-driven communication)
   rabbitmq:
-    image: rabbitmq:4.2-management
+    image: rabbitmq:3-management
     container_name: finance-rabbitmq
     ports:
       - "5672:5672"
       - "15672:15672"
+    environment:
+      RABBITMQ_DEFAULT_USER: guest
+      RABBITMQ_DEFAULT_PASS: guest
     healthcheck:
       test: ["CMD", "rabbitmq-diagnostics", "ping"]
       interval: 10s
