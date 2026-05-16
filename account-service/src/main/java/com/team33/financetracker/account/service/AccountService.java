@@ -293,6 +293,11 @@ public class AccountService {
         account.setRating(newRating);
         account.setTotalRatings(totalRatings + 1);
         accountRepository.save(account);
+
+        accountEventPublisher.publishAccountRated(
+                account.getId(),
+                statementId,
+                newRating);
     }
 
     // S2-F8: Verify Statement
