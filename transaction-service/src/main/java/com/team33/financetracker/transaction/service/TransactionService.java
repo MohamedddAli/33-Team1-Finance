@@ -1,9 +1,12 @@
 package com.team33.financetracker.transaction.service;
 
 import com.team33.financetracker.transaction.client.AccountServiceClient;
+import com.team33.financetracker.transaction.client.BudgetServiceClient;
 import com.team33.financetracker.transaction.client.UserServiceClient;
+import com.team33.financetracker.transaction.dto.AccountDTO;
 import com.team33.financetracker.transaction.dto.AccountsExistDTO;
 import com.team33.financetracker.transaction.config.RabbitMQConfig;
+import com.team33.financetracker.transaction.events.TransactionCompletedEvent;
 import com.team33.financetracker.transaction.dto.SplitDetailsDTO;
 import com.team33.financetracker.transaction.dto.AccountTransactionSummaryDTO;
 import com.team33.financetracker.transaction.dto.NetIncomeDTO;
@@ -51,17 +54,20 @@ public class TransactionService {
     private final List<TransactionObserver> observers;
     private final UserServiceClient userServiceClient;
     private final AccountServiceClient accountServiceClient;
+    private final BudgetServiceClient budgetServiceClient;
     private final RabbitMQEventPublisher rabbitMQEventPublisher;
 
     public TransactionService(TransactionRepository transactionRepository,
                               List<TransactionObserver> observers,
                               UserServiceClient userServiceClient,
                               AccountServiceClient accountServiceClient,
+                              BudgetServiceClient budgetServiceClient,
                               RabbitMQEventPublisher rabbitMQEventPublisher) {
         this.transactionRepository = transactionRepository;
         this.observers = observers;
         this.userServiceClient = userServiceClient;
         this.accountServiceClient = accountServiceClient;
+        this.budgetServiceClient = budgetServiceClient;
         this.rabbitMQEventPublisher = rabbitMQEventPublisher;
     }
 
@@ -409,17 +415,71 @@ public class TransactionService {
                     "Only APPROVED transactions can be completed");
         }
 
-        transaction.setStatus(TransactionStatus.COMPLETED);
-        transaction.setCompletedAt(LocalDateTime.now());
+        // ── S3-F4 saga pre-checks (spec §8.3) ────────────────────────────────
+        // All three Feign calls must pass before publishing transaction.completed.
+        // user-service and account-service failures are blocking; a missing
+        // ACTIVE budget for this category is acceptable (saga proceeds, S4 no-ops).
 
-        transactionRepository.addAmountToMatchingBudget(
-                transaction.getUserId(),
-                transaction.getCategory().name(),
-                transaction.getAmount(),
-                transaction.getTransactionDate().toLocalDate()
-        );
+        UserDTO user;
+        try {
+            user = userServiceClient.getUser(transaction.getUserId());
+        } catch (FeignException.NotFound e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "User not found");
+        } catch (FeignException e) {
+            log.warn("user-service unavailable during complete-pre-check for user {}: {}",
+                    transaction.getUserId(), e.getMessage());
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                    "User service temporarily unavailable");
+        }
+        if (!"ACTIVE".equals(user.status())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "User is not active");
+        }
 
-        return transactionRepository.save(transaction);
+        AccountDTO account;
+        try {
+            account = accountServiceClient.getAccount(transaction.getAccountId());
+        } catch (FeignException.NotFound e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Account not found");
+        } catch (FeignException e) {
+            log.warn("account-service unavailable during complete-pre-check for account {}: {}",
+                    transaction.getAccountId(), e.getMessage());
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                    "Account service temporarily unavailable");
+        }
+        if (!"ACTIVE".equals(account.status())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Account is not active");
+        }
+
+        try {
+            budgetServiceClient.getActiveBudget(
+                    transaction.getUserId(), transaction.getCategory().name());
+        } catch (FeignException.NotFound e) {
+            log.debug("No active budget for user {} category {} — saga proceeds without budget increment",
+                    transaction.getUserId(), transaction.getCategory());
+        } catch (FeignException e) {
+            log.warn("budget-service unavailable during complete-pre-check: {}", e.getMessage());
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                    "Budget service temporarily unavailable");
+        }
+
+        // Pre-checks passed — enter the saga.
+        transaction.setStatus(TransactionStatus.COMPLETING);
+        Transaction saved = transactionRepository.save(transaction);
+
+        LocalDateTime completedAt = LocalDateTime.now();
+        rabbitMQEventPublisher.publish(
+                RabbitMQConfig.TRANSACTION_EVENTS_EXCHANGE,
+                "transaction.completed",
+                new TransactionCompletedEvent(
+                        saved.getId(),
+                        saved.getUserId(),
+                        saved.getAccountId(),
+                        saved.getCategory().name(),
+                        saved.getType().name(),
+                        saved.getAmount(),
+                        completedAt));
+
+        return saved;
     }
 
     public List<Object[]> getUserDetailsByTransactionId(Long transactionId) {
