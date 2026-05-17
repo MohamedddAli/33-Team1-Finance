@@ -1,43 +1,76 @@
 package com.team33.financetracker.account.messaging;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.team33.financetracker.account.config.RabbitMQConfig;
 import com.team33.financetracker.account.messaging.dto.TransactionEventDTO;
 import com.team33.financetracker.account.model.Account;
 import com.team33.financetracker.account.repository.AccountRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.amqp.core.Message;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.io.IOException;
 import java.util.Set;
 
+/**
+ * Consumes transaction-domain events for account-side balance maintenance.
+ * Dispatches on the received routing key — the spec'd saga payloads
+ * (TransactionCompletedEvent §8.3, TransactionVoidedEvent §8.4) do not
+ * carry a {@code status} field, so the previous status-switch produced
+ * a NullPointerException on every saga delivery.
+ *
+ * <p>Bad payloads are logged and ACKed to avoid poison-pill retries.
+ */
 @Component
 public class TransactionEventConsumer {
 
     private static final Logger log = LoggerFactory.getLogger(TransactionEventConsumer.class);
 
-    private final AccountRepository accountRepository;
+    /** previousStatus values that imply the approval-time balance debit was committed. */
+    private static final Set<String> BALANCE_APPLIED_STATUSES = Set.of(
+            "APPROVED", "COMPLETING", "REPORT_PENDING", "REPORT_FAILED", "REPORTED");
 
-    public TransactionEventConsumer(AccountRepository accountRepository) {
+    private final AccountRepository accountRepository;
+    private final ObjectMapper objectMapper;
+
+    public TransactionEventConsumer(AccountRepository accountRepository,
+                                    ObjectMapper objectMapper) {
         this.accountRepository = accountRepository;
+        this.objectMapper = objectMapper;
     }
 
     @RabbitListener(queues = RabbitMQConfig.SAGA_LISTENER_QUEUE)
     @Transactional
-    public void handleTransactionEvent(TransactionEventDTO event) {
-        log.info("Received transaction event: status={}, accountId={}, type={}, amount={}",
-                event.getStatus(), event.getAccountId(), event.getType(), event.getAmount());
+    public void handleTransactionEvent(Message message) {
+        String routingKey = message.getMessageProperties().getReceivedRoutingKey();
+        TransactionEventDTO event;
+        try {
+            event = objectMapper.readValue(message.getBody(), TransactionEventDTO.class);
+        } catch (IOException e) {
+            // Malformed payload — ACK to drop, no point retrying.
+            log.warn("Failed to parse {} payload — dropping. {}", routingKey, e.getMessage());
+            return;
+        }
 
-        switch (event.getStatus()) {
-            case "APPROVED" -> handleApproved(event);
-            case "COMPLETED" -> handleCompleted(event);
-            case "VOIDED" -> handleVoided(event);
-            default -> log.warn("Unknown transaction event status: {}", event.getStatus());
+        log.info("Received {} for accountId={} type={} amount={}",
+                routingKey, event.getAccountId(), event.getType(), event.getAmount());
+
+        switch (routingKey) {
+            case RabbitMQConfig.TRANSACTION_APPROVED_KEY -> handleApproved(event);
+            case RabbitMQConfig.TRANSACTION_COMPLETED_KEY -> handleCompleted(event);
+            case RabbitMQConfig.TRANSACTION_VOIDED_KEY -> handleVoided(event);
+            default -> log.warn("Unknown transaction event routing key: {}", routingKey);
         }
     }
 
     private void handleApproved(TransactionEventDTO event) {
+        if (event.getAccountId() == null || event.getType() == null || event.getAmount() == null) {
+            log.warn("Skipping APPROVED: missing accountId/type/amount");
+            return;
+        }
         Account account = accountRepository.findById(event.getAccountId())
                 .orElseThrow(() -> new RuntimeException(
                         "Account not found: " + event.getAccountId()));
@@ -76,23 +109,22 @@ public class TransactionEventConsumer {
     }
 
     private void handleCompleted(TransactionEventDTO event) {
-        Account account = accountRepository.findById(event.getAccountId())
-                .orElseThrow(() -> new RuntimeException(
-                        "Account not found: " + event.getAccountId()));
-
         log.info("COMPLETED: transaction={} for account={}",
                 event.getTransactionId(), event.getAccountId());
+        // Balance was already adjusted on APPROVED. Nothing to do on
+        // saga-forward completion.
     }
 
     private void handleVoided(TransactionEventDTO event) {
-        Set<String> balanceAppliedStatuses = Set.of(
-                "APPROVED", "COMPLETING", "REPORT_PENDING", "REPORT_FAILED");
-
+        if (event.getAccountId() == null || event.getType() == null || event.getAmount() == null) {
+            log.warn("Skipping VOIDED: missing accountId/type/amount");
+            return;
+        }
         Account account = accountRepository.findById(event.getAccountId())
                 .orElseThrow(() -> new RuntimeException(
                         "Account not found: " + event.getAccountId()));
 
-        if (balanceAppliedStatuses.contains(event.getPreviousStatus())) {
+        if (BALANCE_APPLIED_STATUSES.contains(event.getPreviousStatus())) {
             switch (event.getType()) {
                 case "INCOME" -> {
                     account.setBalance(account.getBalance() - event.getAmount());

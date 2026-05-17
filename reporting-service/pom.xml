@@ -56,6 +56,14 @@
             <scope>runtime</scope>
         </dependency>
 
+        <!-- Jackson JSR-310 module: required so the saga's Jackson2Json
+             MessageConverter can deserialize the LocalDateTime field on
+             TransactionCompletedEvent's payload. -->
+        <dependency>
+            <groupId>com.fasterxml.jackson.datatype</groupId>
+            <artifactId>jackson-datatype-jsr310</artifactId>
+        </dependency>
+
         <!-- OpenFeign for M3 cross-service communication -->
         <dependency>
             <groupId>org.springframework.cloud</groupId>

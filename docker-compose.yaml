@@ -30,17 +30,38 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://account-postgres:5432/financedb-accounts
       SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: postgres
-      SPRING_DATA_MONGODB_URI: mongodb://root:rootpass@mongo:27017/financemongo?authSource=admin
+      # account-service's application.yml uses spring.data.mongodb.host (not uri),
+      # so the URI env var is ignored. Set the discrete properties so the
+      # Mongo driver targets the docker-compose mongo container rather than
+      # localhost.
+      SPRING_DATA_MONGODB_HOST: mongo
+      SPRING_DATA_MONGODB_PORT: 27017
+      SPRING_DATA_MONGODB_USERNAME: root
+      SPRING_DATA_MONGODB_PASSWORD: rootpass
+      SPRING_DATA_MONGODB_AUTHENTICATION_DATABASE: admin
+      SPRING_DATA_MONGODB_DATABASE: financemongo
       SPRING_DATA_REDIS_HOST: redis
       SPRING_DATA_REDIS_PORT: 6379
       SPRING_DATA_REDIS_PASSWORD: redispass
       SPRING_ELASTICSEARCH_URIS: http://elasticsearch:9200
+      # account-service publishes account.* events but the RabbitMQ host
+      # env var was missing — the default "localhost" loops forever and
+      # spams Connection-refused warnings (and breaks publishes).
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_PORT: 5672
+      SPRING_RABBITMQ_USERNAME: guest
+      SPRING_RABBITMQ_PASSWORD: guest
       TRANSACTION_SERVICE_URL: http://transaction-service:8080
+      USER_SERVICE_URL: http://user-service:8080
     depends_on:
-      - account-postgres
-      - mongo
-      - redis
-      - elasticsearch
+      account-postgres:
+        condition: service_started
+      mongo:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      elasticsearch:
+        condition: service_healthy
 
   transaction-service:
     build: ./transaction-service
@@ -93,11 +114,16 @@ services:
       SPRING_CASSANDRA_LOCAL_DATACENTER: datacenter1
       SPRING_CASSANDRA_KEYSPACE_NAME: financeks
     depends_on:
-      - budget-postgres
-      - mongo
-      - redis
-      - rabbitmq
-      - cassandra
+      budget-postgres:
+        condition: service_started
+      mongo:
+        condition: service_started
+      redis:
+        condition: service_started
+      rabbitmq:
+        condition: service_started
+      cassandra-init:
+        condition: service_completed_successfully
 
   reporting-service:
     build: ./reporting-service
@@ -108,7 +134,16 @@ services:
       SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: postgres
 
+      # Reporting yml uses spring.data.mongodb.uri but the URI env var is
+      # not being honored on this SB4 + spring-data-mongodb combo — supply
+      # discrete properties as well (they take precedence in this build).
       SPRING_DATA_MONGODB_URI: mongodb://root:rootpass@mongo:27017/financemongo?authSource=admin
+      SPRING_DATA_MONGODB_HOST: mongo
+      SPRING_DATA_MONGODB_PORT: 27017
+      SPRING_DATA_MONGODB_USERNAME: root
+      SPRING_DATA_MONGODB_PASSWORD: rootpass
+      SPRING_DATA_MONGODB_AUTHENTICATION_DATABASE: admin
+      SPRING_DATA_MONGODB_DATABASE: financemongo
 
       SPRING_DATA_REDIS_HOST: redis
       SPRING_DATA_REDIS_PORT: 6379
@@ -124,14 +159,22 @@ services:
       TRANSACTION_SERVICE_URL: http://transaction-service:8080
       BUDGET_SERVICE_URL: http://budget-service:8080
     depends_on:
-      - reporting-postgres
-      - mongo
-      - redis
-      - rabbitmq
-      - user-service
-      - account-service
-      - transaction-service
-      - budget-service
+      reporting-postgres:
+        condition: service_started
+      mongo:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      user-service:
+        condition: service_started
+      account-service:
+        condition: service_started
+      transaction-service:
+        condition: service_started
+      budget-service:
+        condition: service_started
 
   api-gateway:
     build: ./api-gateway
@@ -260,7 +303,13 @@ services:
 
   # Elasticsearch Service (Full-text search)
   elasticsearch:
-    image: elasticsearch:8.19.12
+    # Was elasticsearch:8.19.12 — account-service crashes at startup with
+    # "indices.exists: Expecting a response body, but none was sent" because
+    # Spring Boot 4 ships co.elastic.clients 9.2.x and the v9 client uses
+    # response shapes the v8 server can't produce for HEAD requests. Bumped
+    # to 9.x to match the client; xpack.security still disabled so the
+    # connection config doesn't need to change.
+    image: elasticsearch:9.2.6
     container_name: finance-elasticsearch
     environment:
       discovery.type: single-node
@@ -317,6 +366,25 @@ services:
       timeout: 10s
       retries: 10
       start_period: 60s
+
+  # One-shot init container that creates the financeks keyspace once
+  # Cassandra is healthy. The CASSANDRA_KEYSPACE env var on the Cassandra
+  # container above is *not* honoured by the official cassandra image
+  # (it's a no-op there), so budget-service crashes with "Invalid keyspace
+  # financeks" without this step. Idempotent — re-running over an existing
+  # keyspace is a no-op.
+  cassandra-init:
+    image: cassandra:latest
+    container_name: finance-cassandra-init
+    depends_on:
+      cassandra:
+        condition: service_healthy
+    restart: "no"
+    entrypoint:
+      - cqlsh
+      - cassandra
+      - "-e"
+      - "CREATE KEYSPACE IF NOT EXISTS financeks WITH replication = {'class':'SimpleStrategy','replication_factor':1};"
 
 volumes:
   user-pgdata:

@@ -144,7 +144,12 @@
             <dependency>
                 <groupId>org.springframework.cloud</groupId>
                 <artifactId>spring-cloud-dependencies</artifactId>
-                <version>2025.0.0</version>
+                <!-- 2025.0.0 is built against Spring Boot 3 and crashes on
+                     SB4 startup with LifecycleMvcEndpointAutoConfiguration
+                     trying to import the removed WebMvcAutoConfiguration
+                     class. 2025.1.1 matches what the other Feign-using
+                     services on main already use successfully. -->
+                <version>2025.1.1</version>
                 <type>pom</type>
                 <scope>import</scope>
             </dependency>
