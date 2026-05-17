@@ -9,5 +9,3 @@ data:
   SPRING_DATASOURCE_URL: jdbc:postgresql://budget-postgres:5432/financedb-budgets
   SPRING_RABBITMQ_HOST: rabbitmq
   FEIGN_USER_SERVICE_URL: http://user-service:8080
-  LOKI_URL: http://loki.monitoring.svc.cluster.local:3100/loki/api/v1/push
-  APP_ENV: k8s

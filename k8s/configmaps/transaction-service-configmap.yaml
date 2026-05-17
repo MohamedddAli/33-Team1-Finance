@@ -16,5 +16,3 @@ data:
   FEIGN_ACCOUNT_SERVICE_URL: http://account-service:8080
   FEIGN_BUDGET_SERVICE_URL: http://budget-service:8080
   FEIGN_REPORTING_SERVICE_URL: http://reporting-service:8080
-  LOKI_URL: http://loki.monitoring.svc.cluster.local:3100/loki/api/v1/push
-  APP_ENV: k8s

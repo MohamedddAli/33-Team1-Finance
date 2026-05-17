@@ -2,6 +2,7 @@ package com.team33.financetracker.transaction.config;
 
 import org.springframework.amqp.core.Binding;
 import org.springframework.amqp.core.BindingBuilder;
+import org.springframework.amqp.core.DirectExchange;
 import org.springframework.amqp.core.Queue;
 import org.springframework.amqp.core.QueueBuilder;
 import org.springframework.amqp.core.TopicExchange;
@@ -16,6 +17,10 @@ import org.springframework.context.annotation.Configuration;
 public class RabbitMQConfig {
 
     public static final String TRANSACTION_EVENTS_EXCHANGE = "transaction.events";
+    public static final String USER_EVENTS_EXCHANGE = "user.events";
+    public static final String ACCOUNT_EVENTS_EXCHANGE = "account.events";
+
+    public static final String TRANSACTION_DLX = "transaction.dlx";
 
     // ── Saga-feedback (S3 consumes report.* from S5) — spec §8.7 ─────────────
     public static final String REPORT_EVENTS_EXCHANGE = "report.events";
@@ -43,6 +48,16 @@ public class RabbitMQConfig {
     }
 
     @Bean
+    public TopicExchange userEventsExchange() {
+        return new TopicExchange(USER_EVENTS_EXCHANGE, true, false);
+    }
+
+    @Bean
+    public TopicExchange accountEventsExchange() {
+        return new TopicExchange(ACCOUNT_EVENTS_EXCHANGE, true, false);
+    }
+
+    @Bean
     public TopicExchange reportEventsExchange() {
         return new TopicExchange(REPORT_EVENTS_EXCHANGE, true, false);
     }
@@ -50,6 +65,11 @@ public class RabbitMQConfig {
     @Bean
     public TopicExchange sagaFeedbackDlqExchange() {
         return new TopicExchange(SAGA_FEEDBACK_DLQ_EXCHANGE, true, false);
+    }
+
+    @Bean
+    public DirectExchange transactionDlx() {
+        return new DirectExchange(TRANSACTION_DLX, true, false);
     }
 
     @Bean
@@ -73,6 +93,22 @@ public class RabbitMQConfig {
     }
 
     @Bean
+    public Queue userListenerQueue() {
+        return QueueBuilder.durable("transaction.user-listener")
+                .withArgument("x-dead-letter-exchange", TRANSACTION_DLX)
+                .withArgument("x-dead-letter-routing-key", "dlq.user-listener")
+                .build();
+    }
+
+    @Bean
+    public Queue accountListenerQueue() {
+        return QueueBuilder.durable("transaction.account-listener")
+                .withArgument("x-dead-letter-exchange", TRANSACTION_DLX)
+                .withArgument("x-dead-letter-routing-key", "dlq.account-listener")
+                .build();
+    }
+
+    @Bean
     public Queue reportInitiatedDlq() {
         return QueueBuilder.durable(REPORT_INITIATED_QUEUE + ".dlq").build();
     }
@@ -90,6 +126,16 @@ public class RabbitMQConfig {
     @Bean
     public Queue reportRevertedDlq() {
         return QueueBuilder.durable(REPORT_REVERTED_QUEUE + ".dlq").build();
+    }
+
+    @Bean
+    public Queue userListenerDlq() {
+        return QueueBuilder.durable("transaction.user-listener.dlq").build();
+    }
+
+    @Bean
+    public Queue accountListenerDlq() {
+        return QueueBuilder.durable("transaction.account-listener.dlq").build();
     }
 
     @Bean
@@ -117,6 +163,18 @@ public class RabbitMQConfig {
     }
 
     @Bean
+    public Binding userDeactivatedBinding() {
+        return BindingBuilder.bind(userListenerQueue())
+                .to(userEventsExchange()).with("user.deactivated");
+    }
+
+    @Bean
+    public Binding accountStatusChangedBinding() {
+        return BindingBuilder.bind(accountListenerQueue())
+                .to(accountEventsExchange()).with("account.status-changed");
+    }
+
+    @Bean
     public Binding reportInitiatedDlqBinding() {
         return BindingBuilder.bind(reportInitiatedDlq())
                 .to(sagaFeedbackDlqExchange()).with(REPORT_INITIATED_QUEUE + ".dead");
@@ -138,6 +196,18 @@ public class RabbitMQConfig {
     public Binding reportRevertedDlqBinding() {
         return BindingBuilder.bind(reportRevertedDlq())
                 .to(sagaFeedbackDlqExchange()).with(REPORT_REVERTED_QUEUE + ".dead");
+    }
+
+    @Bean
+    public Binding userListenerDlqBinding() {
+        return BindingBuilder.bind(userListenerDlq())
+                .to(transactionDlx()).with("dlq.user-listener");
+    }
+
+    @Bean
+    public Binding accountListenerDlqBinding() {
+        return BindingBuilder.bind(accountListenerDlq())
+                .to(transactionDlx()).with("dlq.account-listener");
     }
 
     @Bean

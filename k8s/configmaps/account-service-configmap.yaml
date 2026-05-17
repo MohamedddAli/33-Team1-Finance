@@ -12,5 +12,3 @@ data:
   SPRING_DATA_ELASTICSEARCH_URIS: http://elasticsearch:9200
   FEIGN_USER_SERVICE_URL: http://user-service:8080
   FEIGN_TRANSACTION_SERVICE_URL: http://transaction-service:8080
-  LOKI_URL: http://loki.monitoring.svc.cluster.local:3100/loki/api/v1/push
-  APP_ENV: k8s
