@@ -7,7 +7,6 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -37,23 +36,6 @@ public interface TransactionRepository extends JpaRepository<Transaction, Long> 
                    "AND amount BETWEEN :minAmount AND :maxAmount", nativeQuery = true)
     int countSimilarActiveTransactions(@Param("minAmount") Double minAmount,
                                        @Param("maxAmount") Double maxAmount);
-
-    @Modifying
-    @Query(value =
-            "UPDATE budgets " +
-            "SET spent_amount = spent_amount + :amount " +
-            "WHERE user_id = :userId " +
-            "  AND category = :category " +
-            "  AND start_date <= :txDate " +
-            "  AND end_date >= :txDate " +
-            "  AND status = 'ACTIVE'",
-            nativeQuery = true)
-    int addAmountToMatchingBudget(
-            @Param("userId") Long userId,
-            @Param("category") String category,
-            @Param("amount") Double amount,
-            @Param("txDate") LocalDate txDate
-    );
 
     @Query(value =
             "SELECT * FROM transactions " +
@@ -167,4 +149,17 @@ public interface TransactionRepository extends JpaRepository<Transaction, Long> 
             "  AND status = 'PENDING'",
             nativeQuery = true)
     int countPendingByAccountId(@Param("accountId") Long accountId);
+
+    // ── Saga atomic state-conditional UPDATEs (Critical Rule §16.11) ─────────
+    // Each method updates `status` only when the row currently holds the
+    // expected precondition status. A row count of 0 means another consumer or
+    // a duplicate delivery already transitioned the row — caller must treat
+    // that as an idempotent no-op, not an error.
+
+    @Modifying
+    @Query("UPDATE Transaction t SET t.status = :next " +
+           "WHERE t.id = :id AND t.status = :expected")
+    int atomicTransitionStatus(@Param("id") Long id,
+                               @Param("expected") TransactionStatus expected,
+                               @Param("next") TransactionStatus next);
 }
