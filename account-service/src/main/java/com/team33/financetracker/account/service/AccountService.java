@@ -1,5 +1,7 @@
 package com.team33.financetracker.account.service;
-
+import com.team33.financetracker.account.messaging.AccountEventPublisher;
+import com.team33.financetracker.account.exception.RemoteResourceNotFoundException;
+import feign.FeignException;
 import co.elastic.clients.elasticsearch._types.query_dsl.Query;
 import com.team33.financetracker.account.client.TransactionServiceClient;
 import com.team33.financetracker.account.client.dto.AccountTransactionSummaryDTO;
@@ -45,9 +47,14 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
+import com.team33.financetracker.account.client.UserServiceClient;
+import com.team33.financetracker.account.client.dto.UserDTO;
+
 
 @Service
 public class AccountService {
+    @Autowired
+    private AccountEventPublisher accountEventPublisher;
 
     @Autowired
     private AccountRepository accountRepository;
@@ -71,10 +78,13 @@ public class AccountService {
     private List<AccountObserver> observers;
 
     private final TransactionServiceClient transactionServiceClient;
+    private final UserServiceClient userServiceClient;
+
 
     @Autowired
-    public AccountService(TransactionServiceClient transactionServiceClient) {
+    public AccountService(TransactionServiceClient transactionServiceClient,UserServiceClient userServiceClient) {
         this.transactionServiceClient = transactionServiceClient;
+        this.userServiceClient = userServiceClient;
     }
 
     private void notifyObservers(String action, Long id) {
@@ -206,15 +216,37 @@ public class AccountService {
                         "Account not found with id: " + accountId));
 
         if ("FROZEN".equalsIgnoreCase(requestedStatus)) {
-            Long pendingCount = accountRepository.countPendingTransactions(accountId);
-            if (pendingCount != null && pendingCount > 0) {
+            int pendingCount;
+            try {
+                pendingCount = transactionServiceClient.getPendingTransactionCount(accountId);
+            } catch (RemoteResourceNotFoundException e) {
+                throw new ResponseStatusException(HttpStatus.NOT_FOUND,
+                        "Account not found in transaction-service: " + accountId);
+            } catch (FeignException.Unauthorized e) {
+                throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,
+                        "Authentication failed when calling transaction-service", e);
+            } catch (FeignException e) {
+                throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,
+                        "transaction-service error: " + e.status() + " " + e.getMessage(), e);
+            }
+
+            if (pendingCount > 0) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                        "Cannot freeze account: there are " + pendingCount + " pending transaction(s).");
+                        "Account has pending transactions");
             }
         }
 
-        account.setStatus(AccountStatus.valueOf(requestedStatus.toUpperCase()));
+        String oldStatus = account.getStatus().name();
+        String newStatus = requestedStatus.toUpperCase();
+
+        account.setStatus(AccountStatus.valueOf(newStatus));
         accountRepository.save(account);
+
+        accountEventPublisher.publishStatusChanged(
+                account.getId(),
+                account.getUserId(),
+                oldStatus,
+                newStatus);
     }
 
     // S2-F5: Filter by Detail Field
@@ -266,6 +298,11 @@ public class AccountService {
         account.setRating(newRating);
         account.setTotalRatings(totalRatings + 1);
         accountRepository.save(account);
+
+        accountEventPublisher.publishAccountRated(
+                account.getId(),
+                statementId,
+                newRating);
     }
 
     // S2-F8: Verify Statement
@@ -289,15 +326,21 @@ public class AccountService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Statement is expired");
         }
 
-        Long userCount = accountRepository.countUsersById(verifiedBy);
-        if (userCount == null || userCount == 0) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND,
-                    "User not found with id: " + verifiedBy);
+        UserDTO verifier;
+        try {
+            verifier = userServiceClient.getUser(verifiedBy);
+        } catch (RemoteResourceNotFoundException e) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "verifier not found");
+        } catch (FeignException.Unauthorized e) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,
+                    "Authentication failed when calling user-service", e);
+        } catch (FeignException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,
+                    "user-service error: " + e.status() + " " + e.getMessage(), e);
         }
 
-        Long adminCount = accountRepository.countAdminUsers(verifiedBy);
-        if (adminCount == null || adminCount == 0) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "User is not an ADMIN");
+        if (!"ADMIN".equals(verifier.getRole())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "verifier must be ADMIN");
         }
 
         statement.setVerified(true);

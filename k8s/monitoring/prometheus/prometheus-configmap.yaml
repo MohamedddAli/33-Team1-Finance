@@ -2,7 +2,7 @@ apiVersion: v1
 kind: ConfigMap
 metadata:
   name: prometheus-config
-  namespace: financetracker
+  namespace: monitoring
   labels:
     app: prometheus
 data:
@@ -11,7 +11,27 @@ data:
       scrape_interval: 15s
 
     scrape_configs:
+      - job_name: user-service
+        metrics_path: /actuator/prometheus
+        static_configs:
+          - targets: ['user-service.financetracker.svc.cluster.local:8080']
+
+      - job_name: account-service
+        metrics_path: /actuator/prometheus
+        static_configs:
+          - targets: ['account-service.financetracker.svc.cluster.local:8080']
+
+      - job_name: transaction-service
+        metrics_path: /actuator/prometheus
+        static_configs:
+          - targets: ['transaction-service.financetracker.svc.cluster.local:8080']
+
       - job_name: budget-service
+        metrics_path: /actuator/prometheus
         static_configs:
           - targets: ['budget-service.financetracker.svc.cluster.local:8080']
+
+      - job_name: reporting-service
         metrics_path: /actuator/prometheus
+        static_configs:
+          - targets: ['reporting-service.financetracker.svc.cluster.local:8080']

@@ -64,6 +64,17 @@ public class Transaction {
     @Column(name = "completed_at")
     private LocalDateTime completedAt;
 
+    // Captured at the moment a void is applied (spec §8.4). Tells the
+    // saga compensation consumers whether a prior balance/budget mutation
+    // was ever committed and therefore needs reversal.
+    @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.NAMED_ENUM)
+    @Column(name = "previous_status")
+    private TransactionStatus previousStatus;
+
+    @Column(name = "reason")
+    private String reason;
+
     @OneToMany(mappedBy = "transaction", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("splitOrder ASC")
     @JsonIgnore
@@ -112,6 +123,12 @@ public class Transaction {
 
     public LocalDateTime getCompletedAt() { return completedAt; }
     public void setCompletedAt(LocalDateTime completedAt) { this.completedAt = completedAt; }
+
+    public TransactionStatus getPreviousStatus() { return previousStatus; }
+    public void setPreviousStatus(TransactionStatus previousStatus) { this.previousStatus = previousStatus; }
+
+    public String getReason() { return reason; }
+    public void setReason(String reason) { this.reason = reason; }
 
     public List<TransactionSplit> getSplits() { return splits; }
     public void setSplits(List<TransactionSplit> splits) { this.splits = splits; }

@@ -16,14 +16,14 @@ public interface BudgetRepository extends JpaRepository<Budget, Long> {
     @Query(value = """
             SELECT
                 b.id AS budgetId,
-                u.name AS userName,
+                b.user_id AS userId,
+                NULL AS userName,
                 b.category AS category,
                 b.budget_amount AS budgetAmount,
                 b.spent_amount AS spentAmount,
                 ROUND((((b.spent_amount - b.budget_amount) / NULLIF(b.budget_amount, 0)) * 100)::numeric, 2) AS overspendPercentage,
                 COALESCE((b.metadata ->> 'warningSent')::boolean, false) AS warningSent
             FROM budgets b
-            JOIN users u ON u.id = b.user_id
             WHERE b.spent_amount > b.budget_amount
               AND b.budget_amount > 0
               AND (((b.spent_amount - b.budget_amount) / NULLIF(b.budget_amount, 0)) * 100) >= :minOverspend
@@ -36,6 +36,28 @@ public interface BudgetRepository extends JpaRepository<Budget, Long> {
     List<OverspentBudgetProjection> findOverspentBudgets(
             @Param("minOverspend") BigDecimal minOverspend,
             @Param("warningNotSent") boolean warningNotSent
+    );
+
+    @Query(value = """
+            SELECT
+                b.id AS budgetId,
+                b.user_id AS userId,
+                b.category AS category,
+                b.budget_amount AS budgetAmount,
+                COALESCE(b.spent_amount, 0) AS spentAmount,
+                ROUND(((COALESCE(b.spent_amount, 0) / NULLIF(b.budget_amount, 0)) * 100)::numeric, 2) AS percentUsed,
+                COALESCE(b.budget_amount, 0) - COALESCE(b.spent_amount, 0) AS remainingAmount
+            FROM budgets b
+            WHERE b.budget_amount IS NOT NULL
+              AND b.budget_amount <> 0
+              AND (COALESCE(b.spent_amount, 0) / NULLIF(b.budget_amount, 0)) >= :threshold
+              AND (:status IS NULL OR b.status = :status)
+            ORDER BY (COALESCE(b.spent_amount, 0) / NULLIF(b.budget_amount, 0)) DESC,
+                     b.created_at DESC
+            """, nativeQuery = true)
+    List<BudgetAlertProjection> findNearLimitBudgetAlerts(
+            @Param("threshold") BigDecimal threshold,
+            @Param("status") String status
     );
 
     @Query(value = """
@@ -92,6 +114,64 @@ public interface BudgetRepository extends JpaRepository<Budget, Long> {
     @Query(value = """
             SELECT *
             FROM budgets
+            WHERE user_id = :userId
+              AND category = :category
+              AND status = 'ACTIVE'
+            ORDER BY created_at DESC
+            LIMIT 1
+            """, nativeQuery = true)
+    Optional<Budget> findMatchingActiveBudgetForTransaction(
+            @Param("userId") Long userId,
+            @Param("category") String category
+    );
+
+    @Query(value = """
+            SELECT *
+            FROM budgets
+            WHERE user_id = :userId
+              AND category = :category
+              AND status IN ('ACTIVE', 'EXCEEDED')
+            ORDER BY created_at DESC
+            LIMIT 1
+            """, nativeQuery = true)
+    Optional<Budget> findLatestBudgetForRollback(
+            @Param("userId") Long userId,
+            @Param("category") String category
+    );
+
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query(value = """
+            UPDATE budgets
+            SET spent_amount = COALESCE(spent_amount, 0) + :amount,
+                status = CASE
+                    WHEN COALESCE(spent_amount, 0) + :amount > budget_amount THEN 'EXCEEDED'
+                    ELSE status
+                END
+            WHERE id = :budgetId
+            """, nativeQuery = true)
+    int applyTransactionCompleted(
+            @Param("budgetId") Long budgetId,
+            @Param("amount") Double amount
+    );
+
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query(value = """
+            UPDATE budgets
+            SET spent_amount = GREATEST(COALESCE(spent_amount, 0) - :amount, 0),
+                status = CASE
+                    WHEN GREATEST(COALESCE(spent_amount, 0) - :amount, 0) <= budget_amount THEN 'ACTIVE'
+                    ELSE status
+                END
+            WHERE id = :budgetId
+            """, nativeQuery = true)
+    int applyTransactionVoided(
+            @Param("budgetId") Long budgetId,
+            @Param("amount") Double amount
+    );
+
+    @Query(value = """
+            SELECT *
+            FROM budgets
             WHERE CAST(created_at AS date) BETWEEN :startDate AND :endDate
               AND (:category IS NULL OR category = :category)
             ORDER BY created_at ASC
@@ -102,12 +182,20 @@ public interface BudgetRepository extends JpaRepository<Budget, Long> {
             @Param("category") String category
     );
 
+    long countByUserIdAndStatus(Long userId, com.team33.financetracker.budget.model.BudgetStatus status);
+
     @Query(value = """
-            SELECT COUNT(*) > 0
-            FROM users
-            WHERE id = :userId
+            SELECT b.*
+            FROM budgets b
+            WHERE b.user_id = :userId
+              AND (:startDate IS NULL OR b.end_date >= :startDate)
+              AND (:endDate IS NULL OR b.start_date <= :endDate)
             """, nativeQuery = true)
-    boolean existsUserById(@Param("userId") Long userId);
+    List<Budget> findBudgetsForSummary(
+            @Param("userId") Long userId,
+            @Param("startDate") LocalDate startDate,
+            @Param("endDate") LocalDate endDate
+    );
 
     @Query(value = """
             SELECT

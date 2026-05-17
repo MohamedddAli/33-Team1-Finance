@@ -1,0 +1,21 @@
+# Enable with:
+# minikube addons enable ingress
+# kubectl apply -f k8s/ingress/api-gateway-ingress.yaml
+# kubectl get ingress -n financetracker
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: api-gateway-ingress
+  namespace: financetracker
+spec:
+  ingressClassName: nginx
+  rules:
+    - http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: api-gateway
+                port:
+                  number: 8080
