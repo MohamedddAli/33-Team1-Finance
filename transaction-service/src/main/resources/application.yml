@@ -1,0 +1,74 @@
+spring:
+  application:
+    name: transaction-service
+
+  datasource:
+    url: jdbc:postgresql://transaction-postgres:5432/financedb-transactions
+    username: postgres
+    password: postgres
+
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+
+  data:
+    redis:
+      host: redis
+      port: 6379
+      password: redispass
+
+    mongodb:
+      uri: mongodb://root:rootpass@mongo:27017/financemongo?authSource=admin
+
+  neo4j:
+    uri: bolt://neo4j:7687
+    authentication:
+      username: neo4j
+      password: neo4jpass
+
+  rabbitmq:
+    host: rabbitmq
+    port: 5672
+    username: guest
+    password: guest
+    listener:
+      simple:
+        acknowledge-mode: auto
+        default-requeue-rejected: false
+        retry:
+          enabled: true
+          initial-interval: 1000
+          max-attempts: 3
+
+jwt:
+  secret: ${JWT_SECRET:WL2GIPbAK8ifui7qP5q+reFVrYXFt2Z3O6FQbOZfzzE=}
+  expiration: ${JWT_EXPIRATION_MS:86400000}
+
+feign:
+  user-service:
+    url: http://user-service:8080
+  account-service:
+    url: http://account-service:8080
+  transaction-service:
+    url: http://transaction-service:8080
+  budget-service:
+    url: http://budget-service:8080
+  reporting-service:
+    url: http://reporting-service:8080
+
+server:
+  port: 8080
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: "prometheus,health,info"
+  metrics:
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true

@@ -3,9 +3,23 @@ spring:
     name: user-service
 
   datasource:
-    url: jdbc:postgresql://localhost:5432/financedb
+    url: jdbc:postgresql://user-postgres:5432/financedb-users
     username: postgres
     password: postgres
+
+  rabbitmq:
+    host: rabbitmq
+    port: 5672
+    username: guest
+    password: guest
+    listener:
+      simple:
+        acknowledge-mode: auto
+        retry:
+          enabled: true
+          initial-interval: 1000ms
+          max-attempts: 3
+          multiplier: 2.0
 
   jpa:
     hibernate:
@@ -22,8 +36,25 @@ spring:
       uri: mongodb://root:rootpass@mongo:27017/financemongo?authSource=admin
 
 jwt:
-  secret: "<Base64-encoded shared secret across all 5 services>"
-  expiration: 86400000 # 24 hours in ms
+  secret: ${JWT_SECRET:WL2GIPbAK8ifui7qP5q+reFVrYXFt2Z3O6FQbOZfzzE=}
+  expiration: ${JWT_EXPIRATION_MS:86400000} # 24 hours in ms
 
 server:
-  port: 8080  
+  port: 8080
+
+feign:
+  transaction-service:
+    url: http://transaction-service:8080
+  budget-service:
+    url: http://budget-service:8080
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: "prometheus,health,info"
+  metrics:
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+

@@ -1,12 +1,37 @@
 package com.team33.financetracker.transaction.service;
 
+import com.team33.financetracker.transaction.client.AccountServiceClient;
+import com.team33.financetracker.transaction.client.BudgetServiceClient;
+import com.team33.financetracker.transaction.client.UserServiceClient;
+import com.team33.financetracker.transaction.dto.AccountDTO;
+import com.team33.financetracker.transaction.dto.AccountsExistDTO;
+import com.team33.financetracker.transaction.config.RabbitMQConfig;
+import com.team33.financetracker.transaction.events.TransactionCompletedEvent;
+import com.team33.financetracker.transaction.events.TransactionVoidedEvent;
 import com.team33.financetracker.transaction.dto.SplitDetailsDTO;
+import com.team33.financetracker.transaction.dto.AccountTransactionSummaryDTO;
+import com.team33.financetracker.transaction.dto.NetIncomeDTO;
 import com.team33.financetracker.transaction.dto.TransactionAnalyticsDTO;
+import com.team33.financetracker.transaction.dto.UserTransactionSummaryDTO;
+import com.team33.financetracker.transaction.dto.TransactionAnalyticsDashboardDTO;
 import com.team33.financetracker.transaction.dto.TransactionDetailsDTO;
 import com.team33.financetracker.transaction.dto.TransactionUpdateDTO;
 import com.team33.financetracker.transaction.dto.TransferEstimateDTO;
+import com.team33.financetracker.transaction.dto.UserDTO;
+import com.team33.financetracker.transaction.event.TransactionEvent;
+import com.team33.financetracker.transaction.events.TransactionApprovedEvent;
+import com.team33.financetracker.transaction.factory.EventType;
+import com.team33.financetracker.transaction.factory.TransactionEventFactory;
+import com.team33.financetracker.transaction.messaging.RabbitMQEventPublisher;
 import com.team33.financetracker.transaction.model.*;
+import com.team33.financetracker.transaction.observer.TransactionObserver;
 import com.team33.financetracker.transaction.repository.TransactionRepository;
+import feign.FeignException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
+import org.springframework.cache.annotation.Caching;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,15 +42,90 @@ import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 @Service
 public class TransactionService {
 
-    private final TransactionRepository transactionRepository;
+    private static final Logger log = LoggerFactory.getLogger(TransactionService.class);
 
-    public TransactionService(TransactionRepository transactionRepository) {
+    private final TransactionRepository transactionRepository;
+    private final List<TransactionObserver> observers;
+    private final UserServiceClient userServiceClient;
+    private final AccountServiceClient accountServiceClient;
+    private final BudgetServiceClient budgetServiceClient;
+    private final RabbitMQEventPublisher rabbitMQEventPublisher;
+
+    public TransactionService(TransactionRepository transactionRepository,
+                              List<TransactionObserver> observers,
+                              UserServiceClient userServiceClient,
+                              AccountServiceClient accountServiceClient,
+                              BudgetServiceClient budgetServiceClient,
+                              RabbitMQEventPublisher rabbitMQEventPublisher) {
         this.transactionRepository = transactionRepository;
+        this.observers = observers;
+        this.userServiceClient = userServiceClient;
+        this.accountServiceClient = accountServiceClient;
+        this.budgetServiceClient = budgetServiceClient;
+        this.rabbitMQEventPublisher = rabbitMQEventPublisher;
+    }
+
+    private void notifyObservers(TransactionEvent event) {
+        observers.forEach(o -> o.onEvent(event));
+    }
+
+    public void logAnalyticsViewed(LocalDate startDate, LocalDate endDate) {
+        Map<String, Object> data = Map.of(
+                "startDate", startDate.toString(),
+                "endDate", endDate.toString()
+        );
+        TransactionEvent event = TransactionEventFactory.create(EventType.ANALYTICS_VIEWED, data);
+        notifyObservers(event);
+    }
+
+    @Cacheable(cacheNames = "transaction-service", key = "'S3-F10::' + #startDate + '-' + #endDate")
+    public TransactionAnalyticsDashboardDTO getAnalyticsDashboard(LocalDate startDate, LocalDate endDate) {
+        LocalDateTime startDateTime = startDate.atStartOfDay();
+        LocalDateTime endDateTime = endDate.atTime(23, 59, 59, 999_000_000);
+
+        Object[] row = transactionRepository.aggregateAnalytics(startDateTime, endDateTime);
+        Object[] values = (row != null && row.length == 1 && row[0] instanceof Object[])
+                ? (Object[]) row[0]
+                : row;
+
+        long totalTransactions     = toLong(values[0]);
+        long completedTransactions = toLong(values[1]);
+        BigDecimal totalIncome     = toBigDecimal(values[3]);
+        BigDecimal totalExpenses   = toBigDecimal(values[4]);
+
+        double netFlow = totalIncome.subtract(totalExpenses).doubleValue();
+        double completionRate = totalTransactions > 0
+                ? (double) completedTransactions / totalTransactions
+                : 0.0;
+
+        List<Object[]> categoryRows = transactionRepository.countByCategory(startDateTime, endDateTime);
+        Map<String, Long> byCategory = new LinkedHashMap<>();
+        for (Object[] r : categoryRows) {
+            byCategory.put(r[0].toString(), toLong(r[1]));
+        }
+
+        List<Object[]> statusRows = transactionRepository.countByStatus(startDateTime, endDateTime);
+        Map<String, Long> byStatus = new LinkedHashMap<>();
+        for (Object[] r : statusRows) {
+            byStatus.put(r[0].toString(), toLong(r[1]));
+        }
+
+        return TransactionAnalyticsDashboardDTO.builder()
+                .totalTransactions(totalTransactions)
+                .totalIncome(totalIncome.doubleValue())
+                .totalExpenses(totalExpenses.doubleValue())
+                .netFlow(netFlow)
+                .completionRate(completionRate)
+                .transactionsByCategory(byCategory)
+                .transactionsByStatus(byStatus)
+                .build();
     }
 
     public List<Transaction> searchTransactions(TransactionStatus status, LocalDate startDate, LocalDate endDate) {
@@ -37,6 +137,10 @@ public class TransactionService {
     }
 
     @Transactional
+    @Caching(evict = {
+        @CacheEvict(cacheNames = "transaction-service", key = "'crud::ById::transaction::' + #transactionId"),
+        @CacheEvict(cacheNames = "transaction-service", key = "'S3-F12::' + #transactionId")
+    })
     public Transaction approveTransaction(Long transactionId, Long approverId) {
         Transaction transaction = transactionRepository.findById(transactionId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Transaction not found"));
@@ -45,35 +149,49 @@ public class TransactionService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Only PENDING transactions can be approved");
         }
 
-        String role = transactionRepository.findUserRoleById(approverId);
-        if (role == null) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found");
+        UserDTO approver;
+        try {
+            approver = userServiceClient.getUser(approverId);
+        } catch (FeignException.NotFound e) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Approver not found");
+        } catch (FeignException e) {
+            log.warn("user-service unavailable for approver {}: {}", approverId, e.getMessage());
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "User service temporarily unavailable");
         }
-        if (!"ADMIN".equals(role)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "User is not an ADMIN");
+
+        if (!"ADMIN".equals(approver.role())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Approver must be ADMIN");
         }
 
         transaction.setApproverId(approverId);
         transaction.setStatus(TransactionStatus.APPROVED);
+        transactionRepository.save(transaction);
 
-        if (transaction.getType() == TransactionType.INCOME) {
-            transactionRepository.updateAccountBalance(transaction.getAccountId(), transaction.getAmount());
-        } else if (transaction.getType() == TransactionType.EXPENSE) {
-            transactionRepository.updateAccountBalance(transaction.getAccountId(), -transaction.getAmount());
-        } else if (transaction.getType() == TransactionType.TRANSFER) {
-            transactionRepository.updateAccountBalance(transaction.getAccountId(), -transaction.getAmount());
-            transactionRepository.updateAccountBalance(transaction.getToAccountId(), transaction.getAmount());
-        }
+        rabbitMQEventPublisher.publish(
+                RabbitMQConfig.TRANSACTION_EVENTS_EXCHANGE,
+                "transaction.approved",
+                new TransactionApprovedEvent(
+                        transaction.getId(),
+                        transaction.getAccountId(),
+                        transaction.getToAccountId(),
+                        transaction.getType().name(),
+                        transaction.getAmount(),
+                        approverId));
 
-        return transactionRepository.save(transaction);
+        return transaction;
     }
 
     public TransferEstimateDTO estimateTransfer(Long accountId, Long toAccountId, Double amount) {
-        if (transactionRepository.countAccountById(accountId) == 0) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Source account not found");
-        }
-        if (transactionRepository.countAccountById(toAccountId) == 0) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Destination account not found");
+        try {
+            AccountsExistDTO existence = accountServiceClient.accountsExist(List.of(accountId, toAccountId));
+            if (!Boolean.TRUE.equals(existence.allExist())) {
+                throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Account not found");
+            }
+        } catch (ResponseStatusException e) {
+            throw e;
+        } catch (feign.FeignException e) {
+            log.warn("account-service unavailable during estimate: {}", e.getMessage());
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Account service temporarily unavailable");
         }
         if (amount == null || amount <= 0) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Amount must be positive");
@@ -98,29 +216,55 @@ public class TransactionService {
         return new TransferEstimateDTO(amount, transferFee, netTransfer, feePercentage);
     }
 
+    // States from which a user-initiated void is permitted (spec §8.4 state diagram).
+    // PENDING + APPROVED are direct-user flows; COMPLETING, REPORT_PENDING,
+    // REPORT_FAILED are valid mid-saga compensation entry points.
+    private static final java.util.EnumSet<TransactionStatus> VOIDABLE_STATES =
+            java.util.EnumSet.of(
+                    TransactionStatus.PENDING,
+                    TransactionStatus.APPROVED,
+                    TransactionStatus.COMPLETING,
+                    TransactionStatus.REPORT_PENDING,
+                    TransactionStatus.REPORT_FAILED);
+
     @Transactional
-    public Transaction voidTransaction(Long transactionId) {
+    @Caching(evict = {
+        @CacheEvict(cacheNames = "transaction-service", key = "'crud::ById::transaction::' + #transactionId"),
+        @CacheEvict(cacheNames = "transaction-service", key = "'S3-F12::' + #transactionId")
+    })
+    public Transaction voidTransaction(Long transactionId, String reason) {
         Transaction transaction = transactionRepository.findById(transactionId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Transaction not found"));
 
-        if (transaction.getStatus() != TransactionStatus.PENDING && transaction.getStatus() != TransactionStatus.APPROVED) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Only PENDING or APPROVED transactions can be voided");
+        TransactionStatus previousStatus = transaction.getStatus();
+        if (!VOIDABLE_STATES.contains(previousStatus)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Transaction in status " + previousStatus + " cannot be voided");
         }
 
-        if (transaction.getStatus() == TransactionStatus.APPROVED) {
-            if (transaction.getType() == TransactionType.INCOME) {
-                transactionRepository.updateAccountBalance(transaction.getAccountId(), transaction.getAmount());
-            } else if (transaction.getType() == TransactionType.EXPENSE) {
-                transactionRepository.updateAccountBalance(transaction.getAccountId(), transaction.getAmount());
-            } else if (transaction.getType() == TransactionType.TRANSFER) {
-                transactionRepository.updateAccountBalance(transaction.getAccountId(), transaction.getAmount());
-                transactionRepository.updateAccountBalance(transaction.getToAccountId(), transaction.getAmount());
-            }
-        }
-
+        // §8.4: local-only state mutation. Account-balance and budget reversal
+        // are owned by S2/S4 consumers of transaction.voided — we no longer
+        // touch the accounts table directly.
+        transaction.setPreviousStatus(previousStatus);
+        transaction.setReason(reason);
         transaction.setStatus(TransactionStatus.VOIDED);
+        Transaction saved = transactionRepository.save(transaction);
 
-        return transactionRepository.save(transaction);
+        rabbitMQEventPublisher.publish(
+                RabbitMQConfig.TRANSACTION_EVENTS_EXCHANGE,
+                "transaction.voided",
+                new TransactionVoidedEvent(
+                        saved.getId(),
+                        saved.getUserId(),
+                        saved.getAccountId(),
+                        saved.getToAccountId(),
+                        saved.getCategory() != null ? saved.getCategory().name() : null,
+                        saved.getType() != null ? saved.getType().name() : null,
+                        saved.getAmount(),
+                        previousStatus.name(),
+                        reason));
+
+        return saved;
     }
 
     public Transaction createTransaction(Transaction transaction) {
@@ -139,25 +283,15 @@ public class TransactionService {
         return transactionRepository.save(transaction);
     }
 
+    @Cacheable(cacheNames = "transaction-service", key = "'S3-F12::' + #transactionId")
     public TransactionDetailsDTO getTransactionDetails(Long transactionId) {
         Transaction transaction = transactionRepository.findById(transactionId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Transaction not found"));
-
-        TransactionDetailsDTO dto = new TransactionDetailsDTO();
-        dto.setTransactionId(transaction.getId());
-        dto.setAccountId(transaction.getAccountId());
-        dto.setUserId(transaction.getUserId());
-        dto.setStatus(transaction.getStatus());
-        dto.setAmount(transaction.getAmount());
-        dto.setMetadata(transaction.getMetadata());
 
         long totalSplits = transaction.getSplits().size();
         long settledSplits = transaction.getSplits().stream()
                 .filter(s -> s.getStatus() == SplitStatus.SETTLED)
                 .count();
-
-        dto.setTotalSplits(totalSplits);
-        dto.setSettledSplits(settledSplits);
 
         List<SplitDetailsDTO> splitDtos = transaction.getSplits().stream()
                 .sorted(java.util.Comparator.comparing(TransactionSplit::getSplitOrder))
@@ -174,10 +308,20 @@ public class TransactionService {
                 })
                 .collect(java.util.stream.Collectors.toList());
 
-        dto.setSplits(splitDtos);
-
-        return dto;
+        return TransactionDetailsDTO.builder()
+                .transactionId(transaction.getId())
+                .accountId(transaction.getAccountId())
+                .userId(transaction.getUserId())
+                .status(transaction.getStatus())
+                .amount(transaction.getAmount())
+                .metadata(transaction.getMetadata())
+                .totalSplits(totalSplits)
+                .settledSplits(settledSplits)
+                .splits(splitDtos)
+                .build();
     }
+
+    @Cacheable(cacheNames = "transaction-service", key = "'crud::ById::transaction::' + #id")
     public Transaction getTransactionById(Long id) {
         return transactionRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Transaction not found"));
@@ -188,6 +332,10 @@ public class TransactionService {
     }
 
     @Transactional
+    @Caching(evict = {
+        @CacheEvict(cacheNames = "transaction-service", key = "'crud::ById::transaction::' + #id"),
+        @CacheEvict(cacheNames = "transaction-service", key = "'S3-F12::' + #id")
+    })
     public Transaction updateTransaction(Long id, TransactionUpdateDTO dto) {
         Transaction transaction = getTransactionById(id);
         if (dto.getAccountId() != null)      transaction.setAccountId(dto.getAccountId());
@@ -207,6 +355,10 @@ public class TransactionService {
     }
 
     @Transactional
+    @Caching(evict = {
+        @CacheEvict(cacheNames = "transaction-service", key = "'crud::ById::transaction::' + #id"),
+        @CacheEvict(cacheNames = "transaction-service", key = "'S3-F12::' + #id")
+    })
     public void deleteTransaction(Long id) {
         Transaction transaction = getTransactionById(id);
         transactionRepository.delete(transaction);
@@ -271,6 +423,10 @@ public class TransactionService {
     }
 
     @Transactional
+    @Caching(evict = {
+        @CacheEvict(cacheNames = "transaction-service", key = "'crud::ById::transaction::' + #transactionId"),
+        @CacheEvict(cacheNames = "transaction-service", key = "'S3-F12::' + #transactionId")
+    })
     public Transaction completeTransaction(Long transactionId) {
         Transaction transaction = transactionRepository.findById(transactionId)
                 .orElseThrow(() -> new ResponseStatusException(
@@ -282,16 +438,120 @@ public class TransactionService {
                     "Only APPROVED transactions can be completed");
         }
 
-        transaction.setStatus(TransactionStatus.COMPLETED);
-        transaction.setCompletedAt(LocalDateTime.now());
+        // ── S3-F4 saga pre-checks (spec §8.3) ────────────────────────────────
+        // All three Feign calls must pass before publishing transaction.completed.
+        // user-service and account-service failures are blocking; a missing
+        // ACTIVE budget for this category is acceptable (saga proceeds, S4 no-ops).
 
-        transactionRepository.addAmountToMatchingBudget(
-                transaction.getUserId(),
-                transaction.getCategory().name(),
-                transaction.getAmount(),
-                transaction.getTransactionDate().toLocalDate()
+        UserDTO user;
+        try {
+            user = userServiceClient.getUser(transaction.getUserId());
+        } catch (FeignException.NotFound e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "User not found");
+        } catch (FeignException e) {
+            log.warn("user-service unavailable during complete-pre-check for user {}: {}",
+                    transaction.getUserId(), e.getMessage());
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                    "User service temporarily unavailable");
+        }
+        if (!"ACTIVE".equals(user.status())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "User is not active");
+        }
+
+        AccountDTO account;
+        try {
+            account = accountServiceClient.getAccount(transaction.getAccountId());
+        } catch (FeignException.NotFound e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Account not found");
+        } catch (FeignException e) {
+            log.warn("account-service unavailable during complete-pre-check for account {}: {}",
+                    transaction.getAccountId(), e.getMessage());
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                    "Account service temporarily unavailable");
+        }
+        if (!"ACTIVE".equals(account.status())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Account is not active");
+        }
+
+        try {
+            budgetServiceClient.getActiveBudget(
+                    transaction.getUserId(), transaction.getCategory().name());
+        } catch (FeignException.NotFound e) {
+            log.debug("No active budget for user {} category {} — saga proceeds without budget increment",
+                    transaction.getUserId(), transaction.getCategory());
+        } catch (FeignException e) {
+            log.warn("budget-service unavailable during complete-pre-check: {}", e.getMessage());
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                    "Budget service temporarily unavailable");
+        }
+
+        // Pre-checks passed — enter the saga.
+        transaction.setStatus(TransactionStatus.COMPLETING);
+        Transaction saved = transactionRepository.save(transaction);
+
+        LocalDateTime completedAt = LocalDateTime.now();
+        rabbitMQEventPublisher.publish(
+                RabbitMQConfig.TRANSACTION_EVENTS_EXCHANGE,
+                "transaction.completed",
+                new TransactionCompletedEvent(
+                        saved.getId(),
+                        saved.getUserId(),
+                        saved.getAccountId(),
+                        saved.getCategory().name(),
+                        saved.getType().name(),
+                        saved.getAmount(),
+                        completedAt));
+
+        return saved;
+    }
+
+    public List<Object[]> getUserDetailsByTransactionId(Long transactionId) {
+        return transactionRepository.findUserDetailsByTransactionId(transactionId);
+    }
+
+    public UserTransactionSummaryDTO getUserTransactionSummary(Long userId) {
+        Object[] row = transactionRepository.getUserTransactionSummary(userId);
+        Object[] values = (row != null && row.length == 1 && row[0] instanceof Object[])
+                ? (Object[]) row[0] : row;
+        return new UserTransactionSummaryDTO(
+                toLong(values[0]),
+                toLong(values[1]),
+                toLong(values[2]),
+                toBigDecimal(values[3]).doubleValue(),
+                toBigDecimal(values[4]).doubleValue()
         );
+    }
 
-        return transactionRepository.save(transaction);
+    public NetIncomeDTO getNetIncome(Long userId, LocalDate startDate, LocalDate endDate) {
+        LocalDateTime start = startDate.atStartOfDay();
+        LocalDateTime end = endDate.atTime(23, 59, 59, 999_000_000);
+        Object[] row = transactionRepository.getNetIncome(userId, start, end);
+        Object[] values = (row != null && row.length == 1 && row[0] instanceof Object[])
+                ? (Object[]) row[0] : row;
+        return new NetIncomeDTO(
+                toBigDecimal(values[0]).doubleValue(),
+                toLong(values[1])
+        );
+    }
+
+    public long getCompletedTransactionCount(Long userId) {
+        return transactionRepository.countCompletedByUserId(userId);
+    }
+
+    public AccountTransactionSummaryDTO getAccountTransactionSummary(Long accountId,
+                                                                      LocalDate startDate,
+                                                                      LocalDate endDate) {
+        LocalDateTime start = startDate != null ? startDate.atStartOfDay() : null;
+        LocalDateTime end = endDate != null ? endDate.atTime(23, 59, 59, 999_000_000) : null;
+        Object[] row = transactionRepository.getAccountTransactionSummary(accountId, start, end);
+        Object[] values = (row != null && row.length == 1 && row[0] instanceof Object[])
+                ? (Object[]) row[0] : row;
+        double deposits = toBigDecimal(values[0]).doubleValue();
+        double withdrawals = toBigDecimal(values[1]).doubleValue();
+        return new AccountTransactionSummaryDTO(deposits, withdrawals, deposits - withdrawals, toLong(values[2]));
+    }
+
+    public int getPendingTransactionCount(Long accountId) {
+        return transactionRepository.countPendingByAccountId(accountId);
     }
 }

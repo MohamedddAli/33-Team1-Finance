@@ -7,7 +7,6 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -26,34 +25,10 @@ public interface TransactionRepository extends JpaRepository<Transaction, Long> 
     @Query(value = "SELECT role FROM users WHERE id = :userId", nativeQuery = true)
     String findUserRoleById(@Param("userId") Long userId);
 
-    @Modifying
-    @Query(value = "UPDATE accounts SET balance = balance + :amount WHERE id = :accountId", nativeQuery = true)
-    void updateAccountBalance(@Param("accountId") Long accountId, @Param("amount") Double amount);
-
-    @Query(value = "SELECT COUNT(*) FROM accounts WHERE id = :accountId", nativeQuery = true)
-    int countAccountById(@Param("accountId") Long accountId);
-
     @Query(value = "SELECT COUNT(*) FROM transactions WHERE status IN ('PENDING', 'APPROVED') " +
                    "AND amount BETWEEN :minAmount AND :maxAmount", nativeQuery = true)
     int countSimilarActiveTransactions(@Param("minAmount") Double minAmount,
                                        @Param("maxAmount") Double maxAmount);
-
-    @Modifying
-    @Query(value =
-            "UPDATE budgets " +
-            "SET spent_amount = spent_amount + :amount " +
-            "WHERE user_id = :userId " +
-            "  AND category = :category " +
-            "  AND start_date <= :txDate " +
-            "  AND end_date >= :txDate " +
-            "  AND status = 'ACTIVE'",
-            nativeQuery = true)
-    int addAmountToMatchingBudget(
-            @Param("userId") Long userId,
-            @Param("category") String category,
-            @Param("amount") Double amount,
-            @Param("txDate") LocalDate txDate
-    );
 
     @Query(value =
             "SELECT * FROM transactions " +
@@ -79,4 +54,105 @@ public interface TransactionRepository extends JpaRepository<Transaction, Long> 
             @Param("startDate") LocalDateTime startDate,
             @Param("endDate") LocalDateTime endDate
     );
+
+    @Query(value =
+            "SELECT category::text, COUNT(*) " +
+            "FROM transactions " +
+            "WHERE transaction_date >= :startDate AND transaction_date <= :endDate " +
+            "GROUP BY category",
+            nativeQuery = true)
+    List<Object[]> countByCategory(
+            @Param("startDate") LocalDateTime startDate,
+            @Param("endDate") LocalDateTime endDate
+    );
+
+    @Query(value =
+            "SELECT status::text, COUNT(*) " +
+            "FROM transactions " +
+            "WHERE transaction_date >= :startDate AND transaction_date <= :endDate " +
+            "GROUP BY status",
+            nativeQuery = true)
+    List<Object[]> countByStatus(
+            @Param("startDate") LocalDateTime startDate,
+            @Param("endDate") LocalDateTime endDate
+    );
+
+    @Query(value =
+            "SELECT u.id, u.name, u.preferences " +
+            "FROM transactions t " +
+            "JOIN accounts a ON t.account_id = a.id " +
+            "JOIN users u ON a.user_id = u.id " +
+            "WHERE t.id = :transactionId",
+            nativeQuery = true)
+    List<Object[]> findUserDetailsByTransactionId(@Param("transactionId") Long transactionId);
+
+    @Query(value =
+            "SELECT " +
+            "  COUNT(*) AS total_transactions, " +
+            "  COUNT(*) FILTER (WHERE status = 'COMPLETED') AS completed_transactions, " +
+            "  COUNT(*) FILTER (WHERE status = 'VOIDED') AS voided_transactions, " +
+            "  COALESCE(SUM(CASE WHEN status = 'COMPLETED' AND type = 'INCOME'  THEN amount ELSE 0 END), 0) AS total_income, " +
+            "  COALESCE(SUM(CASE WHEN status = 'COMPLETED' AND type = 'EXPENSE' THEN amount ELSE 0 END), 0) AS total_expenses " +
+            "FROM transactions " +
+            "WHERE user_id = :userId",
+            nativeQuery = true)
+    Object[] getUserTransactionSummary(@Param("userId") Long userId);
+
+    @Query(value =
+            "SELECT " +
+            "  COALESCE(SUM(CASE WHEN type = 'INCOME' THEN amount ELSE -amount END), 0) AS net_savings, " +
+            "  COUNT(*) AS transaction_count " +
+            "FROM transactions " +
+            "WHERE user_id = :userId " +
+            "  AND status = 'COMPLETED' " +
+            "  AND transaction_date >= :startDate " +
+            "  AND transaction_date <= :endDate",
+            nativeQuery = true)
+    Object[] getNetIncome(
+            @Param("userId") Long userId,
+            @Param("startDate") LocalDateTime startDate,
+            @Param("endDate") LocalDateTime endDate
+    );
+
+    @Query(value =
+            "SELECT COUNT(*) FROM transactions " +
+            "WHERE user_id = :userId AND status = 'COMPLETED'",
+            nativeQuery = true)
+    long countCompletedByUserId(@Param("userId") Long userId);
+
+    @Query(value =
+            "SELECT " +
+            "  COALESCE(SUM(CASE WHEN type = 'INCOME' THEN amount ELSE 0 END), 0) AS total_deposits, " +
+            "  COALESCE(SUM(CASE WHEN type = 'EXPENSE' THEN amount ELSE 0 END), 0) AS total_withdrawals, " +
+            "  COUNT(*) AS transaction_count " +
+            "FROM transactions " +
+            "WHERE account_id = :accountId " +
+            "  AND (:startDate IS NULL OR transaction_date >= :startDate) " +
+            "  AND (:endDate IS NULL OR transaction_date <= :endDate)",
+            nativeQuery = true)
+    Object[] getAccountTransactionSummary(
+            @Param("accountId") Long accountId,
+            @Param("startDate") LocalDateTime startDate,
+            @Param("endDate") LocalDateTime endDate
+    );
+
+    @Query(value =
+            "SELECT COUNT(*) FROM transactions " +
+            "WHERE (account_id = :accountId OR to_account_id = :accountId) " +
+            "  AND status = 'PENDING'",
+            nativeQuery = true)
+    int countPendingByAccountId(@Param("accountId") Long accountId);
+
+    // ── Saga atomic state-conditional UPDATEs (Critical Rule §16.11) ─────────
+    // Each method updates `status` only when the row currently holds the
+    // expected precondition status. A row count of 0 means another consumer or
+    // a duplicate delivery already transitioned the row — caller must treat
+    // that as an idempotent no-op, not an error.
+
+    @Modifying
+    @Query("UPDATE Transaction t SET t.status = :next " +
+           "WHERE t.id = :id AND t.status = :expected")
+    int atomicTransitionStatus(@Param("id") Long id,
+                               @Param("expected") TransactionStatus expected,
+                               @Param("next") TransactionStatus next);
 }

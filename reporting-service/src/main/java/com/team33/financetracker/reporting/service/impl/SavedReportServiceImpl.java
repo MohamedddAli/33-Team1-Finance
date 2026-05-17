@@ -2,24 +2,29 @@ package com.team33.financetracker.reporting.service.impl;
 
 import com.team33.financetracker.reporting.dto.AppliedTemplateDto;
 import com.team33.financetracker.reporting.dto.GenerateReportRequest;
+import com.team33.financetracker.reporting.dto.RegenerateReportRequest;
+import com.team33.financetracker.reporting.dto.RegenerateReportResult;
+import com.team33.financetracker.reporting.dto.ReportAnalyticsDTO;
 import com.team33.financetracker.reporting.dto.ReportDetailsDto;
+import com.team33.financetracker.reporting.dto.UserReportSummaryDTO;
 import com.team33.financetracker.reporting.exception.BadRequestException;
 import com.team33.financetracker.reporting.exception.ResourceNotFoundException;
+import com.team33.financetracker.reporting.messaging.ReportEventPublisher;
 import com.team33.financetracker.reporting.model.ReportStatus;
 import com.team33.financetracker.reporting.model.ReportType;
 import com.team33.financetracker.reporting.model.SavedReport;
 import com.team33.financetracker.reporting.model.SavedReportStatus;
 import com.team33.financetracker.reporting.repository.SavedReportRepository;
 import com.team33.financetracker.reporting.service.SavedReportService;
+import com.team33.financetracker.reporting.strategy.RegenerationStrategy;
+import com.team33.financetracker.reporting.strategy.RegenerationStrategySelector;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import com.team33.financetracker.reporting.dto.ReportAnalyticsDTO;
-import com.team33.financetracker.reporting.dto.UserReportSummaryDTO;
-import java.time.temporal.ChronoUnit;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -30,9 +35,15 @@ import java.util.stream.Collectors;
 public class SavedReportServiceImpl implements SavedReportService {
 
     private final SavedReportRepository savedReportRepository;
+    private final RegenerationStrategySelector regenerationStrategySelector;
+    private final ReportEventPublisher reportEventPublisher;
 
-    public SavedReportServiceImpl(SavedReportRepository savedReportRepository) {
+    public SavedReportServiceImpl(SavedReportRepository savedReportRepository,
+                                  RegenerationStrategySelector regenerationStrategySelector,
+                                  ReportEventPublisher reportEventPublisher) {
         this.savedReportRepository = savedReportRepository;
+        this.regenerationStrategySelector = regenerationStrategySelector;
+        this.reportEventPublisher = reportEventPublisher;
     }
 
     @Override
@@ -47,7 +58,9 @@ public class SavedReportServiceImpl implements SavedReportService {
 
     @Override
     public SavedReport createReport(SavedReport savedReport) {
-        return savedReportRepository.save(savedReport);
+        SavedReport saved = savedReportRepository.save(savedReport);
+        reportEventPublisher.publishReportGenerated(saved);
+        return saved;
     }
 
     @Override
@@ -118,7 +131,9 @@ public class SavedReportServiceImpl implements SavedReportService {
         savedReport.setStatus(ReportStatus.GENERATED);
         savedReport.setCreatedAt(LocalDateTime.now());
 
-        return savedReportRepository.save(savedReport);
+        SavedReport saved = savedReportRepository.save(savedReport);
+        reportEventPublisher.publishReportGenerated(saved);
+        return saved;
     }
 
     @Override
@@ -278,6 +293,68 @@ public class SavedReportServiceImpl implements SavedReportService {
 
         report.setReportConfig(config);
 
-        return savedReportRepository.save(report);
+        SavedReport saved = savedReportRepository.save(report);
+        reportEventPublisher.publishReportRegenerated(saved, "FAILED_REPORT_RETRY", false);
+        return saved;
+    }
+
+    @Override
+    @Transactional
+    public RegenerateReportResult regenerateReportWithSnapshot(Long id, RegenerateReportRequest request) {
+        SavedReport report = findReportOrThrow(id);
+
+        if (request == null) {
+            request = new RegenerateReportRequest();
+        }
+
+        RegenerationStrategy strategy = regenerationStrategySelector.select(report, request);
+        RegenerateReportResult result = strategy.regenerate(report, request);
+
+        SavedReport refreshedReport = findReportOrThrow(id);
+        boolean snapshotRequested = resolveSnapshotRequested(request);
+
+        if (refreshedReport.getStatus() == ReportStatus.GENERATED) {
+            reportEventPublisher.publishReportRegenerated(
+                    refreshedReport,
+                    strategy.getClass().getSimpleName(),
+                    snapshotRequested
+            );
+        } else {
+            reportEventPublisher.publishReportRegenerationDenied(
+                    refreshedReport,
+                    "Report was not regenerated by selected strategy"
+            );
+        }
+
+        return result;
+    }
+
+    private boolean resolveSnapshotRequested(RegenerateReportRequest request) {
+        if (request == null) {
+            return false;
+        }
+
+        List<String> possibleMethodNames = List.of(
+                "getCreateSnapshot",
+                "isCreateSnapshot",
+                "getSnapshotRequested",
+                "isSnapshotRequested",
+                "getWithSnapshot",
+                "isWithSnapshot"
+        );
+
+        for (String methodName : possibleMethodNames) {
+            try {
+                Object value = request.getClass().getMethod(methodName).invoke(request);
+
+                if (value instanceof Boolean booleanValue) {
+                    return booleanValue;
+                }
+            } catch (Exception ignored) {
+                // Try the next possible method name.
+            }
+        }
+
+        return false;
     }
 }

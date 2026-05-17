@@ -6,6 +6,8 @@ public interface OverspentBudgetProjection {
 
     Long getBudgetId();
 
+    Long getUserId();
+
     String getUserName();
 
     String getCategory();

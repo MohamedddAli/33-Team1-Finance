@@ -17,6 +17,10 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.amqp.rabbit.core.RabbitTemplate;
+import com.team33.financetracker.user.config.RabbitMQConfig;
+import java.util.HashMap;
+import java.util.Map;
 
 import java.time.LocalDateTime;
 
@@ -30,6 +34,7 @@ public class AuthService {
     private final AuthEventRepository authEventRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
+    private final RabbitTemplate rabbitTemplate;
 
     @Transactional
     public AuthResponse register(RegisterRequest request) {
@@ -60,6 +65,16 @@ public class AuthService {
         user.setStatus(UserStatus.ACTIVE);
 
         user = userRepository.save(user);
+        // Publish user.registered event to RabbitMQ
+        try {
+            Map<String, Object> eventPayload = new HashMap<>();
+            eventPayload.put("userId", user.getId());
+            eventPayload.put("email", user.getEmail());
+            eventPayload.put("role", user.getRole().name());
+            rabbitTemplate.convertAndSend(RabbitMQConfig.USER_EVENTS_EXCHANGE, "user.registered", eventPayload);
+        } catch (Exception e) {
+            logger.warn("Failed to publish user.registered event: {}", e.getMessage());
+        }
 
         // e) Log REGISTERED event to MongoDB
         AuthEvent event = AuthEvent.builder()

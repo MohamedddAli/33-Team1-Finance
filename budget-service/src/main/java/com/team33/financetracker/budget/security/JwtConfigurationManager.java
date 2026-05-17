@@ -2,7 +2,7 @@ package com.team33.financetracker.budget.security;
 
 public final class JwtConfigurationManager {
 
-    private static final String DEFAULT_SECRET = "REPLACE_WITH_A_VALID_44_CHAR_BASE64_SECRET";
+    private static final String DEFAULT_SECRET = "WL2GIPbAK8ifui7qP5q+reFVrYXFt2Z3O6FQbOZfzzE=";
     private static final long DEFAULT_EXPIRATION_MS = 86_400_000L;
 
     private final String secret;

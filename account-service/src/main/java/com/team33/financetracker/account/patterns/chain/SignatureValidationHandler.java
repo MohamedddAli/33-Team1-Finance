@@ -1,7 +1,12 @@
 package com.team33.financetracker.account.patterns.chain;
 
-import io.jsonwebtoken.Jwts;
 import com.team33.financetracker.account.patterns.singleton.JwtConfigurationManager;
+import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.io.Decoders;
+import io.jsonwebtoken.security.Keys;
+
+import javax.crypto.SecretKey;
+import java.nio.charset.StandardCharsets;
 
 public class SignatureValidationHandler extends AuthHandler {
 
@@ -11,7 +16,7 @@ public class SignatureValidationHandler extends AuthHandler {
             String secret = JwtConfigurationManager.getInstance().getSecret();
 
             Jwts.parserBuilder()
-                    .setSigningKey(secret.getBytes())
+                    .setSigningKey(signingKey(secret))
                     .build()
                     .parseClaimsJws(token);
 
@@ -20,5 +25,15 @@ public class SignatureValidationHandler extends AuthHandler {
         } catch (Exception e) {
             return false;
         }
+    }
+
+    private SecretKey signingKey(String secret) {
+        byte[] keyBytes;
+        try {
+            keyBytes = Decoders.BASE64.decode(secret);
+        } catch (IllegalArgumentException exception) {
+            keyBytes = secret.getBytes(StandardCharsets.UTF_8);
+        }
+        return Keys.hmacShaKeyFor(keyBytes);
     }
 }

@@ -1,0 +1,23 @@
+# Enable metrics with:
+# minikube addons enable metrics-server
+# kubectl apply -f k8s/hpa/transaction-service-hpa.yaml
+# kubectl get hpa -n financetracker
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: transaction-service-hpa
+  namespace: financetracker
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: transaction-service
+  minReplicas: 1
+  maxReplicas: 5
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 50

@@ -6,4 +6,6 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 public interface AccountStatementRepository extends JpaRepository<AccountStatement, Long> {
+
+    long countByAccountId(Long accountId);
 }

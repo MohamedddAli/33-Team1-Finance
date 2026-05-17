@@ -59,6 +59,15 @@ public class User {
     @Column(nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
+    // Maintained by the saga consumer (spec §8.2): incremented on
+    // transaction.completed, decremented on transaction.voided when the
+    // void rolls back a previously-counted transaction.
+    @Column(name = "transactions_completed")
+    private Long transactionsCompleted;
+
+    @Column(name = "transactions_voided")
+    private Long transactionsVoided;
+
     @OneToMany(mappedBy = "user", cascade = CascadeType.ALL, orphanRemoval = true)
     @JsonIgnoreProperties("user")
     private List<FinancialGoal> financialGoals = new ArrayList<>();
@@ -144,5 +153,21 @@ public class User {
 
     public void setFinancialGoals(List<FinancialGoal> financialGoals) {
         this.financialGoals = financialGoals;
+    }
+
+    public Long getTransactionsCompleted() {
+        return transactionsCompleted;
+    }
+
+    public void setTransactionsCompleted(Long transactionsCompleted) {
+        this.transactionsCompleted = transactionsCompleted;
+    }
+
+    public Long getTransactionsVoided() {
+        return transactionsVoided;
+    }
+
+    public void setTransactionsVoided(Long transactionsVoided) {
+        this.transactionsVoided = transactionsVoided;
     }
 }

@@ -3,7 +3,7 @@ spring:
     name: budget-service
 
   datasource:
-    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://postgres:5432/financedb}
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://budget-postgres:5432/financedb-budgets}
     username: ${SPRING_DATASOURCE_USERNAME:postgres}
     password: ${SPRING_DATASOURCE_PASSWORD:postgres}
 
@@ -34,9 +34,40 @@ spring:
     keyspace-name: ${SPRING_CASSANDRA_KEYSPACE_NAME:financeks}
     schema-action: CREATE_IF_NOT_EXISTS
 
+  rabbitmq:
+    host: ${SPRING_RABBITMQ_HOST:rabbitmq}
+    port: ${SPRING_RABBITMQ_PORT:5672}
+    username: ${SPRING_RABBITMQ_USERNAME:guest}
+    password: ${SPRING_RABBITMQ_PASSWORD:guest}
+    listener:
+      simple:
+        acknowledge-mode: auto
+        default-requeue-rejected: false
+        retry:
+          enabled: true
+          initial-interval: 1000
+          max-attempts: 3
+
 server:
   port: 8080
 
 jwt:
-  secret: ${JWT_SECRET:REPLACE_WITH_A_VALID_44_CHAR_BASE64_SECRET}
+  secret: ${JWT_SECRET:WL2GIPbAK8ifui7qP5q+reFVrYXFt2Z3O6FQbOZfzzE=}
   expiration: ${JWT_EXPIRATION_MS:86400000}
+
+feign:
+  user-service:
+    url: ${FEIGN_USER_SERVICE_URL:http://user-service:8080}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: "prometheus,health,info"
+  metrics:
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+
+loki:
+  url: ${LOKI_URL:http://loki:3100/loki/api/v1/push}
