@@ -25,13 +25,6 @@ public interface TransactionRepository extends JpaRepository<Transaction, Long> 
     @Query(value = "SELECT role FROM users WHERE id = :userId", nativeQuery = true)
     String findUserRoleById(@Param("userId") Long userId);
 
-    @Modifying
-    @Query(value = "UPDATE accounts SET balance = balance + :amount WHERE id = :accountId", nativeQuery = true)
-    void updateAccountBalance(@Param("accountId") Long accountId, @Param("amount") Double amount);
-
-    @Query(value = "SELECT COUNT(*) FROM accounts WHERE id = :accountId", nativeQuery = true)
-    int countAccountById(@Param("accountId") Long accountId);
-
     @Query(value = "SELECT COUNT(*) FROM transactions WHERE status IN ('PENDING', 'APPROVED') " +
                    "AND amount BETWEEN :minAmount AND :maxAmount", nativeQuery = true)
     int countSimilarActiveTransactions(@Param("minAmount") Double minAmount,

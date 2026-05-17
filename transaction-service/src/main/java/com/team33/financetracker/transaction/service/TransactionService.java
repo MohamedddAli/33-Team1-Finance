@@ -7,6 +7,7 @@ import com.team33.financetracker.transaction.dto.AccountDTO;
 import com.team33.financetracker.transaction.dto.AccountsExistDTO;
 import com.team33.financetracker.transaction.config.RabbitMQConfig;
 import com.team33.financetracker.transaction.events.TransactionCompletedEvent;
+import com.team33.financetracker.transaction.events.TransactionVoidedEvent;
 import com.team33.financetracker.transaction.dto.SplitDetailsDTO;
 import com.team33.financetracker.transaction.dto.AccountTransactionSummaryDTO;
 import com.team33.financetracker.transaction.dto.NetIncomeDTO;
@@ -215,33 +216,55 @@ public class TransactionService {
         return new TransferEstimateDTO(amount, transferFee, netTransfer, feePercentage);
     }
 
+    // States from which a user-initiated void is permitted (spec §8.4 state diagram).
+    // PENDING + APPROVED are direct-user flows; COMPLETING, REPORT_PENDING,
+    // REPORT_FAILED are valid mid-saga compensation entry points.
+    private static final java.util.EnumSet<TransactionStatus> VOIDABLE_STATES =
+            java.util.EnumSet.of(
+                    TransactionStatus.PENDING,
+                    TransactionStatus.APPROVED,
+                    TransactionStatus.COMPLETING,
+                    TransactionStatus.REPORT_PENDING,
+                    TransactionStatus.REPORT_FAILED);
+
     @Transactional
     @Caching(evict = {
         @CacheEvict(cacheNames = "transaction-service", key = "'crud::ById::transaction::' + #transactionId"),
         @CacheEvict(cacheNames = "transaction-service", key = "'S3-F12::' + #transactionId")
     })
-    public Transaction voidTransaction(Long transactionId) {
+    public Transaction voidTransaction(Long transactionId, String reason) {
         Transaction transaction = transactionRepository.findById(transactionId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Transaction not found"));
 
-        if (transaction.getStatus() != TransactionStatus.PENDING && transaction.getStatus() != TransactionStatus.APPROVED) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Only PENDING or APPROVED transactions can be voided");
+        TransactionStatus previousStatus = transaction.getStatus();
+        if (!VOIDABLE_STATES.contains(previousStatus)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Transaction in status " + previousStatus + " cannot be voided");
         }
 
-        if (transaction.getStatus() == TransactionStatus.APPROVED) {
-            if (transaction.getType() == TransactionType.INCOME) {
-                transactionRepository.updateAccountBalance(transaction.getAccountId(), transaction.getAmount());
-            } else if (transaction.getType() == TransactionType.EXPENSE) {
-                transactionRepository.updateAccountBalance(transaction.getAccountId(), transaction.getAmount());
-            } else if (transaction.getType() == TransactionType.TRANSFER) {
-                transactionRepository.updateAccountBalance(transaction.getAccountId(), transaction.getAmount());
-                transactionRepository.updateAccountBalance(transaction.getToAccountId(), transaction.getAmount());
-            }
-        }
-
+        // §8.4: local-only state mutation. Account-balance and budget reversal
+        // are owned by S2/S4 consumers of transaction.voided — we no longer
+        // touch the accounts table directly.
+        transaction.setPreviousStatus(previousStatus);
+        transaction.setReason(reason);
         transaction.setStatus(TransactionStatus.VOIDED);
+        Transaction saved = transactionRepository.save(transaction);
 
-        return transactionRepository.save(transaction);
+        rabbitMQEventPublisher.publish(
+                RabbitMQConfig.TRANSACTION_EVENTS_EXCHANGE,
+                "transaction.voided",
+                new TransactionVoidedEvent(
+                        saved.getId(),
+                        saved.getUserId(),
+                        saved.getAccountId(),
+                        saved.getToAccountId(),
+                        saved.getCategory() != null ? saved.getCategory().name() : null,
+                        saved.getType() != null ? saved.getType().name() : null,
+                        saved.getAmount(),
+                        previousStatus.name(),
+                        reason));
+
+        return saved;
     }
 
     public Transaction createTransaction(Transaction transaction) {

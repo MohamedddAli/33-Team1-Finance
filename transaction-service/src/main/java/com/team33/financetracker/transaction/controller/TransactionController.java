@@ -9,6 +9,7 @@ import com.team33.financetracker.transaction.dto.TransactionDetailsDTO;
 import com.team33.financetracker.transaction.dto.TransactionUpdateDTO;
 import com.team33.financetracker.transaction.dto.TransferEstimateDTO;
 import com.team33.financetracker.transaction.dto.TransferEstimateRequest;
+import com.team33.financetracker.transaction.dto.VoidTransactionRequest;
 import com.team33.financetracker.transaction.model.Transaction;
 import com.team33.financetracker.transaction.model.TransactionStatus;
 import com.team33.financetracker.transaction.model.TransactionType;
@@ -64,8 +65,11 @@ public class TransactionController {
     }
 
     @PutMapping("/{transactionId}/void")
-    public ResponseEntity<Transaction> voidTransaction(@PathVariable Long transactionId) {
-        return ResponseEntity.ok(transactionService.voidTransaction(transactionId));
+    public ResponseEntity<Transaction> voidTransaction(
+            @PathVariable Long transactionId,
+            @RequestBody(required = false) VoidTransactionRequest request) {
+        String reason = request != null ? request.reason() : null;
+        return ResponseEntity.ok(transactionService.voidTransaction(transactionId, reason));
     }
 
     @PostMapping
