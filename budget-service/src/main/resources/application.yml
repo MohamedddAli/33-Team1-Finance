@@ -63,7 +63,11 @@ management:
   endpoints:
     web:
       exposure:
-        include: prometheus,health,info
+        include: "prometheus,health,info"
+  metrics:
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
 
 loki:
   url: ${LOKI_URL:http://loki:3100/loki/api/v1/push}
