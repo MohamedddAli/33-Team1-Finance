@@ -1,5 +1,6 @@
 package com.team33.financetracker.reporting.saga.config;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.amqp.core.Binding;
 import org.springframework.amqp.core.BindingBuilder;
 import org.springframework.amqp.core.Queue;
@@ -161,8 +162,13 @@ public class SagaRabbitMQConfig {
     }
 
     @Bean
-    public Jackson2JsonMessageConverter sagaMessageConverter() {
-        return new Jackson2JsonMessageConverter();
+    public Jackson2JsonMessageConverter sagaMessageConverter(ObjectMapper objectMapper) {
+        // Pass the application's ObjectMapper through so JavaTimeModule (and
+        // any other modules JacksonConfig registered via findAndRegisterModules)
+        // are visible to AMQP payload deserialization. Without this, the
+        // converter builds its own bare ObjectMapper and TransactionCompleted
+        // Event's LocalDateTime completedAt field fails to deserialize.
+        return new Jackson2JsonMessageConverter(objectMapper);
     }
 
     @Bean(name = SAGA_RABBIT_TEMPLATE)
