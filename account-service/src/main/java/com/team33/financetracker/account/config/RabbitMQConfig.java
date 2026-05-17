@@ -69,6 +69,8 @@ public class RabbitMQConfig {
         return BindingBuilder.bind(sagaListenerDLQ())
                 .to(deadLetterExchange())
                 .with(SAGA_LISTENER_DLQ);
+    }
+
     public static final String ACCOUNT_EVENTS_EXCHANGE = "account.events";
     public static final String STATUS_CHANGED_KEY = "account.status-changed";
     public static final String ACCOUNT_RATED_KEY = "account.rated";
