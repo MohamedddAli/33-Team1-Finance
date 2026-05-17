@@ -31,7 +31,7 @@ public class JwtGatewayFilter implements GlobalFilter, Ordered {
         String path = exchange.getRequest().getURI().getPath();
 
         // Pass-through /api/auth/**
-        if (path.startsWith("/api/auth/")) {
+        if (path.startsWith("/api/auth/") || path.endsWith("/health")) {
             return chain.filter(exchange);
         }
 

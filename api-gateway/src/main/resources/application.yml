@@ -3,30 +3,33 @@ spring:
     name: api-gateway
   cloud:
     gateway:
-      routes:
-        - id: user-service
-          uri: http://user-service:8080
-          predicates:
-            # Two paths must be comma-separated WITHOUT a space — Spring
-            # Cloud Gateway parses the value verbatim and a leading space
-            # makes "/api/auth/**" unreachable, producing 404 at /api/auth.
-            - Path=/api/users/**,/api/auth/**
-        - id: account-service
-          uri: http://account-service:8080
-          predicates:
-            - Path=/api/accounts/**
-        - id: transaction-service
-          uri: http://transaction-service:8080
-          predicates:
-            - Path=/api/transactions/**
-        - id: budget-service
-          uri: http://budget-service:8080
-          predicates:
-            - Path=/api/budgets/**
-        - id: reporting-service
-          uri: http://reporting-service:8080
-          predicates:
-            - Path=/api/reports/**
+      server:
+        webflux:
+          routes:
+            - id: user-service-auth
+              uri: http://user-service:8080
+              predicates:
+                - Path=/api/auth/**
+            - id: user-service
+              uri: http://user-service:8080
+              predicates:
+                - Path=/api/users/**
+            - id: account-service
+              uri: http://account-service:8080
+              predicates:
+                - Path=/api/accounts/**
+            - id: transaction-service
+              uri: http://transaction-service:8080
+              predicates:
+                - Path=/api/transactions/**
+            - id: budget-service
+              uri: http://budget-service:8080
+              predicates:
+                - Path=/api/budgets/**
+            - id: reporting-service
+              uri: http://reporting-service:8080
+              predicates:
+                - Path=/api/reports/**
 
 server:
   port: 8080
