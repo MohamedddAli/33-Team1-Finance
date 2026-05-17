@@ -42,4 +42,28 @@ public interface UserRepository extends JpaRepository<User, Long> {
     @Query(value = "SELECT * FROM users WHERE id IN :ids", nativeQuery = true)
     List<User> findAllByIds(@Param("ids") List<Long> ids);
 
+    // ── Saga atomic counter UPDATEs (spec §8.2 + §16.11) ─────────────────────
+    // COALESCE handles rows whose nullable counters have not been touched
+    // since the column migration; GREATEST clamps the rollback at zero so a
+    // stray void event can never produce a negative count.
+
+    @Modifying
+    @Query(value = "UPDATE users SET transactions_completed = " +
+                   "COALESCE(transactions_completed, 0) + 1 " +
+                   "WHERE id = :userId", nativeQuery = true)
+    int incrementTransactionsCompleted(@Param("userId") Long userId);
+
+    @Modifying
+    @Query(value = "UPDATE users SET transactions_voided = " +
+                   "COALESCE(transactions_voided, 0) + 1, " +
+                   "transactions_completed = GREATEST(" +
+                   "COALESCE(transactions_completed, 0) - 1, 0) " +
+                   "WHERE id = :userId", nativeQuery = true)
+    int compensateVoidedTransaction(@Param("userId") Long userId);
+
+    @Modifying
+    @Query(value = "UPDATE users SET transactions_voided = " +
+                   "COALESCE(transactions_voided, 0) + 1 " +
+                   "WHERE id = :userId", nativeQuery = true)
+    int incrementTransactionsVoided(@Param("userId") Long userId);
 }
