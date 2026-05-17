@@ -5,6 +5,7 @@ import com.team33.financetracker.reporting.model.ReportStatus;
 import com.team33.financetracker.reporting.model.ReportType;
 import com.team33.financetracker.reporting.model.SavedReport;
 import com.team33.financetracker.reporting.repository.SavedReportRepository;
+import com.team33.financetracker.reporting.saga.audit.ReportAuditTrail;
 import com.team33.financetracker.reporting.saga.config.SagaRabbitMQConfig;
 import com.team33.financetracker.reporting.saga.events.ReportCompletedEvent;
 import com.team33.financetracker.reporting.saga.events.ReportFailedEvent;
@@ -51,17 +52,20 @@ public class TransactionSagaListener {
     private final ProcessedEventRepository processedEventRepository;
     private final UserServiceClient userServiceClient;
     private final SagaEventPublisher sagaEventPublisher;
+    private final ReportAuditTrail auditTrail;
     private final boolean simulateFailure;
 
     public TransactionSagaListener(SavedReportRepository savedReportRepository,
                                    ProcessedEventRepository processedEventRepository,
                                    UserServiceClient userServiceClient,
                                    SagaEventPublisher sagaEventPublisher,
+                                   ReportAuditTrail auditTrail,
                                    @Value("${reporting.saga.simulate-failure:false}") boolean simulateFailure) {
         this.savedReportRepository = savedReportRepository;
         this.processedEventRepository = processedEventRepository;
         this.userServiceClient = userServiceClient;
         this.sagaEventPublisher = sagaEventPublisher;
+        this.auditTrail = auditTrail;
         this.simulateFailure = simulateFailure;
     }
 
@@ -111,6 +115,9 @@ public class TransactionSagaListener {
         report.setReportConfig(reportConfig);
 
         SavedReport saved = savedReportRepository.save(report);
+        auditTrail.logSnapshotEvent(saved.getId(), event.userId(),
+                ReportType.CUSTOM.name(), "SNAPSHOT_PENDING",
+                "Saga snapshot created", event.transactionId());
 
         sagaEventPublisher.publish(
                 SagaRabbitMQConfig.REPORT_INITIATED_ROUTING_KEY,
@@ -131,6 +138,10 @@ public class TransactionSagaListener {
                 return;
             }
 
+            auditTrail.logSnapshotEvent(saved.getId(), event.userId(),
+                    ReportType.CUSTOM.name(), "SNAPSHOT_GENERATED",
+                    "Saga snapshot generated successfully", event.transactionId());
+
             sagaEventPublisher.publish(
                     SagaRabbitMQConfig.REPORT_COMPLETED_ROUTING_KEY,
                     new ReportCompletedEvent(saved.getId(), event.transactionId(),
@@ -139,6 +150,10 @@ public class TransactionSagaListener {
             log.error("Snapshot generation failed for txn {}", event.transactionId(), e);
             savedReportRepository.atomicTransitionStatus(
                     saved.getId(), ReportStatus.PENDING, ReportStatus.FAILED);
+            auditTrail.logSnapshotEvent(saved.getId(), event.userId(),
+                    ReportType.CUSTOM.name(), "SNAPSHOT_FAILED",
+                    "Snapshot generation failed: " + e.getMessage(),
+                    event.transactionId());
             sagaEventPublisher.publish(
                     SagaRabbitMQConfig.REPORT_FAILED_ROUTING_KEY,
                     new ReportFailedEvent(saved.getId(), event.transactionId(),
@@ -178,6 +193,12 @@ public class TransactionSagaListener {
             log.debug("Report {} not in GENERATED state — skipping archive", report.getId());
             return;
         }
+
+        auditTrail.logSnapshotEvent(report.getId(), event.userId(),
+                report.getReportType() == null ? null : report.getReportType().name(),
+                "SNAPSHOT_ARCHIVED",
+                "Archived due to transaction void: " + event.reason(),
+                event.transactionId());
 
         sagaEventPublisher.publish(
                 SagaRabbitMQConfig.REPORT_REVERTED_ROUTING_KEY,
