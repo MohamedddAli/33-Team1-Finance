@@ -13,6 +13,8 @@ import com.team33.financetracker.transaction.dto.TransferEstimateDTO;
 import com.team33.financetracker.transaction.dto.UserDTO;
 import com.team33.financetracker.transaction.event.TransactionEvent;
 import com.team33.financetracker.transaction.events.TransactionApprovedEvent;
+import com.team33.financetracker.transaction.events.TransactionCompletedEvent;
+import com.team33.financetracker.transaction.events.TransactionVoidedEvent;
 import com.team33.financetracker.transaction.factory.EventType;
 import com.team33.financetracker.transaction.factory.TransactionEventFactory;
 import com.team33.financetracker.transaction.messaging.RabbitMQEventPublisher;
@@ -215,11 +217,12 @@ public class TransactionService {
         Transaction transaction = transactionRepository.findById(transactionId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Transaction not found"));
 
-        if (transaction.getStatus() != TransactionStatus.PENDING && transaction.getStatus() != TransactionStatus.APPROVED) {
+        TransactionStatus previousStatus = transaction.getStatus();
+        if (previousStatus != TransactionStatus.PENDING && previousStatus != TransactionStatus.APPROVED) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Only PENDING or APPROVED transactions can be voided");
         }
 
-        if (transaction.getStatus() == TransactionStatus.APPROVED) {
+        if (previousStatus == TransactionStatus.APPROVED) {
             if (transaction.getType() == TransactionType.INCOME) {
                 transactionRepository.updateAccountBalance(transaction.getAccountId(), transaction.getAmount());
             } else if (transaction.getType() == TransactionType.EXPENSE) {
@@ -232,7 +235,25 @@ public class TransactionService {
 
         transaction.setStatus(TransactionStatus.VOIDED);
 
-        return transactionRepository.save(transaction);
+        Transaction savedTransaction = transactionRepository.save(transaction);
+
+        rabbitMQEventPublisher.publish(
+                RabbitMQConfig.TRANSACTION_EVENTS_EXCHANGE,
+                "transaction.voided",
+                new TransactionVoidedEvent(
+                        savedTransaction.getId(),
+                        savedTransaction.getUserId(),
+                        savedTransaction.getAccountId(),
+                        savedTransaction.getToAccountId(),
+                        savedTransaction.getCategory() != null ? savedTransaction.getCategory().name() : null,
+                        savedTransaction.getType() != null ? savedTransaction.getType().name() : null,
+                        savedTransaction.getAmount(),
+                        previousStatus.name(),
+                        "Transaction manually voided"
+                )
+        );
+
+        return savedTransaction;
     }
 
     public Transaction createTransaction(Transaction transaction) {
@@ -406,7 +427,7 @@ public class TransactionService {
                     "Only APPROVED transactions can be completed");
         }
 
-        transaction.setStatus(TransactionStatus.COMPLETED);
+        transaction.setStatus(TransactionStatus.COMPLETING);
         transaction.setCompletedAt(LocalDateTime.now());
 
         transactionRepository.addAmountToMatchingBudget(
@@ -416,7 +437,23 @@ public class TransactionService {
                 transaction.getTransactionDate().toLocalDate()
         );
 
-        return transactionRepository.save(transaction);
+        Transaction savedTransaction = transactionRepository.save(transaction);
+
+        rabbitMQEventPublisher.publish(
+                RabbitMQConfig.TRANSACTION_EVENTS_EXCHANGE,
+                "transaction.completed",
+                new TransactionCompletedEvent(
+                        savedTransaction.getId(),
+                        savedTransaction.getUserId(),
+                        savedTransaction.getAccountId(),
+                        savedTransaction.getCategory() != null ? savedTransaction.getCategory().name() : null,
+                        savedTransaction.getType() != null ? savedTransaction.getType().name() : null,
+                        savedTransaction.getAmount(),
+                        savedTransaction.getCompletedAt()
+                )
+        );
+
+        return savedTransaction;
     }
 
     public List<Object[]> getUserDetailsByTransactionId(Long transactionId) {

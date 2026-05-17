@@ -110,4 +110,20 @@ public interface TransactionRepository extends JpaRepository<Transaction, Long> 
             "WHERE t.id = :transactionId",
             nativeQuery = true)
     List<Object[]> findUserDetailsByTransactionId(@Param("transactionId") Long transactionId);
+
+    @Modifying
+    @Query(value = "UPDATE transactions SET status = 'VOIDED' WHERE user_id = :userId AND status = 'PENDING'", nativeQuery = true)
+    int voidPendingTransactionsForUser(@Param("userId") Long userId);
+
+    @Modifying
+    @Query(value = "UPDATE transactions SET status = 'VOIDED' WHERE account_id = :accountId AND status = 'PENDING'", nativeQuery = true)
+    int voidPendingTransactionsForAccount(@Param("accountId") Long accountId);
+
+    @Modifying
+    @Query(value = "UPDATE transactions SET status = 'REPORTED' WHERE id = :txnId AND status = 'REPORT_PENDING'", nativeQuery = true)
+    int markTransactionReported(@Param("txnId") Long txnId);
+
+    @Modifying
+    @Query(value = "UPDATE transactions SET status = :status WHERE id = :txnId", nativeQuery = true)
+    int updateTransactionStatus(@Param("txnId") Long txnId, @Param("status") String status);
 }
