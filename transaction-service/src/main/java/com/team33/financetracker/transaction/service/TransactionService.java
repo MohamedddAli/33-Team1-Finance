@@ -217,7 +217,7 @@ public class TransactionService {
 
     @Transactional
     @Caching(evict = {
-        @CacheEvict(cacheNames = "transaction-service", key = "crud::ById::transaction::' + #id"),
+        @CacheEvict(cacheNames = "transaction-service", key = "'crud::ById::transaction::' + #transactionId"),
         @CacheEvict(cacheNames = "transaction-service", key = "'S3-F12::' + #transactionId")
     })
     public Transaction voidTransaction(Long transactionId) {
@@ -310,7 +310,7 @@ public class TransactionService {
 
     @Transactional
     @Caching(evict = {
-        @CacheEvict(cacheNames = "transaction-service", key = "crud::ById::transaction::' + #id"),
+        @CacheEvict(cacheNames = "transaction-service", key = "'crud::ById::transaction::' + #id"),
         @CacheEvict(cacheNames = "transaction-service", key = "'S3-F12::' + #id")
     })
     public Transaction updateTransaction(Long id, TransactionUpdateDTO dto) {
@@ -333,7 +333,7 @@ public class TransactionService {
 
     @Transactional
     @Caching(evict = {
-        @CacheEvict(cacheNames = "transaction-service", key = "crud::ById::transaction::' + #id"),
+        @CacheEvict(cacheNames = "transaction-service", key = "'crud::ById::transaction::' + #id"),
         @CacheEvict(cacheNames = "transaction-service", key = "'S3-F12::' + #id")
     })
     public void deleteTransaction(Long id) {
