@@ -110,4 +110,61 @@ public interface TransactionRepository extends JpaRepository<Transaction, Long> 
             "WHERE t.id = :transactionId",
             nativeQuery = true)
     List<Object[]> findUserDetailsByTransactionId(@Param("transactionId") Long transactionId);
+
+    @Query(value =
+            "SELECT " +
+            "  COUNT(*) AS total_transactions, " +
+            "  COUNT(*) FILTER (WHERE status = 'COMPLETED') AS completed_transactions, " +
+            "  COUNT(*) FILTER (WHERE status = 'VOIDED') AS voided_transactions, " +
+            "  COALESCE(SUM(CASE WHEN status = 'COMPLETED' AND type = 'INCOME'  THEN amount ELSE 0 END), 0) AS total_income, " +
+            "  COALESCE(SUM(CASE WHEN status = 'COMPLETED' AND type = 'EXPENSE' THEN amount ELSE 0 END), 0) AS total_expenses " +
+            "FROM transactions " +
+            "WHERE user_id = :userId",
+            nativeQuery = true)
+    Object[] getUserTransactionSummary(@Param("userId") Long userId);
+
+    @Query(value =
+            "SELECT " +
+            "  COALESCE(SUM(CASE WHEN type = 'INCOME' THEN amount ELSE -amount END), 0) AS net_savings, " +
+            "  COUNT(*) AS transaction_count " +
+            "FROM transactions " +
+            "WHERE user_id = :userId " +
+            "  AND status = 'COMPLETED' " +
+            "  AND transaction_date >= :startDate " +
+            "  AND transaction_date <= :endDate",
+            nativeQuery = true)
+    Object[] getNetIncome(
+            @Param("userId") Long userId,
+            @Param("startDate") LocalDateTime startDate,
+            @Param("endDate") LocalDateTime endDate
+    );
+
+    @Query(value =
+            "SELECT COUNT(*) FROM transactions " +
+            "WHERE user_id = :userId AND status = 'COMPLETED'",
+            nativeQuery = true)
+    long countCompletedByUserId(@Param("userId") Long userId);
+
+    @Query(value =
+            "SELECT " +
+            "  COALESCE(SUM(CASE WHEN type = 'INCOME' THEN amount ELSE 0 END), 0) AS total_deposits, " +
+            "  COALESCE(SUM(CASE WHEN type = 'EXPENSE' THEN amount ELSE 0 END), 0) AS total_withdrawals, " +
+            "  COUNT(*) AS transaction_count " +
+            "FROM transactions " +
+            "WHERE account_id = :accountId " +
+            "  AND (:startDate IS NULL OR transaction_date >= :startDate) " +
+            "  AND (:endDate IS NULL OR transaction_date <= :endDate)",
+            nativeQuery = true)
+    Object[] getAccountTransactionSummary(
+            @Param("accountId") Long accountId,
+            @Param("startDate") LocalDateTime startDate,
+            @Param("endDate") LocalDateTime endDate
+    );
+
+    @Query(value =
+            "SELECT COUNT(*) FROM transactions " +
+            "WHERE (account_id = :accountId OR to_account_id = :accountId) " +
+            "  AND status = 'PENDING'",
+            nativeQuery = true)
+    int countPendingByAccountId(@Param("accountId") Long accountId);
 }

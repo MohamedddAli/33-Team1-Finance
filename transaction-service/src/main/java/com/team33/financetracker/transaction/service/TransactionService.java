@@ -5,7 +5,10 @@ import com.team33.financetracker.transaction.client.UserServiceClient;
 import com.team33.financetracker.transaction.dto.AccountsExistDTO;
 import com.team33.financetracker.transaction.config.RabbitMQConfig;
 import com.team33.financetracker.transaction.dto.SplitDetailsDTO;
+import com.team33.financetracker.transaction.dto.AccountTransactionSummaryDTO;
+import com.team33.financetracker.transaction.dto.NetIncomeDTO;
 import com.team33.financetracker.transaction.dto.TransactionAnalyticsDTO;
+import com.team33.financetracker.transaction.dto.UserTransactionSummaryDTO;
 import com.team33.financetracker.transaction.dto.TransactionAnalyticsDashboardDTO;
 import com.team33.financetracker.transaction.dto.TransactionDetailsDTO;
 import com.team33.financetracker.transaction.dto.TransactionUpdateDTO;
@@ -421,5 +424,51 @@ public class TransactionService {
 
     public List<Object[]> getUserDetailsByTransactionId(Long transactionId) {
         return transactionRepository.findUserDetailsByTransactionId(transactionId);
+    }
+
+    public UserTransactionSummaryDTO getUserTransactionSummary(Long userId) {
+        Object[] row = transactionRepository.getUserTransactionSummary(userId);
+        Object[] values = (row != null && row.length == 1 && row[0] instanceof Object[])
+                ? (Object[]) row[0] : row;
+        return new UserTransactionSummaryDTO(
+                toLong(values[0]),
+                toLong(values[1]),
+                toLong(values[2]),
+                toBigDecimal(values[3]).doubleValue(),
+                toBigDecimal(values[4]).doubleValue()
+        );
+    }
+
+    public NetIncomeDTO getNetIncome(Long userId, LocalDate startDate, LocalDate endDate) {
+        LocalDateTime start = startDate.atStartOfDay();
+        LocalDateTime end = endDate.atTime(23, 59, 59, 999_000_000);
+        Object[] row = transactionRepository.getNetIncome(userId, start, end);
+        Object[] values = (row != null && row.length == 1 && row[0] instanceof Object[])
+                ? (Object[]) row[0] : row;
+        return new NetIncomeDTO(
+                toBigDecimal(values[0]).doubleValue(),
+                toLong(values[1])
+        );
+    }
+
+    public long getCompletedTransactionCount(Long userId) {
+        return transactionRepository.countCompletedByUserId(userId);
+    }
+
+    public AccountTransactionSummaryDTO getAccountTransactionSummary(Long accountId,
+                                                                      LocalDate startDate,
+                                                                      LocalDate endDate) {
+        LocalDateTime start = startDate != null ? startDate.atStartOfDay() : null;
+        LocalDateTime end = endDate != null ? endDate.atTime(23, 59, 59, 999_000_000) : null;
+        Object[] row = transactionRepository.getAccountTransactionSummary(accountId, start, end);
+        Object[] values = (row != null && row.length == 1 && row[0] instanceof Object[])
+                ? (Object[]) row[0] : row;
+        double deposits = toBigDecimal(values[0]).doubleValue();
+        double withdrawals = toBigDecimal(values[1]).doubleValue();
+        return new AccountTransactionSummaryDTO(deposits, withdrawals, deposits - withdrawals, toLong(values[2]));
+    }
+
+    public int getPendingTransactionCount(Long accountId) {
+        return transactionRepository.countPendingByAccountId(accountId);
     }
 }
