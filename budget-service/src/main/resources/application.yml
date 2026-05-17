@@ -70,4 +70,7 @@ management:
         http.server.requests: true
 
 loki:
-  url: ${LOKI_URL:http://loki:3100/loki/api/v1/push}
+  url: ${LOKI_URL:http://loki.monitoring.svc.cluster.local:3100/loki/api/v1/push}
+
+app:
+  env: ${APP_ENV:k8s}

@@ -15,33 +15,20 @@ import com.team33.financetracker.reporting.saga.events.TransactionVoidedEvent;
 import com.team33.financetracker.reporting.saga.model.ProcessedEvent;
 import com.team33.financetracker.reporting.saga.repository.ProcessedEventRepository;
 import feign.FeignException;
+import java.time.LocalDate;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
+import org.springframework.amqp.core.Message;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDate;
-import java.util.HashMap;
-import java.util.Map;
-import java.util.Optional;
-
-/**
- * Drives the choreography saga from S5's side (spec §8.9). One listener per
- * routing key, both anchored on the qualified saga listener-container factory
- * so deserialization goes through Jackson without affecting the existing
- * reporting consumer.
- *
- * <p>Every flow follows the same skeleton: dedupe on (routingKey, transactionId)
- * (Rule §16.12), apply the state mutation via an atomic state-conditional
- * UPDATE on SavedReport (Rule §16.11), then publish the next saga event.
- *
- * <p>{@code reporting.saga.simulate-failure} flips the snapshot-generation
- * step into a deterministic failure for Scenario B test coverage; it has no
- * effect at default config.
- */
 @Component
 public class TransactionSagaListener {
 
@@ -69,25 +56,66 @@ public class TransactionSagaListener {
     @RabbitListener(
             queues = SagaRabbitMQConfig.TRANSACTION_COMPLETED_QUEUE,
             containerFactory = SagaRabbitMQConfig.SAGA_LISTENER_CONTAINER_FACTORY)
+    public void onTransactionCompleted(TransactionCompletedEvent event, Message message) {
+        try {
+            putMessageMdc(message, SagaRabbitMQConfig.TRANSACTION_COMPLETED_ROUTING_KEY);
+            putTransactionMdc(event);
+            log.info("Consuming {} for reporting saga", SagaRabbitMQConfig.TRANSACTION_COMPLETED_ROUTING_KEY);
+            handleTransactionCompleted(event);
+            log.info("Processed {} for reporting saga", SagaRabbitMQConfig.TRANSACTION_COMPLETED_ROUTING_KEY);
+        } catch (RuntimeException e) {
+            log.error("Failed to process {} for reporting saga",
+                    SagaRabbitMQConfig.TRANSACTION_COMPLETED_ROUTING_KEY, e);
+            throw e;
+        } finally {
+            MDC.clear();
+        }
+    }
+
     public void onTransactionCompleted(TransactionCompletedEvent event) {
+        onTransactionCompleted(event, null);
+    }
+
+    @Transactional
+    @RabbitListener(
+            queues = SagaRabbitMQConfig.TRANSACTION_VOIDED_QUEUE,
+            containerFactory = SagaRabbitMQConfig.SAGA_LISTENER_CONTAINER_FACTORY)
+    public void onTransactionVoided(TransactionVoidedEvent event, Message message) {
+        try {
+            putMessageMdc(message, SagaRabbitMQConfig.TRANSACTION_VOIDED_ROUTING_KEY);
+            putTransactionMdc(event);
+            log.info("Consuming {} for reporting saga", SagaRabbitMQConfig.TRANSACTION_VOIDED_ROUTING_KEY);
+            handleTransactionVoided(event);
+            log.info("Processed {} for reporting saga", SagaRabbitMQConfig.TRANSACTION_VOIDED_ROUTING_KEY);
+        } catch (RuntimeException e) {
+            log.error("Failed to process {} for reporting saga",
+                    SagaRabbitMQConfig.TRANSACTION_VOIDED_ROUTING_KEY, e);
+            throw e;
+        } finally {
+            MDC.clear();
+        }
+    }
+
+    public void onTransactionVoided(TransactionVoidedEvent event) {
+        onTransactionVoided(event, null);
+    }
+
+    private void handleTransactionCompleted(TransactionCompletedEvent event) {
         if (event == null || event.transactionId() == null) {
-            log.warn("Dropping transaction.completed — missing transactionId");
+            log.warn("Dropping transaction.completed - missing transactionId");
             return;
         }
-        if (!recordProcessed(SagaRabbitMQConfig.TRANSACTION_COMPLETED_ROUTING_KEY,
-                             event.transactionId())) {
-            log.debug("transaction.completed for txn {} already processed",
-                    event.transactionId());
+        if (!recordProcessed(SagaRabbitMQConfig.TRANSACTION_COMPLETED_ROUTING_KEY, event.transactionId())) {
+            log.debug("transaction.completed for txn {} already processed", event.transactionId());
             return;
         }
 
-        // Feign call to S1 for user profile (spec §8.9 step 2). Failure here
-        // bubbles out so Spring AMQP retries; eventually the message reaches
-        // the DLQ per §8.10 and the saga stalls until an operator intervenes.
         try {
+            log.info("Feign call to user-service.getUserProfile starting for userId={}", event.userId());
             userServiceClient.getUserProfile(event.userId());
+            log.info("Feign call to user-service.getUserProfile succeeded for userId={}", event.userId());
         } catch (FeignException e) {
-            log.error("Failed to fetch user profile for saga snapshot of txn {}",
+            log.error("Feign call to user-service.getUserProfile failed for saga snapshot of txn {}",
                     event.transactionId(), e);
             throw e;
         }
@@ -101,7 +129,7 @@ public class TransactionSagaListener {
                 : LocalDate.now();
         report.setPeriodStart(snapshotDate);
         report.setPeriodEnd(snapshotDate);
-        report.setName("Saga Snapshot — Txn#" + event.transactionId());
+        report.setName("Saga Snapshot - Txn#" + event.transactionId());
 
         Map<String, Object> reportConfig = new HashMap<>();
         reportConfig.put("snapshotKind", "audit");
@@ -111,6 +139,7 @@ public class TransactionSagaListener {
         report.setReportConfig(reportConfig);
 
         SavedReport saved = savedReportRepository.save(report);
+        MDC.put("reportId", String.valueOf(saved.getId()));
 
         sagaEventPublisher.publish(
                 SagaRabbitMQConfig.REPORT_INITIATED_ROUTING_KEY,
@@ -120,62 +149,46 @@ public class TransactionSagaListener {
             if (simulateFailure) {
                 throw new IllegalStateException("Simulated snapshot generation failure");
             }
-            // Real snapshot work would write more keys into reportConfig here —
-            // current scope is the choreography contract, not the report body.
-
             int rows = savedReportRepository.atomicTransitionStatus(
                     saved.getId(), ReportStatus.PENDING, ReportStatus.GENERATED);
             if (rows == 0) {
-                log.debug("Report {} no longer PENDING (likely archived by concurrent void)",
-                        saved.getId());
+                log.debug("Report {} no longer PENDING", saved.getId());
                 return;
             }
-
             sagaEventPublisher.publish(
                     SagaRabbitMQConfig.REPORT_COMPLETED_ROUTING_KEY,
-                    new ReportCompletedEvent(saved.getId(), event.transactionId(),
-                            event.userId(), ReportType.CUSTOM.name()));
+                    new ReportCompletedEvent(saved.getId(), event.transactionId(), event.userId(), ReportType.CUSTOM.name()));
         } catch (Exception e) {
             log.error("Snapshot generation failed for txn {}", event.transactionId(), e);
-            savedReportRepository.atomicTransitionStatus(
-                    saved.getId(), ReportStatus.PENDING, ReportStatus.FAILED);
+            savedReportRepository.atomicTransitionStatus(saved.getId(), ReportStatus.PENDING, ReportStatus.FAILED);
             sagaEventPublisher.publish(
                     SagaRabbitMQConfig.REPORT_FAILED_ROUTING_KEY,
-                    new ReportFailedEvent(saved.getId(), event.transactionId(),
-                            event.userId(), e.getMessage()));
+                    new ReportFailedEvent(saved.getId(), event.transactionId(), event.userId(), e.getMessage()));
         }
     }
 
-    @Transactional
-    @RabbitListener(
-            queues = SagaRabbitMQConfig.TRANSACTION_VOIDED_QUEUE,
-            containerFactory = SagaRabbitMQConfig.SAGA_LISTENER_CONTAINER_FACTORY)
-    public void onTransactionVoided(TransactionVoidedEvent event) {
+    private void handleTransactionVoided(TransactionVoidedEvent event) {
         if (event == null || event.transactionId() == null) {
-            log.warn("Dropping transaction.voided — missing transactionId");
+            log.warn("Dropping transaction.voided - missing transactionId");
             return;
         }
-        if (!recordProcessed(SagaRabbitMQConfig.TRANSACTION_VOIDED_ROUTING_KEY,
-                             event.transactionId())) {
-            log.debug("transaction.voided for txn {} already processed",
-                    event.transactionId());
+        if (!recordProcessed(SagaRabbitMQConfig.TRANSACTION_VOIDED_ROUTING_KEY, event.transactionId())) {
+            log.debug("transaction.voided for txn {} already processed", event.transactionId());
             return;
         }
 
-        Optional<SavedReport> maybeReport =
-                savedReportRepository.findByTransactionId(event.transactionId());
+        Optional<SavedReport> maybeReport = savedReportRepository.findByTransactionId(event.transactionId());
         if (maybeReport.isEmpty()) {
-            // Transaction voided before any saga snapshot was created — nothing
-            // to archive, and S3 isn't expecting report.reverted for this txn.
-            log.debug("No saga snapshot for txn {} — voided pre-saga", event.transactionId());
+            log.debug("No saga snapshot for txn {} - voided pre-saga", event.transactionId());
             return;
         }
 
         SavedReport report = maybeReport.get();
+        MDC.put("reportId", String.valueOf(report.getId()));
         int rows = savedReportRepository.atomicTransitionStatus(
                 report.getId(), ReportStatus.GENERATED, ReportStatus.ARCHIVED);
         if (rows == 0) {
-            log.debug("Report {} not in GENERATED state — skipping archive", report.getId());
+            log.debug("Report {} not in GENERATED state - skipping archive", report.getId());
             return;
         }
 
@@ -184,12 +197,6 @@ public class TransactionSagaListener {
                 new ReportRevertedEvent(report.getId(), event.transactionId(), event.userId()));
     }
 
-    /**
-     * @return {@code true} if this delivery is the first one for the
-     *         (routingKey, transactionId) pair, {@code false} on a duplicate.
-     *         A unique-constraint violation race collapses to the duplicate
-     *         branch so we never double-apply the mutation.
-     */
     private boolean recordProcessed(String routingKey, Long transactionId) {
         String eventId = String.valueOf(transactionId);
         if (processedEventRepository.existsByRoutingKeyAndEventId(routingKey, eventId)) {
@@ -200,6 +207,43 @@ public class TransactionSagaListener {
             return true;
         } catch (DataIntegrityViolationException e) {
             return false;
+        }
+    }
+
+    private void putMessageMdc(Message message, String routingKey) {
+        if (message != null) {
+            Object correlationId = message.getMessageProperties().getHeaders().get("X-Correlation-ID");
+            if (correlationId == null) {
+                correlationId = message.getMessageProperties().getCorrelationId();
+            }
+            if (correlationId != null) {
+                MDC.put("correlationId", String.valueOf(correlationId));
+            }
+        }
+        MDC.put("routingKey", routingKey);
+    }
+
+    private void putTransactionMdc(TransactionCompletedEvent event) {
+        if (event == null) {
+            return;
+        }
+        if (event.transactionId() != null) {
+            MDC.put("transactionId", String.valueOf(event.transactionId()));
+        }
+        if (event.userId() != null) {
+            MDC.put("userId", String.valueOf(event.userId()));
+        }
+    }
+
+    private void putTransactionMdc(TransactionVoidedEvent event) {
+        if (event == null) {
+            return;
+        }
+        if (event.transactionId() != null) {
+            MDC.put("transactionId", String.valueOf(event.transactionId()));
+        }
+        if (event.userId() != null) {
+            MDC.put("userId", String.valueOf(event.userId()));
         }
     }
 }

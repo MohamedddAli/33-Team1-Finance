@@ -29,6 +29,7 @@ import com.team33.financetracker.transaction.repository.TransactionRepository;
 import feign.FeignException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.cache.annotation.Caching;
@@ -155,7 +156,7 @@ public class TransactionService {
         } catch (FeignException.NotFound e) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Approver not found");
         } catch (FeignException e) {
-            log.warn("user-service unavailable for approver {}: {}", approverId, e.getMessage());
+            log.warn("Feign call to user-service.getUser failed for approver {}: {}", approverId, e.getMessage());
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "User service temporarily unavailable");
         }
 
@@ -167,10 +168,7 @@ public class TransactionService {
         transaction.setStatus(TransactionStatus.APPROVED);
         transactionRepository.save(transaction);
 
-        rabbitMQEventPublisher.publish(
-                RabbitMQConfig.TRANSACTION_EVENTS_EXCHANGE,
-                "transaction.approved",
-                new TransactionApprovedEvent(
+        publishWithTransactionMdc(transaction, "transaction.approved", new TransactionApprovedEvent(
                         transaction.getId(),
                         transaction.getAccountId(),
                         transaction.getToAccountId(),
@@ -190,7 +188,7 @@ public class TransactionService {
         } catch (ResponseStatusException e) {
             throw e;
         } catch (feign.FeignException e) {
-            log.warn("account-service unavailable during estimate: {}", e.getMessage());
+            log.warn("Feign call to account-service.accountsExist failed during estimate: {}", e.getMessage());
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Account service temporarily unavailable");
         }
         if (amount == null || amount <= 0) {
@@ -250,10 +248,7 @@ public class TransactionService {
         transaction.setStatus(TransactionStatus.VOIDED);
         Transaction saved = transactionRepository.save(transaction);
 
-        rabbitMQEventPublisher.publish(
-                RabbitMQConfig.TRANSACTION_EVENTS_EXCHANGE,
-                "transaction.voided",
-                new TransactionVoidedEvent(
+        publishWithTransactionMdc(saved, "transaction.voided", new TransactionVoidedEvent(
                         saved.getId(),
                         saved.getUserId(),
                         saved.getAccountId(),
@@ -449,7 +444,7 @@ public class TransactionService {
         } catch (FeignException.NotFound e) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "User not found");
         } catch (FeignException e) {
-            log.warn("user-service unavailable during complete-pre-check for user {}: {}",
+            log.warn("Feign call to user-service.getUser failed during complete-pre-check for user {}: {}",
                     transaction.getUserId(), e.getMessage());
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
                     "User service temporarily unavailable");
@@ -464,7 +459,7 @@ public class TransactionService {
         } catch (FeignException.NotFound e) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Account not found");
         } catch (FeignException e) {
-            log.warn("account-service unavailable during complete-pre-check for account {}: {}",
+            log.warn("Feign call to account-service.getAccount failed during complete-pre-check for account {}: {}",
                     transaction.getAccountId(), e.getMessage());
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
                     "Account service temporarily unavailable");
@@ -480,20 +475,19 @@ public class TransactionService {
             log.debug("No active budget for user {} category {} — saga proceeds without budget increment",
                     transaction.getUserId(), transaction.getCategory());
         } catch (FeignException e) {
-            log.warn("budget-service unavailable during complete-pre-check: {}", e.getMessage());
+            log.warn("Feign call to budget-service.getActiveBudget failed during complete-pre-check: {}", e.getMessage());
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
                     "Budget service temporarily unavailable");
         }
 
         // Pre-checks passed — enter the saga.
+        log.info("Saga transitioning transactionId={} from {} to {}",
+                transaction.getId(), transaction.getStatus(), TransactionStatus.COMPLETING);
         transaction.setStatus(TransactionStatus.COMPLETING);
         Transaction saved = transactionRepository.save(transaction);
 
         LocalDateTime completedAt = LocalDateTime.now();
-        rabbitMQEventPublisher.publish(
-                RabbitMQConfig.TRANSACTION_EVENTS_EXCHANGE,
-                "transaction.completed",
-                new TransactionCompletedEvent(
+        publishWithTransactionMdc(saved, "transaction.completed", new TransactionCompletedEvent(
                         saved.getId(),
                         saved.getUserId(),
                         saved.getAccountId(),
@@ -506,7 +500,35 @@ public class TransactionService {
     }
 
     public List<Object[]> getUserDetailsByTransactionId(Long transactionId) {
-        return transactionRepository.findUserDetailsByTransactionId(transactionId);
+        Transaction transaction = transactionRepository.findById(transactionId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Transaction not found"));
+
+        AccountDTO account;
+        try {
+            account = accountServiceClient.getAccount(transaction.getAccountId());
+        } catch (FeignException.NotFound e) {
+            return List.of();
+        } catch (FeignException e) {
+            log.warn("Feign call to account-service.getAccount failed while loading transaction owner: {}", e.getMessage());
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Account service temporarily unavailable");
+        }
+
+        Long ownerId = account.userId() != null ? account.userId() : transaction.getUserId();
+        if (ownerId == null) {
+            return List.of();
+        }
+
+        UserDTO user;
+        try {
+            user = userServiceClient.getUser(ownerId);
+        } catch (FeignException.NotFound e) {
+            return List.of();
+        } catch (FeignException e) {
+            log.warn("Feign call to user-service.getUser failed while loading transaction owner: {}", e.getMessage());
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "User service temporarily unavailable");
+        }
+
+        return List.<Object[]>of(new Object[] { user.id(), user.name(), "" });
     }
 
     public UserTransactionSummaryDTO getUserTransactionSummary(Long userId) {
@@ -553,5 +575,18 @@ public class TransactionService {
 
     public int getPendingTransactionCount(Long accountId) {
         return transactionRepository.countPendingByAccountId(accountId);
+    }
+
+    private void publishWithTransactionMdc(Transaction transaction, String routingKey, Object event) {
+        try {
+            MDC.put("transactionId", String.valueOf(transaction.getId()));
+            MDC.put("userId", String.valueOf(transaction.getUserId()));
+            MDC.put("accountId", String.valueOf(transaction.getAccountId()));
+            rabbitMQEventPublisher.publish(RabbitMQConfig.TRANSACTION_EVENTS_EXCHANGE, routingKey, event);
+        } finally {
+            MDC.remove("transactionId");
+            MDC.remove("userId");
+            MDC.remove("accountId");
+        }
     }
 }

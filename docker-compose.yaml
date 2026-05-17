@@ -16,6 +16,11 @@ services:
       SPRING_RABBITMQ_PORT: 5672
       SPRING_RABBITMQ_USERNAME: guest
       SPRING_RABBITMQ_PASSWORD: guest
+      FEIGN_TRANSACTION_SERVICE_URL: http://transaction-service:8080
+      FEIGN_BUDGET_SERVICE_URL: http://budget-service:8080
+      LOKI_URL: http://loki:3100/loki/api/v1/push
+      APP_ENV: local
+      JWT_SECRET: WL2GIPbAK8ifui7qP5q+reFVrYXFt2Z3O6FQbOZfzzE=
     depends_on:
       - user-postgres
       - mongo
@@ -34,8 +39,16 @@ services:
       SPRING_DATA_REDIS_HOST: redis
       SPRING_DATA_REDIS_PORT: 6379
       SPRING_DATA_REDIS_PASSWORD: redispass
-      SPRING_ELASTICSEARCH_URIS: http://elasticsearch:9200
-      TRANSACTION_SERVICE_URL: http://transaction-service:8080
+      SPRING_DATA_ELASTICSEARCH_URIS: http://elasticsearch:9200
+      FEIGN_TRANSACTION_SERVICE_URL: http://transaction-service:8080
+      FEIGN_USER_SERVICE_URL: http://user-service:8080
+      LOKI_URL: http://loki:3100/loki/api/v1/push
+      APP_ENV: local
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_PORT: 5672
+      SPRING_RABBITMQ_USERNAME: guest
+      SPRING_RABBITMQ_PASSWORD: guest
+      JWT_SECRET: WL2GIPbAK8ifui7qP5q+reFVrYXFt2Z3O6FQbOZfzzE=
     depends_on:
       - account-postgres
       - mongo
@@ -61,8 +74,13 @@ services:
       SPRING_NEO4J_URI: bolt://neo4j:7687
       SPRING_NEO4J_AUTHENTICATION_USERNAME: neo4j
       SPRING_NEO4J_AUTHENTICATION_PASSWORD: neo4jpass
-      USER_SERVICE_URL: http://user-service:8080
-      ACCOUNT_SERVICE_URL: http://account-service:8080
+      FEIGN_USER_SERVICE_URL: http://user-service:8080
+      FEIGN_ACCOUNT_SERVICE_URL: http://account-service:8080
+      FEIGN_BUDGET_SERVICE_URL: http://budget-service:8080
+      FEIGN_REPORTING_SERVICE_URL: http://reporting-service:8080
+      LOKI_URL: http://loki:3100/loki/api/v1/push
+      APP_ENV: local
+      JWT_SECRET: WL2GIPbAK8ifui7qP5q+reFVrYXFt2Z3O6FQbOZfzzE=
     depends_on:
       - transaction-postgres
       - mongo
@@ -92,6 +110,10 @@ services:
       SPRING_CASSANDRA_PORT: 9042
       SPRING_CASSANDRA_LOCAL_DATACENTER: datacenter1
       SPRING_CASSANDRA_KEYSPACE_NAME: financeks
+      FEIGN_USER_SERVICE_URL: http://user-service:8080
+      LOKI_URL: http://loki:3100/loki/api/v1/push
+      APP_ENV: local
+      JWT_SECRET: WL2GIPbAK8ifui7qP5q+reFVrYXFt2Z3O6FQbOZfzzE=
     depends_on:
       - budget-postgres
       - mongo
@@ -123,6 +145,8 @@ services:
       ACCOUNT_SERVICE_URL: http://account-service:8080
       TRANSACTION_SERVICE_URL: http://transaction-service:8080
       BUDGET_SERVICE_URL: http://budget-service:8080
+      LOKI_URL: http://loki:3100/loki/api/v1/push
+      APP_ENV: local
     depends_on:
       - reporting-postgres
       - mongo
@@ -258,6 +282,14 @@ services:
       timeout: 5s
       retries: 10
 
+  loki:
+    image: grafana/loki:2.9.4
+    container_name: finance-loki
+    ports:
+      - "3100:3100"
+    volumes:
+      - loki-data:/loki
+
   # Elasticsearch Service (Full-text search)
   elasticsearch:
     image: elasticsearch:8.19.12
@@ -330,3 +362,4 @@ volumes:
   cassandra-data:
   redis-data:
   rabbitmq-data:
+  loki-data:

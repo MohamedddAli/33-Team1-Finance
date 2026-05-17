@@ -12,33 +12,17 @@ import java.util.Locale;
 import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
 import org.springframework.amqp.core.Message;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * S1 saga consumer (spec §8.2 — "Update user txn stats (local DB)"). Reads the
- * message body manually instead of relying on Jackson auto-conversion so the
- * routing key can drive payload deserialization and so unknown payload shapes
- * never poison the default listener factory used elsewhere in the service.
- *
- * <p>Both events flow through the existing {@code transaction.user.queue},
- * which is bound to {@code transaction.completed} and {@code transaction.voided}
- * already.
- */
 @Component
 public class TransactionEventConsumer {
 
     private static final Logger log = LoggerFactory.getLogger(TransactionEventConsumer.class);
-
-    /**
-     * For a void cascade to be a true compensation, the transaction must have
-     * been counted as "completed" first. PENDING/APPROVED voids never reached
-     * that point, so they're recorded as a void without rolling back the
-     * completed counter. Mirrors S4 + S5's handling of {@code previousStatus}.
-     */
     private static final Set<String> VOID_ROLLBACK_STATUSES =
             Set.of("COMPLETING", "REPORT_PENDING", "REPORT_FAILED", "REPORTED");
 
@@ -59,6 +43,8 @@ public class TransactionEventConsumer {
     public void handleTransactionEvent(Message message) throws IOException {
         String routingKey = message.getMessageProperties().getReceivedRoutingKey();
         try {
+            putMessageMdc(message, routingKey);
+            log.info("Consuming {} for user transaction stats", routingKey);
             if ("transaction.completed".equals(routingKey)) {
                 handleCompleted(read(message, TransactionCompletedEvent.class));
             } else if ("transaction.voided".equals(routingKey)) {
@@ -66,38 +52,38 @@ public class TransactionEventConsumer {
             } else {
                 log.debug("Ignoring unsupported routing key {}", routingKey);
             }
+            log.info("Processed {} for user transaction stats", routingKey);
         } catch (IOException e) {
-            // Bad payload — log and ACK so it doesn't poison-pill the queue.
-            // A retry won't help; an unparseable body will fail every time.
-            log.error("Failed to parse {} payload — dropping message", routingKey, e);
+            log.error("Failed to process {} payload - dropping message", routingKey, e);
+        } finally {
+            MDC.clear();
         }
     }
 
     private void handleCompleted(TransactionCompletedEvent event) {
         if (event == null || event.userId() == null || event.transactionId() == null) {
-            log.warn("Dropping transaction.completed — missing userId or transactionId");
+            log.warn("Dropping transaction.completed - missing userId or transactionId");
             return;
         }
+        putEventMdc(event.userId(), event.transactionId());
         if (!recordProcessed("transaction.completed", event.transactionId())) {
-            log.debug("transaction.completed for txn {} already processed",
-                    event.transactionId());
+            log.debug("transaction.completed for txn {} already processed", event.transactionId());
             return;
         }
         int rows = userRepository.incrementTransactionsCompleted(event.userId());
         if (rows == 0) {
-            log.debug("User {} not found — completed counter not incremented",
-                    event.userId());
+            log.debug("User {} not found - completed counter not incremented", event.userId());
         }
     }
 
     private void handleVoided(TransactionVoidedEvent event) {
         if (event == null || event.userId() == null || event.transactionId() == null) {
-            log.warn("Dropping transaction.voided — missing userId or transactionId");
+            log.warn("Dropping transaction.voided - missing userId or transactionId");
             return;
         }
+        putEventMdc(event.userId(), event.transactionId());
         if (!recordProcessed("transaction.voided", event.transactionId())) {
-            log.debug("transaction.voided for txn {} already processed",
-                    event.transactionId());
+            log.debug("transaction.voided for txn {} already processed", event.transactionId());
             return;
         }
         String previousStatus = event.previousStatus() == null
@@ -107,7 +93,7 @@ public class TransactionEventConsumer {
                 ? userRepository.compensateVoidedTransaction(event.userId())
                 : userRepository.incrementTransactionsVoided(event.userId());
         if (rows == 0) {
-            log.debug("User {} not found — voided counter not updated", event.userId());
+            log.debug("User {} not found - voided counter not updated", event.userId());
         }
     }
 
@@ -126,5 +112,21 @@ public class TransactionEventConsumer {
         } catch (DataIntegrityViolationException e) {
             return false;
         }
+    }
+
+    private void putMessageMdc(Message message, String routingKey) {
+        Object correlationId = message.getMessageProperties().getHeaders().get("X-Correlation-ID");
+        if (correlationId == null) {
+            correlationId = message.getMessageProperties().getCorrelationId();
+        }
+        if (correlationId != null) {
+            MDC.put("correlationId", String.valueOf(correlationId));
+        }
+        MDC.put("routingKey", routingKey);
+    }
+
+    private void putEventMdc(Long userId, Long transactionId) {
+        MDC.put("userId", String.valueOf(userId));
+        MDC.put("transactionId", String.valueOf(transactionId));
     }
 }

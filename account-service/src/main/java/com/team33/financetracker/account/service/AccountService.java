@@ -38,7 +38,8 @@ import org.springframework.data.elasticsearch.client.elc.NativeQuery;
 import org.springframework.data.elasticsearch.core.ElasticsearchOperations;
 import org.springframework.data.elasticsearch.core.SearchHits;
 import org.springframework.http.HttpStatus;
-import org.springframework.jdbc.core.JdbcTemplate;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
@@ -53,6 +54,8 @@ import com.team33.financetracker.account.client.dto.UserDTO;
 
 @Service
 public class AccountService {
+    private static final Logger log = LoggerFactory.getLogger(AccountService.class);
+
     @Autowired
     private AccountEventPublisher accountEventPublisher;
 
@@ -70,9 +73,6 @@ public class AccountService {
 
     @Autowired
     private AccountEventRepository accountEventRepository;
-
-    @Autowired
-    private JdbcTemplate jdbcTemplate;
 
     @Autowired
     private List<AccountObserver> observers;
@@ -524,13 +524,22 @@ public class AccountService {
         return accountRepository.searchAccounts(keyword);
     }
 
-    // TC49 helper: independent JdbcTemplate query for cross-checking dashboard aggregates
+    // TC49 helper kept for compatibility, but M3 forbids reading transaction tables from account-service.
     public Map<String, Object> getRawTransactionStats(Long accountId) {
-        String sql = "SELECT COUNT(*) AS cnt, COALESCE(SUM(amount), 0.0) AS total FROM transactions WHERE account_id = ?";
-        Map<String, Object> row = jdbcTemplate.queryForMap(sql, accountId);
+        AccountTransactionSummaryDTO summary;
+        try {
+            summary = transactionServiceClient.getAccountTransactionSummary(accountId, null, null);
+        } catch (RemoteResourceNotFoundException e) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND,
+                    "Transaction data not found for account: " + accountId);
+        } catch (FeignException e) {
+            log.warn("Feign call to remote service failed: status={}", e.status(), e);
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,
+                    "transaction-service error: " + e.status() + " " + e.getMessage(), e);
+        }
         return Map.of(
-            "count",       ((Number) row.get("cnt")).longValue(),
-            "totalAmount", ((Number) row.get("total")).doubleValue()
+            "count", summary.getTransactionCount(),
+            "totalAmount", summary.getTotalDeposits() + summary.getTotalWithdrawals()
         );
     }
 

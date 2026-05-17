@@ -22,9 +22,6 @@ public interface TransactionRepository extends JpaRepository<Transaction, Long> 
             @Param("endDate") LocalDateTime endDate
     );
 
-    @Query(value = "SELECT role FROM users WHERE id = :userId", nativeQuery = true)
-    String findUserRoleById(@Param("userId") Long userId);
-
     @Query(value = "SELECT COUNT(*) FROM transactions WHERE status IN ('PENDING', 'APPROVED') " +
                    "AND amount BETWEEN :minAmount AND :maxAmount", nativeQuery = true)
     int countSimilarActiveTransactions(@Param("minAmount") Double minAmount,
@@ -76,15 +73,6 @@ public interface TransactionRepository extends JpaRepository<Transaction, Long> 
             @Param("startDate") LocalDateTime startDate,
             @Param("endDate") LocalDateTime endDate
     );
-
-    @Query(value =
-            "SELECT u.id, u.name, u.preferences " +
-            "FROM transactions t " +
-            "JOIN accounts a ON t.account_id = a.id " +
-            "JOIN users u ON a.user_id = u.id " +
-            "WHERE t.id = :transactionId",
-            nativeQuery = true)
-    List<Object[]> findUserDetailsByTransactionId(@Param("transactionId") Long transactionId);
 
     @Query(value =
             "SELECT " +

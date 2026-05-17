@@ -12,6 +12,8 @@ import com.team33.financetracker.reporting.exception.BadRequestException;
 import com.team33.financetracker.reporting.exception.ResourceNotFoundException;
 import com.team33.financetracker.reporting.security.ReportingJwtHelper;
 import feign.FeignException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
@@ -24,6 +26,8 @@ import java.util.*;
 
 @Service
 public class ReportingAnalyticsService {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(ReportingAnalyticsService.class);
 
     private final ReportingJwtHelper jwtHelper;
     private final RedisCacheService redisCacheService;
@@ -100,10 +104,14 @@ public class ReportingAnalyticsService {
 
     private void ensureUserExists(Long userId) {
         try {
+            LOGGER.info("Feign call to user-service.getUserById starting userId={}", userId);
             userServiceClient.getUserById(userId);
+            LOGGER.info("Feign call to user-service.getUserById succeeded userId={}", userId);
         } catch (FeignException.NotFound e) {
+            LOGGER.warn("Feign call to user-service.getUserById failed with 404 userId={}", userId);
             throw new ResourceNotFoundException("User not found");
         } catch (FeignException e) {
+            LOGGER.warn("Feign call to user-service.getUserById failed userId={} status={}", userId, e.status(), e);
             throw new ResponseStatusException(
                     HttpStatus.BAD_GATEWAY,
                     "user-service error while validating user: " + e.status()

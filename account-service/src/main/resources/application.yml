@@ -2,16 +2,27 @@ server:
   port: 8080
 
 spring:
+  application:
+    name: account-service
+
   datasource:
-    url: jdbc:postgresql://account-postgres:5432/financedb-accounts
-    username: postgres
-    password: postgres
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://account-postgres:5432/financedb-accounts}
+    username: ${SPRING_DATASOURCE_USERNAME:postgres}
+    password: ${SPRING_DATASOURCE_PASSWORD:postgres}
 
   rabbitmq:
-    host: ${RABBITMQ_HOST:localhost}
-    port: ${RABBITMQ_PORT:5672}
-    username: ${RABBITMQ_USER:guest}
-    password: ${RABBITMQ_PASS:guest}
+    host: ${SPRING_RABBITMQ_HOST:rabbitmq}
+    port: ${SPRING_RABBITMQ_PORT:5672}
+    username: ${SPRING_RABBITMQ_USERNAME:guest}
+    password: ${SPRING_RABBITMQ_PASSWORD:guest}
+    listener:
+      simple:
+        acknowledge-mode: auto
+        default-requeue-rejected: false
+        retry:
+          enabled: true
+          initial-interval: 1000
+          max-attempts: 3
 
 
   jpa:
@@ -24,20 +35,15 @@ spring:
 
   data:
     mongodb:
-      host: localhost
-      port: 27017
-      database: accountdb
-      username: root
-      password: rootpass
-      authentication-database: admin
+      uri: ${SPRING_DATA_MONGODB_URI:mongodb://root:rootpass@mongo:27017/financemongo?authSource=admin}
 
     redis:
-      host: localhost
-      port: 6379
-      password: redispass
+      host: ${SPRING_DATA_REDIS_HOST:redis}
+      port: ${SPRING_DATA_REDIS_PORT:6379}
+      password: ${SPRING_DATA_REDIS_PASSWORD:redispass}
 
     elasticsearch:
-      uris: http://localhost:9200
+      uris: ${SPRING_DATA_ELASTICSEARCH_URIS:http://elasticsearch:9200}
 
   cache:
     type: redis
@@ -46,11 +52,17 @@ jwt:
   secret: ${JWT_SECRET:WL2GIPbAK8ifui7qP5q+reFVrYXFt2Z3O6FQbOZfzzE=}
   expiration: ${JWT_EXPIRATION_MS:3600000}
 
+loki:
+  url: ${LOKI_URL:http://loki.monitoring.svc.cluster.local:3100/loki/api/v1/push}
+
+app:
+  env: ${APP_ENV:k8s}
+
 feign:
   transaction-service:
-    url: ${TRANSACTION_SERVICE_URL:http://localhost:8082}
+    url: ${FEIGN_TRANSACTION_SERVICE_URL:http://transaction-service:8080}
   user-service:
-    url: ${USER_SERVICE_URL:http://localhost:8080}
+    url: ${FEIGN_USER_SERVICE_URL:http://user-service:8080}
 
 management:
   endpoints:

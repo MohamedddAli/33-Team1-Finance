@@ -3,21 +3,22 @@ spring:
     name: user-service
 
   datasource:
-    url: jdbc:postgresql://user-postgres:5432/financedb-users
-    username: postgres
-    password: postgres
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://user-postgres:5432/financedb-users}
+    username: ${SPRING_DATASOURCE_USERNAME:postgres}
+    password: ${SPRING_DATASOURCE_PASSWORD:postgres}
 
   rabbitmq:
-    host: rabbitmq
-    port: 5672
-    username: guest
-    password: guest
+    host: ${SPRING_RABBITMQ_HOST:rabbitmq}
+    port: ${SPRING_RABBITMQ_PORT:5672}
+    username: ${SPRING_RABBITMQ_USERNAME:guest}
+    password: ${SPRING_RABBITMQ_PASSWORD:guest}
     listener:
       simple:
         acknowledge-mode: auto
+        default-requeue-rejected: false
         retry:
           enabled: true
-          initial-interval: 1000ms
+          initial-interval: 1000
           max-attempts: 3
           multiplier: 2.0
 
@@ -25,6 +26,9 @@ spring:
     hibernate:
       ddl-auto: update
     show-sql: true
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
 
   data:
     redis:
@@ -39,14 +43,20 @@ jwt:
   secret: ${JWT_SECRET:WL2GIPbAK8ifui7qP5q+reFVrYXFt2Z3O6FQbOZfzzE=}
   expiration: ${JWT_EXPIRATION_MS:86400000} # 24 hours in ms
 
+loki:
+  url: ${LOKI_URL:http://loki.monitoring.svc.cluster.local:3100/loki/api/v1/push}
+
+app:
+  env: ${APP_ENV:k8s}
+
 server:
   port: 8080
 
 feign:
   transaction-service:
-    url: http://transaction-service:8080
+    url: ${FEIGN_TRANSACTION_SERVICE_URL:http://transaction-service:8080}
   budget-service:
-    url: http://budget-service:8080
+    url: ${FEIGN_BUDGET_SERVICE_URL:http://budget-service:8080}
 
 management:
   endpoints:

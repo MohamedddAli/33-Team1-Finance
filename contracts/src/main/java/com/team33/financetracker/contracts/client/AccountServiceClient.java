@@ -1,0 +1,27 @@
+package com.team33.financetracker.contracts.client;
+
+import com.team33.financetracker.contracts.AccountBalanceSummaryDTO;
+import com.team33.financetracker.contracts.AccountDTO;
+import com.team33.financetracker.contracts.AccountsExistDTO;
+import com.team33.financetracker.contracts.OwnerDTO;
+import org.springframework.cloud.openfeign.FeignClient;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestParam;
+
+import java.util.List;
+
+@FeignClient(name = "account-service", url = "${feign.account-service.url}")
+public interface AccountServiceClient {
+    @GetMapping("/api/accounts/{id}")
+    AccountDTO getAccount(@PathVariable("id") Long id);
+
+    @GetMapping("/api/accounts/{id}/owner")
+    OwnerDTO getOwner(@PathVariable("id") Long id);
+
+    @GetMapping("/api/accounts/exists")
+    AccountsExistDTO accountsExist(@RequestParam("ids") List<Long> ids);
+
+    @GetMapping("/api/accounts/user/{userId}/balance-summary")
+    AccountBalanceSummaryDTO getBalanceSummary(@PathVariable("userId") Long userId);
+}

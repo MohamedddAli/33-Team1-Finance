@@ -10,6 +10,8 @@ import com.team33.financetracker.transaction.repository.ProcessedEventRepository
 import com.team33.financetracker.transaction.repository.TransactionRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
+import org.springframework.amqp.core.Message;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -44,29 +46,42 @@ public class SagaFeedbackListener {
 
     @Transactional
     @RabbitListener(queues = RabbitMQConfig.REPORT_INITIATED_QUEUE)
+    public void onReportInitiated(ReportSagaEventPayload event, Message message) {
+        withMdc(message, RabbitMQConfig.REPORT_INITIATED_ROUTING_KEY, event, () ->
+                applyTransition(
+                        RabbitMQConfig.REPORT_INITIATED_ROUTING_KEY,
+                        event,
+                        TransactionStatus.COMPLETING,
+                        TransactionStatus.REPORT_PENDING));
+    }
+
     public void onReportInitiated(ReportSagaEventPayload event) {
-        applyTransition(
-                RabbitMQConfig.REPORT_INITIATED_ROUTING_KEY,
-                event,
-                TransactionStatus.COMPLETING,
-                TransactionStatus.REPORT_PENDING);
+        onReportInitiated(event, null);
     }
 
     @Transactional
     @RabbitListener(queues = RabbitMQConfig.REPORT_COMPLETED_QUEUE)
+    public void onReportCompleted(ReportSagaEventPayload event, Message message) {
+        withMdc(message, RabbitMQConfig.REPORT_COMPLETED_ROUTING_KEY, event, () ->
+                applyTransition(
+                        RabbitMQConfig.REPORT_COMPLETED_ROUTING_KEY,
+                        event,
+                        TransactionStatus.REPORT_PENDING,
+                        TransactionStatus.REPORTED));
+    }
+
     public void onReportCompleted(ReportSagaEventPayload event) {
-        applyTransition(
-                RabbitMQConfig.REPORT_COMPLETED_ROUTING_KEY,
-                event,
-                TransactionStatus.REPORT_PENDING,
-                TransactionStatus.REPORTED);
+        onReportCompleted(event, null);
     }
 
     @Transactional
     @RabbitListener(queues = RabbitMQConfig.REPORT_FAILED_QUEUE)
-    public void onReportFailed(ReportSagaEventPayload event) {
+    public void onReportFailed(ReportSagaEventPayload event, Message message) {
+        withMdc(message, RabbitMQConfig.REPORT_FAILED_ROUTING_KEY, event, () -> {
         if (!dedupePassed(RabbitMQConfig.REPORT_FAILED_ROUTING_KEY, event)) return;
 
+        log.info("Saga transitioning transactionId={} from {} to {}",
+                event.transactionId(), TransactionStatus.REPORT_PENDING, TransactionStatus.REPORT_FAILED);
         int rows = transactionRepository.atomicTransitionStatus(
                 event.transactionId(),
                 TransactionStatus.REPORT_PENDING,
@@ -94,16 +109,26 @@ public class SagaFeedbackListener {
                         "report_failed"));
 
         recordProcessed(RabbitMQConfig.REPORT_FAILED_ROUTING_KEY, event);
+        });
+    }
+
+    public void onReportFailed(ReportSagaEventPayload event) {
+        onReportFailed(event, null);
     }
 
     @Transactional
     @RabbitListener(queues = RabbitMQConfig.REPORT_REVERTED_QUEUE)
+    public void onReportReverted(ReportSagaEventPayload event, Message message) {
+        withMdc(message, RabbitMQConfig.REPORT_REVERTED_ROUTING_KEY, event, () ->
+                applyTransition(
+                        RabbitMQConfig.REPORT_REVERTED_ROUTING_KEY,
+                        event,
+                        TransactionStatus.REPORT_FAILED,
+                        TransactionStatus.REVERTED));
+    }
+
     public void onReportReverted(ReportSagaEventPayload event) {
-        applyTransition(
-                RabbitMQConfig.REPORT_REVERTED_ROUTING_KEY,
-                event,
-                TransactionStatus.REPORT_FAILED,
-                TransactionStatus.REVERTED);
+        onReportReverted(event, null);
     }
 
     private void applyTransition(String routingKey,
@@ -112,6 +137,8 @@ public class SagaFeedbackListener {
                                  TransactionStatus next) {
         if (!dedupePassed(routingKey, event)) return;
 
+        log.info("Saga transitioning transactionId={} from {} to {}",
+                event.transactionId(), expected, next);
         int rows = transactionRepository.atomicTransitionStatus(
                 event.transactionId(), expected, next);
         if (rows == 0) {
@@ -138,5 +165,47 @@ public class SagaFeedbackListener {
     private void recordProcessed(String routingKey, ReportSagaEventPayload event) {
         processedEventRepository.save(new ProcessedEvent(
                 routingKey, String.valueOf(event.transactionId())));
+    }
+
+    private void withMdc(Message message, String routingKey, ReportSagaEventPayload event, Runnable action) {
+        try {
+            putMessageMdc(message, routingKey);
+            if (event != null) {
+                putEventMdc(event);
+            }
+            log.info("Consuming {} for transaction saga feedback", routingKey);
+            action.run();
+            log.info("Processed {} for transaction saga feedback", routingKey);
+        } catch (RuntimeException e) {
+            log.error("Failed to process {} for transaction saga feedback", routingKey, e);
+            throw e;
+        } finally {
+            MDC.clear();
+        }
+    }
+
+    private void putMessageMdc(Message message, String routingKey) {
+        if (message != null) {
+            Object correlationId = message.getMessageProperties().getHeaders().get("X-Correlation-ID");
+            if (correlationId == null) {
+                correlationId = message.getMessageProperties().getCorrelationId();
+            }
+            if (correlationId != null) {
+                MDC.put("correlationId", String.valueOf(correlationId));
+            }
+        }
+        MDC.put("routingKey", routingKey);
+    }
+
+    private void putEventMdc(ReportSagaEventPayload event) {
+        if (event.transactionId() != null) {
+            MDC.put("transactionId", String.valueOf(event.transactionId()));
+        }
+        if (event.reportId() != null) {
+            MDC.put("reportId", String.valueOf(event.reportId()));
+        }
+        if (event.userId() != null) {
+            MDC.put("userId", String.valueOf(event.userId()));
+        }
     }
 }

@@ -12,11 +12,13 @@
         <maven.compiler.source>25</maven.compiler.source>
         <maven.compiler.target>25</maven.compiler.target>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <spring-cloud.version>2025.1.1</spring-cloud.version>
     </properties>
 
     <packaging>pom</packaging>
 
     <modules>
+        <module>contracts</module>
         <module>user-service</module>
         <module>account-service</module>
         <module>transaction-service</module>
@@ -24,5 +26,17 @@
         <module>reporting-service</module>
         <module>api-gateway</module>
     </modules>
+
+    <dependencyManagement>
+        <dependencies>
+            <dependency>
+                <groupId>org.springframework.cloud</groupId>
+                <artifactId>spring-cloud-dependencies</artifactId>
+                <version>${spring-cloud.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
 
 </project>

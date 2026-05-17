@@ -1,0 +1,35 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: reporting-postgres
+  namespace: financetracker
+spec:
+  serviceName: reporting-postgres
+  replicas: 1
+  selector:
+    matchLabels:
+      app: reporting-postgres
+  template:
+    metadata:
+      labels:
+        app: reporting-postgres
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:17
+          ports:
+            - containerPort: 5432
+          env:
+            - name: POSTGRES_DB
+              value: financedb-reporting
+            - name: POSTGRES_USER
+              value: postgres
+            - name: POSTGRES_PASSWORD
+              value: postgres
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: reporting-postgres-pvc

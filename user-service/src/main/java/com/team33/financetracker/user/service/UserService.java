@@ -29,6 +29,7 @@ import com.team33.financetracker.user.dto.NetIncomeDTO;
 import com.team33.financetracker.user.dto.UserDTO;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import com.team33.financetracker.user.config.RabbitMQConfig;
+import org.slf4j.MDC;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -173,7 +174,7 @@ public class UserService {
                                 (long) netIncome.getTransactionCount()
                         );
                     } catch (Exception e) {
-                        logger.warn("Failed to get net income for user {}: {}", user.getId(), e.getMessage());
+                        logger.warn("Feign call to transaction-service.getUserNetIncome failed for user {}: {}", user.getId(), e.getMessage());
                         return new TopSaverDTO(user.getId(), user.getName(), java.math.BigDecimal.ZERO, 0L);
                     }
                 })
@@ -211,9 +212,23 @@ public class UserService {
         try {
             Map<String, Object> eventPayload = new HashMap<>();
             eventPayload.put("userId", userId);
-            rabbitTemplate.convertAndSend(RabbitMQConfig.USER_EVENTS_EXCHANGE, "user.deactivated", eventPayload);
+            MDC.put("userId", String.valueOf(userId));
+            MDC.put("routingKey", "user.deactivated");
+            logger.info("Publishing user.deactivated event for userId={}", userId);
+            rabbitTemplate.convertAndSend(RabbitMQConfig.USER_EVENTS_EXCHANGE, "user.deactivated", eventPayload, message -> {
+                String correlationId = MDC.get("correlationId");
+                if (correlationId != null && !correlationId.isBlank()) {
+                    message.getMessageProperties().setHeader("X-Correlation-ID", correlationId);
+                }
+                message.getMessageProperties().setHeader("routingKey", "user.deactivated");
+                return message;
+            });
+            logger.info("Published user.deactivated event for userId={}", userId);
         } catch (Exception e) {
             logger.warn("Failed to publish user.deactivated event: {}", e.getMessage());
+        } finally {
+            MDC.remove("userId");
+            MDC.remove("routingKey");
         }
 
         redisCacheService.delete("user-service::user::" + userId);
@@ -292,7 +307,7 @@ public class UserService {
                         long count = transactionServiceClient.getCompletedTransactionCount(user.getId());
                         return count >= minTransactions;
                     } catch (Exception e) {
-                        logger.warn("Failed to get completed transaction count for user {}: {}", user.getId(), e.getMessage());
+                        logger.warn("Feign call to transaction-service.getCompletedTransactionCount failed for user {}: {}", user.getId(), e.getMessage());
                         return false;
                     }
                 })

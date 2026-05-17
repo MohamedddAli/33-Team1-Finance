@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.team33.financetracker.reporting.model.SavedReport;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.stereotype.Service;
 
@@ -82,16 +83,32 @@ public class ReportEventPublisher {
     private void publish(String routingKey, ReportEventPayload payload) {
         try {
             String jsonPayload = objectMapper.writeValueAsString(payload);
+            MDC.put("reportId", String.valueOf(payload.getReportId()));
+            MDC.put("userId", String.valueOf(payload.getUserId()));
+            MDC.put("routingKey", routingKey);
+            logger.info("Publishing reporting event with routing key {} for report {}", routingKey, payload.getReportId());
 
             rabbitTemplate.convertAndSend(
                     ReportingRabbitMQConfig.REPORTING_EVENTS_EXCHANGE,
                     routingKey,
-                    jsonPayload
+                    jsonPayload,
+                    message -> {
+                        String correlationId = MDC.get("correlationId");
+                        if (correlationId != null && !correlationId.isBlank()) {
+                            message.getMessageProperties().setHeader("X-Correlation-ID", correlationId);
+                        }
+                        message.getMessageProperties().setHeader("routingKey", routingKey);
+                        return message;
+                    }
             );
 
             logger.info("Published reporting event with routing key {} for report {}", routingKey, payload.getReportId());
         } catch (Exception e) {
             logger.warn("Failed to publish reporting event for report {}: {}", payload.getReportId(), e.getMessage());
+        } finally {
+            MDC.remove("reportId");
+            MDC.remove("userId");
+            MDC.remove("routingKey");
         }
     }
 }

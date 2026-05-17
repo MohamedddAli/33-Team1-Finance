@@ -19,21 +19,31 @@ public class BudgetRabbitEventPublisher {
     }
 
     public void publishUsageUpdated(BudgetUsageUpdatedEvent event) {
-        MDC.put("budgetId", String.valueOf(event.budgetId()));
-        MDC.put("userId", String.valueOf(event.userId()));
-        MDC.put("routingKey", RabbitMqConfig.BUDGET_USAGE_UPDATED_ROUTING_KEY);
-        rabbitTemplate.convertAndSend(
-                RabbitMqConfig.BUDGET_EVENTS_EXCHANGE,
-                RabbitMqConfig.BUDGET_USAGE_UPDATED_ROUTING_KEY,
-                event,
-                message -> {
-                    String correlationId = MDC.get("correlationId");
-                    if (correlationId != null) {
-                        message.getMessageProperties().setHeader("X-Correlation-ID", correlationId);
+        try {
+            MDC.put("budgetId", String.valueOf(event.budgetId()));
+            MDC.put("userId", String.valueOf(event.userId()));
+            MDC.put("routingKey", RabbitMqConfig.BUDGET_USAGE_UPDATED_ROUTING_KEY);
+            LOGGER.info("Publishing {} for budgetId={} userId={}",
+                    RabbitMqConfig.BUDGET_USAGE_UPDATED_ROUTING_KEY, event.budgetId(), event.userId());
+            rabbitTemplate.convertAndSend(
+                    RabbitMqConfig.BUDGET_EVENTS_EXCHANGE,
+                    RabbitMqConfig.BUDGET_USAGE_UPDATED_ROUTING_KEY,
+                    event,
+                    message -> {
+                        String correlationId = MDC.get("correlationId");
+                        if (correlationId != null && !correlationId.isBlank()) {
+                            message.getMessageProperties().setHeader("X-Correlation-ID", correlationId);
+                        }
+                        message.getMessageProperties().setHeader("routingKey", RabbitMqConfig.BUDGET_USAGE_UPDATED_ROUTING_KEY);
+                        return message;
                     }
-                    return message;
-                }
-        );
-        LOGGER.info("Published budget usage updated event");
+            );
+            LOGGER.info("Published {} for budgetId={} userId={}",
+                    RabbitMqConfig.BUDGET_USAGE_UPDATED_ROUTING_KEY, event.budgetId(), event.userId());
+        } finally {
+            MDC.remove("budgetId");
+            MDC.remove("userId");
+            MDC.remove("routingKey");
+        }
     }
 }

@@ -676,10 +676,10 @@ public class BudgetServiceImpl implements BudgetService {
             userServiceClient.getUser(userId);
             LOGGER.info("user-service getUser succeeded userId={}", userId);
         } catch (FeignException.NotFound exception) {
-            LOGGER.warn("user-service returned 404 userId={}", userId);
+            LOGGER.warn("Feign call to user-service.getUser failed with 404 userId={}", userId);
             throw new ResourceNotFoundException("User not found with id " + userId);
         } catch (FeignException exception) {
-            LOGGER.warn("user-service getUser failed userId={} status={}", userId, exception.status(), exception);
+            LOGGER.warn("Feign call to user-service.getUser failed userId={} status={}", userId, exception.status(), exception);
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "user-service is unavailable");
         }
     }
@@ -709,13 +709,13 @@ public class BudgetServiceImpl implements BudgetService {
                             HashMap::new
                     ));
         } catch (FeignException.NotFound exception) {
-            LOGGER.warn("user-service batch lookup returned 404 ids={}", distinctIds);
+            LOGGER.warn("Feign call to user-service.getUsersByIds failed with 404 ids={}", distinctIds);
             if (safeFallback) {
                 return Map.of();
             }
             throw new ResourceNotFoundException("Users were not found");
         } catch (FeignException exception) {
-            LOGGER.warn("user-service batch lookup failed status={} ids={}", exception.status(), distinctIds, exception);
+            LOGGER.warn("Feign call to user-service.getUsersByIds failed status={} ids={}", exception.status(), distinctIds, exception);
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "user-service is unavailable");
         }
     }

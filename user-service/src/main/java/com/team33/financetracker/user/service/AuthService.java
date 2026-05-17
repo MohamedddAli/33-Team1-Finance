@@ -19,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import com.team33.financetracker.user.config.RabbitMQConfig;
+import org.slf4j.MDC;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -71,9 +72,23 @@ public class AuthService {
             eventPayload.put("userId", user.getId());
             eventPayload.put("email", user.getEmail());
             eventPayload.put("role", user.getRole().name());
-            rabbitTemplate.convertAndSend(RabbitMQConfig.USER_EVENTS_EXCHANGE, "user.registered", eventPayload);
+            MDC.put("userId", String.valueOf(user.getId()));
+            MDC.put("routingKey", "user.registered");
+            logger.info("Publishing user.registered event for userId={}", user.getId());
+            rabbitTemplate.convertAndSend(RabbitMQConfig.USER_EVENTS_EXCHANGE, "user.registered", eventPayload, message -> {
+                String correlationId = MDC.get("correlationId");
+                if (correlationId != null && !correlationId.isBlank()) {
+                    message.getMessageProperties().setHeader("X-Correlation-ID", correlationId);
+                }
+                message.getMessageProperties().setHeader("routingKey", "user.registered");
+                return message;
+            });
+            logger.info("Published user.registered event for userId={}", user.getId());
         } catch (Exception e) {
             logger.warn("Failed to publish user.registered event: {}", e.getMessage());
+        } finally {
+            MDC.remove("userId");
+            MDC.remove("routingKey");
         }
 
         // e) Log REGISTERED event to MongoDB

@@ -29,10 +29,18 @@ public class JwtGatewayFilter implements GlobalFilter, Ordered {
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
         String path = exchange.getRequest().getURI().getPath();
+        String incomingCorrelationId = exchange.getRequest().getHeaders().getFirst("X-Correlation-ID");
+        final String correlationId = (incomingCorrelationId == null || incomingCorrelationId.isBlank())
+                ? UUID.randomUUID().toString()
+                : incomingCorrelationId;
 
         // Pass-through /api/auth/**
         if (path.startsWith("/api/auth/")) {
-            return chain.filter(exchange);
+            ServerWebExchange mutatedExchange = exchange.mutate()
+                    .request(r -> r.headers(headers -> headers.set("X-Correlation-ID", correlationId)))
+                    .build();
+            mutatedExchange.getResponse().getHeaders().set("X-Correlation-ID", correlationId);
+            return chain.filter(mutatedExchange);
         }
 
         String authHeader = exchange.getRequest().getHeaders().getFirst(HttpHeaders.AUTHORIZATION);
@@ -42,16 +50,18 @@ public class JwtGatewayFilter implements GlobalFilter, Ordered {
         }
 
         String token = authHeader.substring(7);
-        String correlationId = UUID.randomUUID().toString();
 
         return Mono.fromCallable(() -> jwtService.validateAndExtract(token))
                 .subscribeOn(Schedulers.boundedElastic())
                 .flatMap(parsedToken -> {
                     ServerWebExchange mutatedExchange = exchange.mutate()
-                            .request(r -> r.header("X-User-Id", String.valueOf(parsedToken.uid()))
-                                    .header("X-User-Role", parsedToken.role())
-                                    .header("X-Correlation-ID", correlationId))
+                            .request(r -> r.headers(headers -> {
+                                headers.set("X-User-Id", String.valueOf(parsedToken.uid()));
+                                headers.set("X-User-Role", parsedToken.role());
+                                headers.set("X-Correlation-ID", correlationId);
+                            }))
                             .build();
+                    mutatedExchange.getResponse().getHeaders().set("X-Correlation-ID", correlationId);
                     return chain.filter(mutatedExchange);
                 })
                 .onErrorResume(e -> {

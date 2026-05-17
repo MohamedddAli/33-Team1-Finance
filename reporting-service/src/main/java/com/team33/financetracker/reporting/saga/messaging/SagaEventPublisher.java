@@ -1,6 +1,9 @@
 package com.team33.financetracker.reporting.saga.messaging;
 
 import com.team33.financetracker.reporting.saga.config.SagaRabbitMQConfig;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
@@ -15,6 +18,8 @@ import org.springframework.stereotype.Component;
 @Component
 public class SagaEventPublisher {
 
+    private static final Logger log = LoggerFactory.getLogger(SagaEventPublisher.class);
+
     private final RabbitTemplate sagaRabbitTemplate;
 
     public SagaEventPublisher(
@@ -23,7 +28,21 @@ public class SagaEventPublisher {
     }
 
     public void publish(String routingKey, Object payload) {
-        sagaRabbitTemplate.convertAndSend(
-                SagaRabbitMQConfig.REPORT_EVENTS_EXCHANGE, routingKey, payload);
+        try {
+            MDC.put("routingKey", routingKey);
+            log.info("Publishing {} saga event", routingKey);
+            sagaRabbitTemplate.convertAndSend(
+                    SagaRabbitMQConfig.REPORT_EVENTS_EXCHANGE, routingKey, payload, message -> {
+                        String correlationId = MDC.get("correlationId");
+                        if (correlationId != null && !correlationId.isBlank()) {
+                            message.getMessageProperties().setHeader("X-Correlation-ID", correlationId);
+                        }
+                        message.getMessageProperties().setHeader("routingKey", routingKey);
+                        return message;
+                    });
+            log.info("Published {} saga event", routingKey);
+        } finally {
+            MDC.remove("routingKey");
+        }
     }
 }

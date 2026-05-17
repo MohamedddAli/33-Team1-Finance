@@ -1,0 +1,35 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: transaction-postgres
+  namespace: financetracker
+spec:
+  serviceName: transaction-postgres
+  replicas: 1
+  selector:
+    matchLabels:
+      app: transaction-postgres
+  template:
+    metadata:
+      labels:
+        app: transaction-postgres
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:17
+          ports:
+            - containerPort: 5432
+          env:
+            - name: POSTGRES_DB
+              value: financedb-transactions
+            - name: POSTGRES_USER
+              value: postgres
+            - name: POSTGRES_PASSWORD
+              value: postgres
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: transaction-postgres-pvc
