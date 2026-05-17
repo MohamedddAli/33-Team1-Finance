@@ -28,6 +28,9 @@ public class SagaRabbitMQConfig {
     /** Exchange S5 publishes saga-feedback events on (spec §8.7). S3 binds 4 queues to this. */
     public static final String REPORT_EVENTS_EXCHANGE = "report.events";
 
+    /** Exchange S2 publishes account-domain events on (spec §5). Bound here for audit enrichment. */
+    public static final String ACCOUNT_EVENTS_EXCHANGE = "account.events";
+
     public static final String DLQ_EXCHANGE = "reporting.saga.dlq-exchange";
 
     public static final String TRANSACTION_COMPLETED_ROUTING_KEY = "transaction.completed";
@@ -36,11 +39,16 @@ public class SagaRabbitMQConfig {
     public static final String REPORT_COMPLETED_ROUTING_KEY = "report.completed";
     public static final String REPORT_FAILED_ROUTING_KEY = "report.failed";
     public static final String REPORT_REVERTED_ROUTING_KEY = "report.reverted";
+    public static final String ACCOUNT_STATUS_CHANGED_ROUTING_KEY = "account.status-changed";
+    public static final String ACCOUNT_RATED_ROUTING_KEY = "account.rated";
+    public static final String ACCOUNT_STATS_UPDATED_ROUTING_KEY = "account.stats-updated";
 
     public static final String TRANSACTION_COMPLETED_QUEUE =
             "reporting.saga.transaction-completed";
     public static final String TRANSACTION_VOIDED_QUEUE =
             "reporting.saga.transaction-voided";
+    public static final String ACCOUNT_AUDIT_QUEUE =
+            "reporting.audit.account-events";
 
     public static final String SAGA_RABBIT_TEMPLATE = "sagaRabbitTemplate";
     public static final String SAGA_LISTENER_CONTAINER_FACTORY =
@@ -62,6 +70,11 @@ public class SagaRabbitMQConfig {
     }
 
     @Bean
+    public TopicExchange accountEventsExchange() {
+        return new TopicExchange(ACCOUNT_EVENTS_EXCHANGE, true, false);
+    }
+
+    @Bean
     public Queue transactionCompletedQueue() {
         return sagaQueue(TRANSACTION_COMPLETED_QUEUE);
     }
@@ -72,6 +85,11 @@ public class SagaRabbitMQConfig {
     }
 
     @Bean
+    public Queue accountAuditQueue() {
+        return sagaQueue(ACCOUNT_AUDIT_QUEUE);
+    }
+
+    @Bean
     public Queue transactionCompletedDlq() {
         return QueueBuilder.durable(TRANSACTION_COMPLETED_QUEUE + ".dlq").build();
     }
@@ -79,6 +97,11 @@ public class SagaRabbitMQConfig {
     @Bean
     public Queue transactionVoidedDlq() {
         return QueueBuilder.durable(TRANSACTION_VOIDED_QUEUE + ".dlq").build();
+    }
+
+    @Bean
+    public Queue accountAuditDlq() {
+        return QueueBuilder.durable(ACCOUNT_AUDIT_QUEUE + ".dlq").build();
     }
 
     @Bean
@@ -107,6 +130,34 @@ public class SagaRabbitMQConfig {
         return BindingBuilder.bind(transactionVoidedDlq())
                 .to(sagaDlqExchange())
                 .with(TRANSACTION_VOIDED_QUEUE + ".dead");
+    }
+
+    @Bean
+    public Binding accountStatusChangedBinding() {
+        return BindingBuilder.bind(accountAuditQueue())
+                .to(accountEventsExchange())
+                .with(ACCOUNT_STATUS_CHANGED_ROUTING_KEY);
+    }
+
+    @Bean
+    public Binding accountRatedBinding() {
+        return BindingBuilder.bind(accountAuditQueue())
+                .to(accountEventsExchange())
+                .with(ACCOUNT_RATED_ROUTING_KEY);
+    }
+
+    @Bean
+    public Binding accountStatsUpdatedBinding() {
+        return BindingBuilder.bind(accountAuditQueue())
+                .to(accountEventsExchange())
+                .with(ACCOUNT_STATS_UPDATED_ROUTING_KEY);
+    }
+
+    @Bean
+    public Binding accountAuditDlqBinding() {
+        return BindingBuilder.bind(accountAuditDlq())
+                .to(sagaDlqExchange())
+                .with(ACCOUNT_AUDIT_QUEUE + ".dead");
     }
 
     @Bean

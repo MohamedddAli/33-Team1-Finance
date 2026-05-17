@@ -4,6 +4,7 @@ import com.team33.financetracker.reporting.client.UserServiceClient;
 import com.team33.financetracker.reporting.model.ReportStatus;
 import com.team33.financetracker.reporting.model.SavedReport;
 import com.team33.financetracker.reporting.repository.SavedReportRepository;
+import com.team33.financetracker.reporting.saga.audit.ReportAuditTrail;
 import com.team33.financetracker.reporting.saga.config.SagaRabbitMQConfig;
 import com.team33.financetracker.reporting.saga.events.ReportCompletedEvent;
 import com.team33.financetracker.reporting.saga.events.ReportFailedEvent;
@@ -45,6 +46,7 @@ class TransactionSagaListenerTest {
     @Mock private ProcessedEventRepository processedEventRepository;
     @Mock private UserServiceClient userServiceClient;
     @Mock private SagaEventPublisher sagaEventPublisher;
+    @Mock private ReportAuditTrail auditTrail;
 
     private TransactionSagaListener listener(boolean simulateFailure) {
         return new TransactionSagaListener(
@@ -52,6 +54,7 @@ class TransactionSagaListenerTest {
                 processedEventRepository,
                 userServiceClient,
                 sagaEventPublisher,
+                auditTrail,
                 simulateFailure);
     }
 
@@ -89,6 +92,12 @@ class TransactionSagaListenerTest {
                 any(ReportCompletedEvent.class));
         verify(sagaEventPublisher, never()).publish(
                 eq(SagaRabbitMQConfig.REPORT_FAILED_ROUTING_KEY), any());
+
+        // Audit trail records both PENDING creation and GENERATED transition.
+        verify(auditTrail).logSnapshotEvent(
+                eq(99L), eq(10L), any(), eq("SNAPSHOT_PENDING"), any(), eq(1L));
+        verify(auditTrail).logSnapshotEvent(
+                eq(99L), eq(10L), any(), eq("SNAPSHOT_GENERATED"), any(), eq(1L));
     }
 
     @Test
@@ -122,6 +131,14 @@ class TransactionSagaListenerTest {
 
         verify(sagaEventPublisher, never()).publish(
                 eq(SagaRabbitMQConfig.REPORT_COMPLETED_ROUTING_KEY), any());
+
+        // Audit trail records PENDING creation and the FAILED transition; never GENERATED.
+        verify(auditTrail).logSnapshotEvent(
+                eq(77L), eq(10L), any(), eq("SNAPSHOT_PENDING"), any(), eq(2L));
+        verify(auditTrail).logSnapshotEvent(
+                eq(77L), eq(10L), any(), eq("SNAPSHOT_FAILED"), any(), eq(2L));
+        verify(auditTrail, never()).logSnapshotEvent(
+                any(), any(), any(), eq("SNAPSHOT_GENERATED"), any(), any());
     }
 
     @Test
@@ -161,6 +178,9 @@ class TransactionSagaListenerTest {
         assertThat(revertedCaptor.getValue().reportId()).isEqualTo(42L);
         assertThat(revertedCaptor.getValue().transactionId()).isEqualTo(4L);
         verify(processedEventRepository).saveAndFlush(any(ProcessedEvent.class));
+
+        verify(auditTrail).logSnapshotEvent(
+                eq(42L), eq(10L), any(), eq("SNAPSHOT_ARCHIVED"), any(), eq(4L));
     }
 
     @Test
