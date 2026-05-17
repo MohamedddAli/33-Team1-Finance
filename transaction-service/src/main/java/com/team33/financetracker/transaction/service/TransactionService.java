@@ -401,7 +401,7 @@ public class TransactionService {
 
     @Transactional
     @Caching(evict = {
-        @CacheEvict(cacheNames = "transaction-service", key = "crud::ById::transaction::' + #id"),
+        @CacheEvict(cacheNames = "transaction-service", key = "'crud::ById::transaction::' + #transactionId"),
         @CacheEvict(cacheNames = "transaction-service", key = "'S3-F12::' + #transactionId")
     })
     public Transaction completeTransaction(Long transactionId) {
