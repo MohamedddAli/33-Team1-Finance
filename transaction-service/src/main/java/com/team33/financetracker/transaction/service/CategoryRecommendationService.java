@@ -1,7 +1,8 @@
 package com.team33.financetracker.transaction.service;
 
 import com.team33.financetracker.transaction.dto.CategoryRecommendationDTO;
-import com.team33.financetracker.transaction.repository.TransactionRepository;
+import com.team33.financetracker.transaction.client.UserServiceClient;
+import feign.FeignException;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
@@ -16,12 +17,12 @@ public class CategoryRecommendationService {
     private static final int DEFAULT_LIMIT = 5;
 
     private final RecommendationCacheService recommendationCacheService;
-    private final TransactionRepository transactionRepository;
+    private final UserServiceClient userServiceClient;
 
     public CategoryRecommendationService(RecommendationCacheService recommendationCacheService,
-                                         TransactionRepository transactionRepository) {
+                                         UserServiceClient userServiceClient) {
         this.recommendationCacheService = recommendationCacheService;
-        this.transactionRepository = transactionRepository;
+        this.userServiceClient = userServiceClient;
     }
 
     public List<CategoryRecommendationDTO> getRecommendations(Authentication authentication,
@@ -45,7 +46,9 @@ public class CategoryRecommendationService {
                     "Caller is neither the target user nor an ADMIN");
         }
 
-        if (transactionRepository.findUserRoleById(userId) == null) {
+        try {
+            userServiceClient.getUser(userId);
+        } catch (FeignException.NotFound e) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found");
         }
 
