@@ -4,17 +4,20 @@ import static org.springframework.http.HttpStatus.BAD_REQUEST;
 
 import com.team33.financetracker.budget.adapter.BudgetUsageEventAdapter;
 import com.team33.financetracker.budget.cache.RedisCacheService;
+import com.team33.financetracker.budget.client.UserServiceClient;
 import com.team33.financetracker.budget.dto.BatchBudgetCreateRequest;
 import com.team33.financetracker.budget.dto.BatchBudgetCreateResponse;
 import com.team33.financetracker.budget.dto.BatchBudgetItemRequest;
 import com.team33.financetracker.budget.dto.BudgetAnalyticsDTO;
 import com.team33.financetracker.budget.dto.BudgetPerformanceDTO;
+import com.team33.financetracker.budget.dto.BudgetSummaryDTO;
 import com.team33.financetracker.budget.dto.BudgetUsageDTO;
 import com.team33.financetracker.budget.dto.BudgetUsageResponseDTO;
 import com.team33.financetracker.budget.dto.NearLimitBudgetDto;
 import com.team33.financetracker.budget.dto.OverspentBudgetDTO;
 import com.team33.financetracker.budget.dto.PurgeBudgetResponseDto;
 import com.team33.financetracker.budget.dto.RecordBudgetUsageRequest;
+import com.team33.financetracker.budget.dto.UserDTO;
 import com.team33.financetracker.budget.exception.BadRequestException;
 import com.team33.financetracker.budget.exception.ResourceNotFoundException;
 import com.team33.financetracker.budget.model.Budget;
@@ -26,6 +29,7 @@ import com.team33.financetracker.budget.model.cassandra.BudgetUsageEventKey;
 import com.team33.financetracker.budget.observer.BudgetEventPublisher;
 import com.team33.financetracker.budget.repository.BudgetAnalyticsTotalsProjection;
 import com.team33.financetracker.budget.repository.BudgetAnalyticsRepository;
+import com.team33.financetracker.budget.repository.BudgetAlertProjection;
 import com.team33.financetracker.budget.repository.BudgetGroupCountProjection;
 import com.team33.financetracker.budget.repository.BudgetPerformanceProjection;
 import com.team33.financetracker.budget.repository.BudgetRepository;
@@ -44,13 +48,18 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
+import feign.FeignException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
@@ -58,6 +67,8 @@ import org.springframework.web.server.ResponseStatusException;
 @Service
 public class BudgetServiceImpl implements BudgetService {
 
+    private static final Logger LOGGER = LoggerFactory.getLogger(BudgetServiceImpl.class);
+    private static final String UNKNOWN_USER = "Unknown User";
     private static final Set<String> SUPPORTED_METADATA_OPERATORS = Set.of("eq", "gt", "lt");
     private static final Duration BUDGET_DETAIL_CACHE_TTL = Duration.ofMinutes(15);
     private static final Duration FEATURE_CACHE_TTL = Duration.ofMinutes(10);
@@ -80,6 +91,7 @@ public class BudgetServiceImpl implements BudgetService {
     private final CurrentUserProvider currentUserProvider;
     private final BudgetUsageEventRepository budgetUsageEventRepository;
     private final BudgetUsageEventAdapter budgetUsageEventAdapter;
+    private final UserServiceClient userServiceClient;
     private final boolean enforceAuthorization;
 
     @Autowired
@@ -92,7 +104,8 @@ public class BudgetServiceImpl implements BudgetService {
             RedisCacheService redisCacheService,
             CurrentUserProvider currentUserProvider,
             BudgetUsageEventRepository budgetUsageEventRepository,
-            BudgetUsageEventAdapter budgetUsageEventAdapter
+            BudgetUsageEventAdapter budgetUsageEventAdapter,
+            UserServiceClient userServiceClient
     ) {
         this(
                 budgetRepository,
@@ -104,6 +117,7 @@ public class BudgetServiceImpl implements BudgetService {
                 currentUserProvider,
                 budgetUsageEventRepository,
                 budgetUsageEventAdapter,
+                userServiceClient,
                 true
         );
     }
@@ -124,6 +138,7 @@ public class BudgetServiceImpl implements BudgetService {
                 null,
                 null,
                 null,
+                null,
                 false
         );
     }
@@ -138,6 +153,7 @@ public class BudgetServiceImpl implements BudgetService {
             CurrentUserProvider currentUserProvider,
             BudgetUsageEventRepository budgetUsageEventRepository,
             BudgetUsageEventAdapter budgetUsageEventAdapter,
+            UserServiceClient userServiceClient,
             boolean enforceAuthorization
     ) {
         this.budgetRepository = budgetRepository;
@@ -149,6 +165,7 @@ public class BudgetServiceImpl implements BudgetService {
         this.currentUserProvider = currentUserProvider;
         this.budgetUsageEventRepository = budgetUsageEventRepository;
         this.budgetUsageEventAdapter = budgetUsageEventAdapter;
+        this.userServiceClient = userServiceClient;
         this.enforceAuthorization = enforceAuthorization;
     }
 
@@ -221,9 +238,7 @@ public class BudgetServiceImpl implements BudgetService {
         validateBatchRequest(request);
 
         Long userId = request.userId();
-        if (!userQueryRepository.existsById(userId)) {
-            throw new ResourceNotFoundException("User with id " + userId + " was not found");
-        }
+        requireExistingUser(userId);
 
         List<Budget> budgetsToCreate = new ArrayList<>();
         for (BatchBudgetItemRequest item : request.budgets()) {
@@ -307,8 +322,13 @@ public class BudgetServiceImpl implements BudgetService {
             return Arrays.asList(cachedBudgets);
         }
 
-        List<OverspentBudgetDTO> overspentBudgets = budgetRepository.findOverspentBudgets(minOverspend, warningNotSent).stream()
-                .map(this::mapOverspentBudget)
+        List<OverspentBudgetProjection> projections = budgetRepository.findOverspentBudgets(minOverspend, warningNotSent);
+        Map<Long, String> userNames = userNamesById(
+                projections.stream().map(OverspentBudgetProjection::getUserId).toList(),
+                true
+        );
+        List<OverspentBudgetDTO> overspentBudgets = projections.stream()
+                .map(projection -> mapOverspentBudget(projection, userNames))
                 .toList();
         cachePut(cacheKey, overspentBudgets, FEATURE_CACHE_TTL);
         return overspentBudgets;
@@ -324,9 +344,6 @@ public class BudgetServiceImpl implements BudgetService {
             throw new BadRequestException("startDate must be on or before endDate");
         }
         requireOwnerOrAdmin(userId);
-        if (!userLookupRepository.existsById(userId)) {
-            throw new ResourceNotFoundException("User not found with id " + userId);
-        }
 
         String cacheKey = cacheKey(
                 RedisCacheService.S4_F8_PREFIX,
@@ -356,6 +373,43 @@ public class BudgetServiceImpl implements BudgetService {
 
     @Override
     @Transactional(readOnly = true)
+    public BudgetSummaryDTO getBudgetSummary(Long userId, LocalDate startDate, LocalDate endDate) {
+        if (startDate != null && endDate != null && startDate.isAfter(endDate)) {
+            throw new BadRequestException("startDate must be on or before endDate");
+        }
+
+        List<Budget> budgets = budgetRepository.findBudgetsForSummary(userId, startDate, endDate);
+        double totalBudgeted = 0.0;
+        double totalSpent = 0.0;
+        double weightedScore = 0.0;
+        double totalWeight = 0.0;
+
+        for (Budget budget : budgets) {
+            double budgetAmount = budget.getBudgetAmount() == null ? 0.0 : budget.getBudgetAmount();
+            double spentAmount = budget.getSpentAmount() == null ? 0.0 : budget.getSpentAmount();
+            double healthWeight = budget.getHealthWeight() == null ? Budget.DEFAULT_HEALTH_WEIGHT : budget.getHealthWeight();
+            totalBudgeted += budgetAmount;
+            totalSpent += spentAmount;
+            if (healthWeight > 0) {
+                double adherence = budgetAmount <= 0 ? 100.0 : ((budgetAmount - Math.max(0.0, spentAmount - budgetAmount)) / budgetAmount) * 100.0;
+                weightedScore += clampPercentage(adherence) * healthWeight;
+                totalWeight += healthWeight;
+            }
+        }
+
+        double weightedAdherenceRate = totalWeight == 0.0 ? 0.0 : clampPercentage(weightedScore / totalWeight);
+        return new BudgetSummaryDTO(totalBudgeted, totalSpent, weightedAdherenceRate);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public int countActiveBudgetsForUser(Long userId) {
+        long count = budgetRepository.countByUserIdAndStatus(userId, BudgetStatus.ACTIVE);
+        return Math.toIntExact(count);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public BudgetAnalyticsDTO getBudgetAnalytics(LocalDate startDate, LocalDate endDate, Long userId) {
         if (startDate == null || endDate == null) {
             throw new BadRequestException("startDate and endDate are required");
@@ -372,9 +426,7 @@ public class BudgetServiceImpl implements BudgetService {
         if (globalReport) {
             requireAdmin();
         } else {
-            if (!budgetRepository.existsUserById(userId)) {
-                throw new ResourceNotFoundException("User not found with id " + userId);
-            }
+            requireExistingUser(userId);
             requireOwnerOrAdmin(userId);
         }
 
@@ -474,10 +526,6 @@ public class BudgetServiceImpl implements BudgetService {
     @Override
     @Transactional(readOnly = true)
     public Budget getActiveBudget(Long userId, String category) {
-        if (!userQueryRepository.existsById(userId)) {
-            throw new ResourceNotFoundException("User with id " + userId + " was not found");
-        }
-
         return budgetRepository.findMostRecentActiveBudget(userId, category.trim().toUpperCase(Locale.ROOT))
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "No active budget found for user " + userId + " in category " + category
@@ -511,7 +559,25 @@ public class BudgetServiceImpl implements BudgetService {
     @Override
     @Transactional(readOnly = true)
     public List<NearLimitBudgetDto> findNearLimitBudgets(BigDecimal threshold, String status) {
-        return budgetAnalyticsRepository.findNearLimitBudgets(threshold, normalizeStatus(status));
+        if (threshold == null) {
+            throw new BadRequestException("threshold is required");
+        }
+        List<BudgetAlertProjection> projections = budgetRepository.findNearLimitBudgetAlerts(threshold, normalizeStatus(status));
+        Map<Long, String> userNames = userNamesById(
+                projections.stream().map(BudgetAlertProjection::getUserId).toList(),
+                true
+        );
+        return projections.stream()
+                .map(projection -> new NearLimitBudgetDto(
+                        projection.getBudgetId(),
+                        userNames.getOrDefault(projection.getUserId(), UNKNOWN_USER),
+                        projection.getCategory(),
+                        defaultDecimal(projection.getBudgetAmount()),
+                        defaultDecimal(projection.getSpentAmount()),
+                        defaultDecimal(projection.getPercentUsed()),
+                        defaultDecimal(projection.getRemainingAmount())
+                ))
+                .toList();
     }
 
     @Override
@@ -585,20 +651,73 @@ public class BudgetServiceImpl implements BudgetService {
         );
     }
 
-    private OverspentBudgetDTO mapOverspentBudget(OverspentBudgetProjection projection) {
+    private OverspentBudgetDTO mapOverspentBudget(OverspentBudgetProjection projection, Map<Long, String> userNames) {
         BigDecimal overspendPercentage = projection.getOverspendPercentage() == null
                 ? BigDecimal.ZERO
                 : projection.getOverspendPercentage();
 
         return OverspentBudgetDTO.builder()
                 .budgetId(projection.getBudgetId())
-                .userName(projection.getUserName())
+                .userName(userNames.getOrDefault(projection.getUserId(), UNKNOWN_USER))
                 .category(projection.getCategory())
                 .budgetAmount(defaultDecimal(projection.getBudgetAmount()))
                 .spentAmount(defaultDecimal(projection.getSpentAmount()))
                 .overspendPercentage(overspendPercentage.doubleValue())
                 .warningSent(Boolean.TRUE.equals(projection.getWarningSent()))
                 .build();
+    }
+
+    private void requireExistingUser(Long userId) {
+        if (userServiceClient == null) {
+            return;
+        }
+        try {
+            LOGGER.info("Calling user-service getUser userId={}", userId);
+            userServiceClient.getUser(userId);
+            LOGGER.info("user-service getUser succeeded userId={}", userId);
+        } catch (FeignException.NotFound exception) {
+            LOGGER.warn("user-service returned 404 userId={}", userId);
+            throw new ResourceNotFoundException("User not found with id " + userId);
+        } catch (FeignException exception) {
+            LOGGER.warn("user-service getUser failed userId={} status={}", userId, exception.status(), exception);
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "user-service is unavailable");
+        }
+    }
+
+    private Map<Long, String> userNamesById(List<Long> userIds, boolean safeFallback) {
+        List<Long> distinctIds = userIds.stream()
+                .filter(id -> id != null)
+                .distinct()
+                .toList();
+        if (distinctIds.isEmpty() || userServiceClient == null) {
+            return Map.of();
+        }
+
+        try {
+            LOGGER.info("Calling user-service batch lookup count={}", distinctIds.size());
+            List<UserDTO> users = userServiceClient.getUsersByIds(distinctIds);
+            LOGGER.info("user-service batch lookup succeeded count={}", users == null ? 0 : users.size());
+            if (users == null) {
+                return Map.of();
+            }
+            return users.stream()
+                    .filter(user -> user.id() != null)
+                    .collect(Collectors.toMap(
+                            UserDTO::id,
+                            UserDTO::displayName,
+                            (first, second) -> first,
+                            HashMap::new
+                    ));
+        } catch (FeignException.NotFound exception) {
+            LOGGER.warn("user-service batch lookup returned 404 ids={}", distinctIds);
+            if (safeFallback) {
+                return Map.of();
+            }
+            throw new ResourceNotFoundException("Users were not found");
+        } catch (FeignException exception) {
+            LOGGER.warn("user-service batch lookup failed status={} ids={}", exception.status(), distinctIds, exception);
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "user-service is unavailable");
+        }
     }
 
     private Budget findBudgetOrThrow(Long id) {
@@ -718,6 +837,16 @@ public class BudgetServiceImpl implements BudgetService {
 
     private double roundedDouble(BigDecimal value) {
         return value == null ? 0.0 : value.setScale(1, RoundingMode.HALF_UP).doubleValue();
+    }
+
+    private double clampPercentage(double value) {
+        if (value < 0.0) {
+            return 0.0;
+        }
+        if (value > 100.0) {
+            return 100.0;
+        }
+        return value;
     }
 
     private Map<String, Object> defaultMetadata(Map<String, Object> metadata) {

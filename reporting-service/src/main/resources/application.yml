@@ -24,5 +24,31 @@ spring:
       port: ${SPRING_DATA_REDIS_PORT:6379}
       password: ${SPRING_DATA_REDIS_PASSWORD:redispass}
 
+      rabbitmq:
+        host: ${SPRING_RABBITMQ_HOST:rabbitmq}
+        port: ${SPRING_RABBITMQ_PORT:5672}
+        username: ${SPRING_RABBITMQ_USERNAME:guest}
+        password: ${SPRING_RABBITMQ_PASSWORD:guest}
+
 server:
   port: 8080
+
+services:
+  user-service:
+    url: ${USER_SERVICE_URL:http://user-service:8080}
+  account-service:
+    url: ${ACCOUNT_SERVICE_URL:http://account-service:8080}
+  transaction-service:
+    url: ${TRANSACTION_SERVICE_URL:http://transaction-service:8080}
+  budget-service:
+    url: ${BUDGET_SERVICE_URL:http://budget-service:8080}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: "prometheus,health,info"
+  metrics:
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true

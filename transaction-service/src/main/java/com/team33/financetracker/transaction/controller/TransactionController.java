@@ -1,11 +1,15 @@
 package com.team33.financetracker.transaction.controller;
 
+import com.team33.financetracker.transaction.dto.AccountTransactionSummaryDTO;
+import com.team33.financetracker.transaction.dto.NetIncomeDTO;
 import com.team33.financetracker.transaction.dto.TransactionAnalyticsDTO;
+import com.team33.financetracker.transaction.dto.UserTransactionSummaryDTO;
 import com.team33.financetracker.transaction.dto.TransactionAnalyticsDashboardDTO;
 import com.team33.financetracker.transaction.dto.TransactionDetailsDTO;
 import com.team33.financetracker.transaction.dto.TransactionUpdateDTO;
 import com.team33.financetracker.transaction.dto.TransferEstimateDTO;
 import com.team33.financetracker.transaction.dto.TransferEstimateRequest;
+import com.team33.financetracker.transaction.dto.VoidTransactionRequest;
 import com.team33.financetracker.transaction.model.Transaction;
 import com.team33.financetracker.transaction.model.TransactionStatus;
 import com.team33.financetracker.transaction.model.TransactionType;
@@ -61,8 +65,11 @@ public class TransactionController {
     }
 
     @PutMapping("/{transactionId}/void")
-    public ResponseEntity<Transaction> voidTransaction(@PathVariable Long transactionId) {
-        return ResponseEntity.ok(transactionService.voidTransaction(transactionId));
+    public ResponseEntity<Transaction> voidTransaction(
+            @PathVariable Long transactionId,
+            @RequestBody(required = false) VoidTransactionRequest request) {
+        String reason = request != null ? request.reason() : null;
+        return ResponseEntity.ok(transactionService.voidTransaction(transactionId, reason));
     }
 
     @PostMapping
@@ -124,6 +131,37 @@ public class TransactionController {
     @GetMapping("/{transactionId}/details")
     public ResponseEntity<TransactionDetailsDTO> getTransactionDetails(@PathVariable Long transactionId) {
         return ResponseEntity.ok(transactionService.getTransactionDetails(transactionId));
+    }
+
+    @GetMapping("/user/{userId}/summary")
+    public ResponseEntity<UserTransactionSummaryDTO> getUserTransactionSummary(@PathVariable Long userId) {
+        return ResponseEntity.ok(transactionService.getUserTransactionSummary(userId));
+    }
+
+    @GetMapping("/user/{userId}/net-income")
+    public ResponseEntity<NetIncomeDTO> getNetIncome(
+            @PathVariable Long userId,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate) {
+        return ResponseEntity.ok(transactionService.getNetIncome(userId, startDate, endDate));
+    }
+
+    @GetMapping("/user/{userId}/completed-count")
+    public ResponseEntity<Long> getCompletedTransactionCount(@PathVariable Long userId) {
+        return ResponseEntity.ok(transactionService.getCompletedTransactionCount(userId));
+    }
+
+    @GetMapping("/account/{accountId}/summary")
+    public ResponseEntity<AccountTransactionSummaryDTO> getAccountTransactionSummary(
+            @PathVariable Long accountId,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate) {
+        return ResponseEntity.ok(transactionService.getAccountTransactionSummary(accountId, startDate, endDate));
+    }
+
+    @GetMapping("/account/{accountId}/pending-count")
+    public ResponseEntity<Integer> getPendingTransactionCount(@PathVariable Long accountId) {
+        return ResponseEntity.ok(transactionService.getPendingTransactionCount(accountId));
     }
 
     @PostMapping("/{transactionId}/record-pattern")

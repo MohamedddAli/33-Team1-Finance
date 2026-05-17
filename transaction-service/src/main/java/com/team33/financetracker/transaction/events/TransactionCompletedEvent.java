@@ -9,5 +9,4 @@ public record TransactionCompletedEvent(
         String category,
         String type,
         Double amount,
-        LocalDateTime completedAt
-) {}
+        LocalDateTime completedAt) {}

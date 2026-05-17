@@ -9,5 +9,4 @@ public record TransactionVoidedEvent(
         String type,
         Double amount,
         String previousStatus,
-        String reason
-) {}
+        String reason) {}

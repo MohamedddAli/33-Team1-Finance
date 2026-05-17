@@ -4,10 +4,14 @@ import com.team33.financetracker.reporting.model.ReportStatus;
 import com.team33.financetracker.reporting.model.ReportType;
 import com.team33.financetracker.reporting.model.SavedReport;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 
 @Repository
 public interface SavedReportRepository extends JpaRepository<SavedReport, Long> {
@@ -21,4 +25,20 @@ public interface SavedReportRepository extends JpaRepository<SavedReport, Long> 
             LocalDate startDate,
             LocalDate endDate
     );
+
+    // ── Saga lookups & atomic UPDATEs (spec §8.9 + §16.11) ───────────────────
+    // The saga snapshot row stores the originating transactionId inside the
+    // report_config JSONB so transaction.voided can find it for archival.
+    @Query(value = "SELECT * FROM saved_reports " +
+                   "WHERE report_config ->> 'transactionId' = CAST(:transactionId AS text) " +
+                   "ORDER BY id DESC LIMIT 1",
+           nativeQuery = true)
+    Optional<SavedReport> findByTransactionId(@Param("transactionId") Long transactionId);
+
+    @Modifying
+    @Query("UPDATE SavedReport r SET r.status = :next " +
+           "WHERE r.id = :id AND r.status = :expected")
+    int atomicTransitionStatus(@Param("id") Long id,
+                               @Param("expected") ReportStatus expected,
+                               @Param("next") ReportStatus next);
 }

@@ -8,19 +8,23 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.team33.financetracker.budget.client.UserServiceClient;
 import com.team33.financetracker.budget.dto.BatchBudgetCreateRequest;
 import com.team33.financetracker.budget.dto.BatchBudgetCreateResponse;
 import com.team33.financetracker.budget.dto.BatchBudgetItemRequest;
 import com.team33.financetracker.budget.dto.BudgetPerformanceDTO;
+import com.team33.financetracker.budget.dto.BudgetSummaryDTO;
 import com.team33.financetracker.budget.dto.NearLimitBudgetDto;
 import com.team33.financetracker.budget.dto.OverspentBudgetDTO;
 import com.team33.financetracker.budget.dto.PurgeBudgetResponseDto;
+import com.team33.financetracker.budget.dto.UserDTO;
 import com.team33.financetracker.budget.exception.BadRequestException;
 import com.team33.financetracker.budget.exception.ResourceNotFoundException;
 import com.team33.financetracker.budget.model.Budget;
 import com.team33.financetracker.budget.model.BudgetCategory;
 import com.team33.financetracker.budget.model.BudgetPeriod;
 import com.team33.financetracker.budget.model.BudgetStatus;
+import com.team33.financetracker.budget.repository.BudgetAlertProjection;
 import com.team33.financetracker.budget.repository.BudgetAnalyticsRepository;
 import com.team33.financetracker.budget.repository.BudgetPerformanceProjection;
 import com.team33.financetracker.budget.repository.BudgetRepository;
@@ -56,6 +60,9 @@ class BudgetServiceImplTest {
     @Mock
     private UserLookupRepository userLookupRepository;
 
+    @Mock
+    private UserServiceClient userServiceClient;
+
     private BudgetServiceImpl budgetService;
 
     @BeforeEach
@@ -64,7 +71,13 @@ class BudgetServiceImplTest {
                 budgetRepository,
                 userQueryRepository,
                 budgetAnalyticsRepository,
-                userLookupRepository
+                userLookupRepository,
+                null,
+                null,
+                null,
+                null,
+                null,
+                userServiceClient
         );
     }
 
@@ -73,7 +86,6 @@ class BudgetServiceImplTest {
         Long userId = 10L;
         Budget mostRecentBudget = budget(101L, userId, BudgetCategory.FOOD, BudgetStatus.ACTIVE);
 
-        when(userQueryRepository.existsById(userId)).thenReturn(true);
         when(budgetRepository.findMostRecentActiveBudget(userId, "FOOD")).thenReturn(Optional.of(mostRecentBudget));
 
         Budget result = budgetService.getActiveBudget(userId, " food ");
@@ -86,7 +98,6 @@ class BudgetServiceImplTest {
     void getActiveBudgetThrowsWhenUserHasNoActiveBudgetForCategory() {
         Long userId = 10L;
 
-        when(userQueryRepository.existsById(userId)).thenReturn(true);
         when(budgetRepository.findMostRecentActiveBudget(userId, "FOOD")).thenReturn(Optional.empty());
 
         ResourceNotFoundException exception = assertThrows(
@@ -95,20 +106,6 @@ class BudgetServiceImplTest {
         );
 
         assertEquals("No active budget found for user 10 in category FOOD", exception.getMessage());
-    }
-
-    @Test
-    void getActiveBudgetThrowsWhenUserDoesNotExist() {
-        Long userId = 999L;
-        when(userQueryRepository.existsById(userId)).thenReturn(false);
-
-        ResourceNotFoundException exception = assertThrows(
-                ResourceNotFoundException.class,
-                () -> budgetService.getActiveBudget(userId, "FOOD")
-        );
-
-        assertEquals("User with id 999 was not found", exception.getMessage());
-        verify(budgetRepository, never()).findMostRecentActiveBudget(userId, "FOOD");
     }
 
     @Test
@@ -171,12 +168,16 @@ class BudgetServiceImplTest {
                 )
         );
 
-        when(budgetAnalyticsRepository.findNearLimitBudgets(new BigDecimal("0.7"), "ACTIVE")).thenReturn(expected);
+        when(budgetRepository.findNearLimitBudgetAlerts(new BigDecimal("0.7"), "ACTIVE")).thenReturn(List.of(
+                new TestBudgetAlertProjection(1L, 7L, "FOOD", new BigDecimal("1000"), new BigDecimal("900"), new BigDecimal("90.00"), new BigDecimal("100")),
+                new TestBudgetAlertProjection(3L, 7L, "FOOD", new BigDecimal("1000"), new BigDecimal("750"), new BigDecimal("75.00"), new BigDecimal("250"))
+        ));
+        when(userServiceClient.getUsersByIds(List.of(7L))).thenReturn(List.of(new UserDTO(7L, "Mona", "mona", null)));
 
         List<NearLimitBudgetDto> result = budgetService.findNearLimitBudgets(new BigDecimal("0.7"), "active");
 
         assertEquals(expected, result);
-        verify(budgetAnalyticsRepository).findNearLimitBudgets(new BigDecimal("0.7"), "ACTIVE");
+        verify(budgetRepository).findNearLimitBudgetAlerts(new BigDecimal("0.7"), "ACTIVE");
     }
 
     @Test
@@ -193,7 +194,10 @@ class BudgetServiceImplTest {
                 )
         );
 
-        when(budgetAnalyticsRepository.findNearLimitBudgets(new BigDecimal("0.95"), "ACTIVE")).thenReturn(expected);
+        when(budgetRepository.findNearLimitBudgetAlerts(new BigDecimal("0.95"), "ACTIVE")).thenReturn(List.of(
+                new TestBudgetAlertProjection(1L, 7L, "FOOD", new BigDecimal("1000"), new BigDecimal("900"), new BigDecimal("90.00"), new BigDecimal("100"))
+        ));
+        when(userServiceClient.getUsersByIds(List.of(7L))).thenReturn(List.of(new UserDTO(7L, "Mona", "mona", null)));
 
         List<NearLimitBudgetDto> result = budgetService.findNearLimitBudgets(new BigDecimal("0.95"), "ACTIVE");
 
@@ -213,7 +217,7 @@ class BudgetServiceImplTest {
                 )
         );
 
-        when(userQueryRepository.existsById(userId)).thenReturn(true);
+        when(userServiceClient.getUser(userId)).thenReturn(new UserDTO(userId, "Mona", "mona", null));
         when(budgetRepository.saveAll(org.mockito.ArgumentMatchers.anyList())).thenAnswer(invocation -> invocation.getArgument(0));
 
         BatchBudgetCreateResponse response = budgetService.createBudgetsBatch(request);
@@ -239,7 +243,7 @@ class BudgetServiceImplTest {
                 List.of(batchItem("FOOD", "500", "MONTHLY", LocalDate.of(2026, 4, 30), LocalDate.of(2026, 4, 1)))
         );
 
-        when(userQueryRepository.existsById(55L)).thenReturn(true);
+        when(userServiceClient.getUser(55L)).thenReturn(new UserDTO(55L, "Mona", "mona", null));
 
         BadRequestException exception = assertThrows(
                 BadRequestException.class,
@@ -257,14 +261,11 @@ class BudgetServiceImplTest {
                 List.of(batchItem("FOOD", "500", "MONTHLY", LocalDate.of(2026, 4, 1), LocalDate.of(2026, 4, 30)))
         );
 
-        when(userQueryRepository.existsById(404L)).thenReturn(false);
+        when(userServiceClient.getUser(404L)).thenThrow(new ResourceNotFoundException("User not found with id 404"));
 
-        ResourceNotFoundException exception = assertThrows(
-                ResourceNotFoundException.class,
-                () -> budgetService.createBudgetsBatch(request)
-        );
+        ResourceNotFoundException exception = assertThrows(ResourceNotFoundException.class, () -> budgetService.createBudgetsBatch(request));
 
-        assertEquals("User with id 404 was not found", exception.getMessage());
+        assertEquals("User not found with id 404", exception.getMessage());
         verify(budgetRepository, never()).saveAll(org.mockito.ArgumentMatchers.anyList());
     }
 
@@ -402,7 +403,6 @@ class BudgetServiceImplTest {
     @Test
     void getBudgetPerformanceSummaryReturnsAggregatedDto() {
         Long userId = 88L;
-        when(userLookupRepository.existsById(userId)).thenReturn(true);
         when(budgetRepository.getBudgetPerformanceSummary(
                 userId,
                 LocalDate.of(2026, 3, 1),
@@ -430,32 +430,11 @@ class BudgetServiceImplTest {
     }
 
     @Test
-    void getBudgetPerformanceSummaryThrowsWhenUserDoesNotExist() {
-        Long userId = 999L;
-        when(userLookupRepository.existsById(userId)).thenReturn(false);
-
-        ResourceNotFoundException exception = assertThrows(
-                ResourceNotFoundException.class,
-                () -> budgetService.getBudgetPerformanceSummary(
-                        userId,
-                        LocalDate.of(2026, 3, 1),
-                        LocalDate.of(2026, 3, 31)
-                )
-        );
-
-        assertEquals("User not found with id 999", exception.getMessage());
-        verify(budgetRepository, never()).getBudgetPerformanceSummary(
-                userId,
-                LocalDate.of(2026, 3, 1),
-                LocalDate.of(2026, 3, 31)
-        );
-    }
-
-    @Test
     void findOverspentBudgetsReturnsOnlyWarningNotSentBudgetsAboveThreshold() {
         when(budgetRepository.findOverspentBudgets(new BigDecimal("10"), true)).thenReturn(List.of(
                 new TestOverspentBudgetProjection(
                         501L,
+                        1L,
                         "Amina",
                         "FOOD",
                         new BigDecimal("1000"),
@@ -464,6 +443,7 @@ class BudgetServiceImplTest {
                         false
                 )
         ));
+        when(userServiceClient.getUsersByIds(List.of(1L))).thenReturn(List.of(new UserDTO(1L, "Amina", "amina", null)));
 
         List<OverspentBudgetDTO> result = budgetService.findOverspentBudgets(new BigDecimal("10"), true);
 
@@ -479,6 +459,7 @@ class BudgetServiceImplTest {
         when(budgetRepository.findOverspentBudgets(new BigDecimal("0"), false)).thenReturn(List.of(
                 new TestOverspentBudgetProjection(
                         501L,
+                        1L,
                         "Amina",
                         "FOOD",
                         new BigDecimal("1000"),
@@ -488,6 +469,7 @@ class BudgetServiceImplTest {
                 ),
                 new TestOverspentBudgetProjection(
                         502L,
+                        2L,
                         "Youssef",
                         "RENT",
                         new BigDecimal("1000"),
@@ -496,12 +478,45 @@ class BudgetServiceImplTest {
                         true
                 )
         ));
+        when(userServiceClient.getUsersByIds(List.of(1L, 2L))).thenReturn(List.of(
+                new UserDTO(1L, "Amina", "amina", null),
+                new UserDTO(2L, "Youssef", "youssef", null)
+        ));
 
         List<OverspentBudgetDTO> result = budgetService.findOverspentBudgets(new BigDecimal("0"), false);
 
         assertEquals(2, result.size());
         assertEquals(501L, result.get(0).budgetId());
         assertEquals(502L, result.get(1).budgetId());
+    }
+
+    @Test
+    void getBudgetSummaryReturnsWeightedTotalsSafely() {
+        Budget first = budget(601L, 44L, BudgetCategory.FOOD, BudgetStatus.ACTIVE);
+        first.setBudgetAmount(1000.0);
+        first.setSpentAmount(500.0);
+        first.setMetadata(new LinkedHashMap<>(Map.of("healthWeight", 2.0)));
+        Budget second = budget(602L, 44L, BudgetCategory.RENT, BudgetStatus.EXCEEDED);
+        second.setBudgetAmount(1000.0);
+        second.setSpentAmount(1500.0);
+        second.setMetadata(new LinkedHashMap<>(Map.of("healthWeight", 1.0)));
+        when(budgetRepository.findBudgetsForSummary(44L, LocalDate.of(2026, 3, 1), LocalDate.of(2026, 3, 31)))
+                .thenReturn(List.of(first, second));
+
+        BudgetSummaryDTO result = budgetService.getBudgetSummary(44L, LocalDate.of(2026, 3, 1), LocalDate.of(2026, 3, 31));
+
+        assertEquals(2000.0, result.totalBudgeted());
+        assertEquals(2000.0, result.totalSpent());
+        assertEquals(83.33333333333333, result.weightedAdherenceRate());
+    }
+
+    @Test
+    void countActiveBudgetsForUserReturnsIntegerCount() {
+        when(budgetRepository.countByUserIdAndStatus(55L, BudgetStatus.ACTIVE)).thenReturn(3L);
+
+        int result = budgetService.countActiveBudgetsForUser(55L);
+
+        assertEquals(3, result);
     }
 
     private Budget budget(Long id, Long userId, BudgetCategory category, BudgetStatus status) {
@@ -534,6 +549,69 @@ class BudgetServiceImplTest {
                 endDate,
                 Map.of("alertThreshold", new BigDecimal("0.8"))
         );
+    }
+
+    private static final class TestBudgetAlertProjection implements BudgetAlertProjection {
+        private final Long budgetId;
+        private final Long userId;
+        private final String category;
+        private final BigDecimal budgetAmount;
+        private final BigDecimal spentAmount;
+        private final BigDecimal percentUsed;
+        private final BigDecimal remainingAmount;
+
+        private TestBudgetAlertProjection(
+                Long budgetId,
+                Long userId,
+                String category,
+                BigDecimal budgetAmount,
+                BigDecimal spentAmount,
+                BigDecimal percentUsed,
+                BigDecimal remainingAmount
+        ) {
+            this.budgetId = budgetId;
+            this.userId = userId;
+            this.category = category;
+            this.budgetAmount = budgetAmount;
+            this.spentAmount = spentAmount;
+            this.percentUsed = percentUsed;
+            this.remainingAmount = remainingAmount;
+        }
+
+        @Override
+        public Long getBudgetId() {
+            return budgetId;
+        }
+
+        @Override
+        public Long getUserId() {
+            return userId;
+        }
+
+        @Override
+        public String getCategory() {
+            return category;
+        }
+
+        @Override
+        public BigDecimal getBudgetAmount() {
+            return budgetAmount;
+        }
+
+        @Override
+        public BigDecimal getSpentAmount() {
+            return spentAmount;
+        }
+
+        @Override
+        public BigDecimal getPercentUsed() {
+            return percentUsed;
+        }
+
+        @Override
+        public BigDecimal getRemainingAmount() {
+            return remainingAmount;
+        }
     }
 
     private static final class TestBudgetPerformanceProjection implements BudgetPerformanceProjection {
@@ -585,6 +663,7 @@ class BudgetServiceImplTest {
 
     private static final class TestOverspentBudgetProjection implements OverspentBudgetProjection {
         private final Long budgetId;
+        private final Long userId;
         private final String userName;
         private final String category;
         private final BigDecimal budgetAmount;
@@ -594,6 +673,7 @@ class BudgetServiceImplTest {
 
         private TestOverspentBudgetProjection(
                 Long budgetId,
+                Long userId,
                 String userName,
                 String category,
                 BigDecimal budgetAmount,
@@ -602,6 +682,7 @@ class BudgetServiceImplTest {
                 Boolean warningSent
         ) {
             this.budgetId = budgetId;
+            this.userId = userId;
             this.userName = userName;
             this.category = category;
             this.budgetAmount = budgetAmount;
@@ -613,6 +694,11 @@ class BudgetServiceImplTest {
         @Override
         public Long getBudgetId() {
             return budgetId;
+        }
+
+        @Override
+        public Long getUserId() {
+            return userId;
         }
 
         @Override
