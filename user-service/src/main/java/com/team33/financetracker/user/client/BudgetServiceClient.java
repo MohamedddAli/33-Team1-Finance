@@ -8,5 +8,5 @@ import org.springframework.web.bind.annotation.PathVariable;
 public interface BudgetServiceClient {
 
     @GetMapping("/api/budgets/user/{userId}/active-count")
-    int getActiveBudgetCount(@PathVariable Long userId);
+    int getActiveBudgetCount(@PathVariable("userId") Long userId);
 }

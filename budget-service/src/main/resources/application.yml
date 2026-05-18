@@ -1,6 +1,11 @@
 spring:
   application:
     name: budget-service
+  autoconfigure:
+    exclude:
+      - org.springframework.cloud.autoconfigure.LifecycleMvcEndpointAutoConfiguration
+      - org.springframework.cloud.autoconfigure.RefreshAutoConfiguration
+      - org.springframework.cloud.client.discovery.simple.SimpleDiscoveryClientAutoConfiguration
 
   datasource:
     url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://budget-postgres:5432/financedb-budgets}
@@ -33,15 +38,11 @@ spring:
     local-datacenter: ${SPRING_CASSANDRA_LOCAL_DATACENTER:datacenter1}
     keyspace-name: ${SPRING_CASSANDRA_KEYSPACE_NAME:financeks}
     schema-action: CREATE_IF_NOT_EXISTS
-    # Default request-timeout (PT2S) is too short for the schema-action
-    # query that CREATE_IF_NOT_EXISTS issues on a freshly-started Cassandra,
-    # which makes cassandraSessionFactory bean creation fail. Ten seconds
-    # gives the cluster time to settle without slowing real queries.
-    request:
-      timeout: ${SPRING_CASSANDRA_REQUEST_TIMEOUT:10s}
     connection:
-      connect-timeout: ${SPRING_CASSANDRA_CONNECT_TIMEOUT:10s}
-      init-query-timeout: ${SPRING_CASSANDRA_INIT_QUERY_TIMEOUT:10s}
+      connect-timeout: 10s
+      init-query-timeout: 20s
+    request:
+      timeout: 20s
 
   rabbitmq:
     host: ${SPRING_RABBITMQ_HOST:rabbitmq}

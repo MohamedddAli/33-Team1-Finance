@@ -2,7 +2,11 @@ package com.team33.financetracker.user.controller;
 
 import com.team33.financetracker.user.dto.UserProfileDTO;
 import com.team33.financetracker.user.dto.TopSaverDTO;
+import com.team33.financetracker.user.dto.AuthResponse;
+import com.team33.financetracker.user.dto.LoginRequest;
+import com.team33.financetracker.user.dto.RegisterRequest;
 import com.team33.financetracker.user.model.User;
+import com.team33.financetracker.user.service.AuthService;
 import com.team33.financetracker.user.service.FinancialGoalService;
 import com.team33.financetracker.user.service.UserService;
 import com.team33.financetracker.user.dto.UserTransactionSummaryDTO;
@@ -29,11 +33,24 @@ public class UserController {
 
     private final UserService userService;
     private final FinancialGoalService financialGoalService;
+    private final AuthService authService;
 
     @Autowired
-    public UserController(UserService userService, FinancialGoalService financialGoalService) {
+    public UserController(UserService userService, FinancialGoalService financialGoalService, AuthService authService) {
         this.userService = userService;
         this.financialGoalService = financialGoalService;
+        this.authService = authService;
+    }
+
+    @PostMapping("/register")
+    @ResponseStatus(HttpStatus.CREATED)
+    public AuthResponse register(@Valid @RequestBody RegisterRequest request) {
+        return authService.register(request);
+    }
+
+    @PostMapping("/login")
+    public AuthResponse login(@Valid @RequestBody LoginRequest request) {
+        return authService.login(request);
     }
 
     @GetMapping

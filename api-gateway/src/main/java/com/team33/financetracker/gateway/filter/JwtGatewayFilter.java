@@ -30,8 +30,11 @@ public class JwtGatewayFilter implements GlobalFilter, Ordered {
     public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
         String path = exchange.getRequest().getURI().getPath();
 
-        // Pass-through /api/auth/**
-        if (path.startsWith("/api/auth/") || path.endsWith("/health")) {
+        // Pass-through public endpoints
+        if (path.startsWith("/api/auth/")
+                || path.endsWith("/health")
+                || path.equals("/api/users/register")
+                || path.equals("/api/users/login")) {
             return chain.filter(exchange);
         }
 

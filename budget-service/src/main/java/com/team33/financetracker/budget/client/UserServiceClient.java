@@ -11,7 +11,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 public interface UserServiceClient {
 
     @GetMapping("/api/users/{id}")
-    UserDTO getUser(@PathVariable Long id);
+    UserDTO getUser(@PathVariable("id") Long id);
 
     @GetMapping("/api/users/by-ids")
     List<UserDTO> getUsersByIds(@RequestParam("ids") List<Long> ids);

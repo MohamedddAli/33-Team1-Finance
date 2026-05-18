@@ -14,6 +14,7 @@ import com.team33.financetracker.account.model.AccountDocument;
 import com.team33.financetracker.account.model.AccountStatus;
 import com.team33.financetracker.account.service.AccountService;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -30,7 +31,7 @@ public class AccountController {
     // ── CRUD ──────────────────────────────────────────────────────────────────
 
     @PostMapping
-    public Account create(@RequestBody Account account) {
+    public Account create(@Valid @RequestBody Account account) {
         return accountService.createAccount(account);
     }
 
@@ -45,8 +46,9 @@ public class AccountController {
     }
 
     @DeleteMapping("/{id}")
-    public void delete(@PathVariable Long id) {
+    public ResponseEntity<Void> delete(@PathVariable Long id) {
         accountService.deleteAccount(id);
+        return ResponseEntity.noContent().build();
     }
 
     // ── S2-F1: Search Accounts (status + balance range) ──────────────────────

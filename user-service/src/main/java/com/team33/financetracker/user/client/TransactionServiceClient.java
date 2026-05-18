@@ -11,15 +11,15 @@ import org.springframework.web.bind.annotation.RequestParam;
 public interface TransactionServiceClient {
 
     @GetMapping("/api/transactions/user/{userId}/summary")
-    UserTransactionSummaryDTO getUserTransactionSummary(@PathVariable Long userId);
+    UserTransactionSummaryDTO getUserTransactionSummary(@PathVariable("userId") Long userId);
 
     @GetMapping("/api/transactions/user/{userId}/net-income")
     NetIncomeDTO getUserNetIncome(
-            @PathVariable Long userId,
+            @PathVariable("userId") Long userId,
             @RequestParam String startDate,
             @RequestParam String endDate
     );
 
     @GetMapping("/api/transactions/user/{userId}/completed-count")
-    long getCompletedTransactionCount(@PathVariable Long userId);
+    long getCompletedTransactionCount(@PathVariable("userId") Long userId);
 }

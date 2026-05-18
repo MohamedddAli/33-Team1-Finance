@@ -12,11 +12,11 @@ public interface TransactionServiceClient {
 
     @GetMapping("/api/transactions/account/{accountId}/summary")
     AccountTransactionSummaryDTO getAccountTransactionSummary(
-            @PathVariable Long accountId,
-            @RequestParam(required = false) String startDate,
-            @RequestParam(required = false) String endDate
+            @PathVariable("accountId") Long accountId,
+            @RequestParam(value = "startDate", required = false) String startDate,
+            @RequestParam(value = "endDate", required = false) String endDate
     ) throws RemoteResourceNotFoundException;
     @GetMapping("/api/transactions/account/{accountId}/pending-count")
-    int getPendingTransactionCount(@PathVariable Long accountId)
+    int getPendingTransactionCount(@PathVariable("accountId") Long accountId)
             throws RemoteResourceNotFoundException;
 }

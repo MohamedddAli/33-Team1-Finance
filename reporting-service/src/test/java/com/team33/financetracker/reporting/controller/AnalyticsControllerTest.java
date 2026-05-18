@@ -1,6 +1,8 @@
 package com.team33.financetracker.reporting.controller;
 
 import com.team33.financetracker.reporting.dto.FinancialHealthScoreDTO;
+import com.team33.financetracker.reporting.dto.ReportAuditSummaryDTO;
+import com.team33.financetracker.reporting.service.ReportAuditSummaryService;
 import com.team33.financetracker.reporting.service.ReportingAnalyticsService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -12,6 +14,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 
 import java.time.LocalDate;
+import java.util.Collections;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -26,13 +30,13 @@ public class AnalyticsControllerTest {
     private ReportingAnalyticsService analyticsService;
 
     @Mock
-    private com.team33.financetracker.reporting.service.ReportAuditSummaryService auditSummaryService;
+    private ReportAuditSummaryService auditSummaryService;
 
     @InjectMocks
     private AnalyticsController analyticsController;
 
     private FinancialHealthScoreDTO dummyScore;
-    private java.util.List<com.team33.financetracker.reporting.dto.ReportAuditSummaryDTO> dummyAuditSummary;
+    private List<ReportAuditSummaryDTO> dummyAuditSummary;
 
     @BeforeEach
     void setUp() {
@@ -40,11 +44,11 @@ public class AnalyticsControllerTest {
                 .compositeScore(85.0)
                 .build();
 
-        com.team33.financetracker.reporting.dto.ReportAuditSummaryDTO auditDto = com.team33.financetracker.reporting.dto.ReportAuditSummaryDTO.builder()
+        ReportAuditSummaryDTO auditDto = ReportAuditSummaryDTO.builder()
                 .reportType("MONTHLY_SUMMARY")
                 .successCount(10L)
                 .build();
-        dummyAuditSummary = java.util.Collections.singletonList(auditDto);
+        dummyAuditSummary = Collections.singletonList(auditDto);
     }
 
     @Test

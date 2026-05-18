@@ -1,6 +1,5 @@
 package com.team33.financetracker.reporting.saga.config;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.amqp.core.Binding;
 import org.springframework.amqp.core.BindingBuilder;
 import org.springframework.amqp.core.Queue;
@@ -9,7 +8,7 @@ import org.springframework.amqp.core.TopicExchange;
 import org.springframework.amqp.rabbit.config.SimpleRabbitListenerContainerFactory;
 import org.springframework.amqp.rabbit.connection.ConnectionFactory;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
-import org.springframework.amqp.support.converter.Jackson2JsonMessageConverter;
+import org.springframework.amqp.support.converter.MessageConverter;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -162,18 +161,13 @@ public class SagaRabbitMQConfig {
     }
 
     @Bean
-    public Jackson2JsonMessageConverter sagaMessageConverter(ObjectMapper objectMapper) {
-        // Pass the application's ObjectMapper through so JavaTimeModule (and
-        // any other modules JacksonConfig registered via findAndRegisterModules)
-        // are visible to AMQP payload deserialization. Without this, the
-        // converter builds its own bare ObjectMapper and TransactionCompleted
-        // Event's LocalDateTime completedAt field fails to deserialize.
-        return new Jackson2JsonMessageConverter(objectMapper);
+    public org.springframework.amqp.support.converter.MessageConverter sagaMessageConverter() {
+        return new org.springframework.amqp.support.converter.SimpleMessageConverter();
     }
 
     @Bean(name = SAGA_RABBIT_TEMPLATE)
     public RabbitTemplate sagaRabbitTemplate(ConnectionFactory connectionFactory,
-                                             Jackson2JsonMessageConverter sagaMessageConverter) {
+                                             org.springframework.amqp.support.converter.MessageConverter sagaMessageConverter) {
         RabbitTemplate template = new RabbitTemplate(connectionFactory);
         template.setMessageConverter(sagaMessageConverter);
         return template;
@@ -182,7 +176,7 @@ public class SagaRabbitMQConfig {
     @Bean(name = SAGA_LISTENER_CONTAINER_FACTORY)
     public SimpleRabbitListenerContainerFactory sagaRabbitListenerContainerFactory(
             ConnectionFactory connectionFactory,
-            Jackson2JsonMessageConverter sagaMessageConverter) {
+            org.springframework.amqp.support.converter.MessageConverter sagaMessageConverter) {
         SimpleRabbitListenerContainerFactory factory = new SimpleRabbitListenerContainerFactory();
         factory.setConnectionFactory(connectionFactory);
         factory.setMessageConverter(sagaMessageConverter);

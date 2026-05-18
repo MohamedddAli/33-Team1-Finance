@@ -1,0 +1,43 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:transaction-service-test;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1
+    username: sa
+    password:
+    driver-class-name: org.h2.Driver
+  jpa:
+    hibernate:
+      ddl-auto: none
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.H2Dialect
+  data:
+    mongodb:
+      uri: mongodb://localhost:27017/financemongo-test
+    redis:
+      host: localhost
+      port: 6379
+      password:
+  neo4j:
+    uri: bolt://localhost:7687
+    authentication:
+      username: neo4j
+      password: neo4jpass
+  rabbitmq:
+    host: localhost
+    listener:
+      simple:
+        auto-startup: false
+      direct:
+        auto-startup: false
+
+feign:
+  user-service:
+    url: http://localhost:8080
+  account-service:
+    url: http://localhost:8081
+  transaction-service:
+    url: http://localhost:8082
+  budget-service:
+    url: http://localhost:8083
+  reporting-service:
+    url: http://localhost:8084

@@ -48,5 +48,5 @@ public interface AccountRepository extends JpaRepository<Account, Long> {
     @Query("SELECT a FROM Account a WHERE a.userId = :userId AND a.status = com.team33.financetracker.account.model.AccountStatus.ACTIVE")
     List<Account> findActiveAccountsByUserId(@Param("userId") Long userId);
 
-    long countByStatus(String status);
+    long countByStatus(AccountStatus status);
 }
