@@ -36,7 +36,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         String path = request.getServletPath();
 
         // Public endpoints — skip filter ?
-        if (path.startsWith("/api/auth/") || path.startsWith("/actuator/") || path.endsWith("/health")) {
+        // /profile is open for service-to-service calls (the reporting-service
+        // saga listener has no JWT to propagate); see SecurityConfig.
+        if (path.startsWith("/api/auth/") || path.startsWith("/actuator/")
+                || path.endsWith("/health") || path.endsWith("/profile")) {
             filterChain.doFilter(request, response);
             return;
         }

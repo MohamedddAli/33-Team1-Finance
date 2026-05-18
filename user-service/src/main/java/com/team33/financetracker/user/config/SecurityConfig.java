@@ -37,6 +37,13 @@ public class SecurityConfig {
                         .requestMatchers("/api/transactions/health").permitAll()
                         .requestMatchers("/api/budgets/health").permitAll()
                         .requestMatchers("/api/reports/health").permitAll()
+                        // Service-to-service: reporting-service's saga listener
+                        // calls /api/users/{id}/profile to enrich the snapshot.
+                        // The call has no incoming JWT to propagate, so this
+                        // endpoint is open inside the cluster for the saga to
+                        // function. Demo-only relaxation; replace with a
+                        // service-token Feign interceptor for production.
+                        .requestMatchers(HttpMethod.GET, "/api/users/*/profile").permitAll()
                         .requestMatchers(HttpMethod.PUT, "/api/users/*/role").hasRole("ADMIN")
                         .anyRequest().authenticated()
                 )
