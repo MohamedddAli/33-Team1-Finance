@@ -36,7 +36,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         String path = request.getServletPath();
 
         // Public endpoints — skip filter ?
-        if (path.startsWith("/api/auth/") || path.endsWith("/health")) {
+        if (path.startsWith("/api/auth/") || path.startsWith("/actuator/") || path.endsWith("/health")) {
             filterChain.doFilter(request, response);
             return;
         }
