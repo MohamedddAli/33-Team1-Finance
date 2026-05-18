@@ -115,14 +115,19 @@ class TransactionServiceVoidTest {
 
     /**
      * Mid-saga void: spec §8.4 calls out COMPLETING / REPORT_PENDING / REPORT_FAILED
-     * as valid voidable states. Each must surface its own previousStatus so the
-     * downstream consumers know whether to reverse a prior balance/budget mutation.
+     * as valid voidable states. REPORTED is also voidable as a post-completion
+     * refund / chargeback path — S1/S4/S5 compensation handlers already accept
+     * REPORTED as a previousStatus for rollback per spec §8.7, so allowing the
+     * void here lets the same handlers fire for a fully-completed transaction.
+     * Each must surface its own previousStatus so the downstream consumers know
+     * whether to reverse a prior balance/budget mutation.
      */
     @Test
     void voidTransaction_acceptsAllMidSagaStates() {
         Stream.of(TransactionStatus.COMPLETING,
                   TransactionStatus.REPORT_PENDING,
-                  TransactionStatus.REPORT_FAILED).forEach(state -> {
+                  TransactionStatus.REPORT_FAILED,
+                  TransactionStatus.REPORTED).forEach(state -> {
             Transaction txn = sample(state);
             when(transactionRepository.findById(1L)).thenReturn(Optional.of(txn));
             when(transactionRepository.save(any(Transaction.class)))
@@ -137,8 +142,9 @@ class TransactionServiceVoidTest {
 
     @Test
     void voidTransaction_rejectsTerminalStates() {
+        // REPORTED is intentionally excluded — it's voidable as a chargeback
+        // entry point (see voidTransaction_acceptsAllMidSagaStates).
         Stream.of(TransactionStatus.COMPLETED,
-                  TransactionStatus.REPORTED,
                   TransactionStatus.VOIDED,
                   TransactionStatus.REVERTED).forEach(state -> {
             Transaction txn = sample(state);
