@@ -45,21 +45,19 @@ spec:
             - name: budget-postgres-storage
               mountPath: /var/lib/postgresql/data
           readinessProbe:
-            exec:
-              command:
-                - pg_isready
-                - -U
-                - postgres
+            tcpSocket:
+              port: 5432
             initialDelaySeconds: 10
             periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 10
           livenessProbe:
-            exec:
-              command:
-                - pg_isready
-                - -U
-                - postgres
-            initialDelaySeconds: 30
+            tcpSocket:
+              port: 5432
+            initialDelaySeconds: 60
             periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 5
       volumes:
         - name: budget-postgres-storage
           persistentVolumeClaim:

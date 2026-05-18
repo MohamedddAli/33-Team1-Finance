@@ -23,6 +23,11 @@ spec:
           ports:
             - name: cql
               containerPort: 9042
+          resources:
+            requests:
+              memory: "512Mi"
+            limits:
+              memory: "1Gi"
           env:
             - name: CASSANDRA_CLUSTER_NAME
               value: financecluster
@@ -31,22 +36,26 @@ spec:
             - name: CASSANDRA_KEYSPACE
               value: financeks
             - name: MAX_HEAP_SIZE
-              value: 512M
+              value: 256M
             - name: HEAP_NEWSIZE
-              value: 128M
+              value: 64M
+            - name: JVM_EXTRA_OPTS
+              value: "-XX:MaxDirectMemorySize=192M"
           volumeMounts:
             - name: cassandra-storage
               mountPath: /var/lib/cassandra
           readinessProbe:
             tcpSocket:
               port: 9042
-            initialDelaySeconds: 60
+            initialDelaySeconds: 120
             periodSeconds: 15
+            failureThreshold: 10
           livenessProbe:
             tcpSocket:
               port: 9042
-            initialDelaySeconds: 120
+            initialDelaySeconds: 300
             periodSeconds: 30
+            failureThreshold: 5
       volumes:
         - name: cassandra-storage
           persistentVolumeClaim:

@@ -1,0 +1,24 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: cassandra-init
+  namespace: financetracker
+spec:
+  backoffLimit: 20
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: cassandra-init
+          image: cassandra:latest
+          imagePullPolicy: IfNotPresent
+          command:
+            - sh
+            - -c
+            - |
+              until cqlsh cassandra -e 'DESCRIBE KEYSPACES' >/dev/null 2>&1; do
+                echo "waiting for cassandra...";
+                sleep 5;
+              done;
+              cqlsh cassandra -e "CREATE KEYSPACE IF NOT EXISTS financeks WITH replication = {'class':'SimpleStrategy','replication_factor':1};"
+              echo "keyspace ensured"
