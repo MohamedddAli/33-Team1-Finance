@@ -1,7 +1,10 @@
 package com.team33.financetracker.user.config;
 
 import org.springframework.amqp.core.*;
+import org.springframework.amqp.support.converter.DefaultJackson2JavaTypeMapper;
+import org.springframework.amqp.support.converter.Jackson2JavaTypeMapper;
 import org.springframework.amqp.support.converter.Jackson2JsonMessageConverter;
+import org.springframework.amqp.support.converter.MessageConversionException;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -70,6 +73,21 @@ public class RabbitMQConfig {
 
     @Bean
     public Jackson2JsonMessageConverter messageConverter() {
-        return new Jackson2JsonMessageConverter();
+        // See budget-service RabbitMqConfig for full rationale — listener
+        // accepts raw Message, INFERRED precedence is silently ignored when
+        // the param isn't a POJO, so we physically strip __TypeId__ on
+        // receive to make conversion succeed.
+        Jackson2JsonMessageConverter c = new Jackson2JsonMessageConverter() {
+            @Override
+            public Object fromMessage(Message message) throws MessageConversionException {
+                message.getMessageProperties().getHeaders().remove("__TypeId__");
+                return super.fromMessage(message);
+            }
+        };
+        DefaultJackson2JavaTypeMapper mapper = new DefaultJackson2JavaTypeMapper();
+        mapper.setTrustedPackages("*");
+        mapper.setTypePrecedence(Jackson2JavaTypeMapper.TypePrecedence.INFERRED);
+        c.setJavaTypeMapper(mapper);
+        return c;
     }
 }
