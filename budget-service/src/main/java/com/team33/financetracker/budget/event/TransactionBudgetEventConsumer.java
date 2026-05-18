@@ -24,7 +24,8 @@ import org.springframework.transaction.annotation.Transactional;
 public class TransactionBudgetEventConsumer {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(TransactionBudgetEventConsumer.class);
-    private static final Set<String> VOID_ROLLBACK_STATUSES = Set.of("COMPLETING", "REPORT_PENDING", "REPORT_FAILED");
+    private static final Set<String> VOID_ROLLBACK_STATUSES = Set.of(
+            "COMPLETING", "REPORT_PENDING", "REPORT_FAILED", "REPORTED");
     private static final Set<String> VOID_NOOP_STATUSES = Set.of("PENDING", "APPROVED");
 
     private final ObjectMapper objectMapper;

@@ -156,6 +156,18 @@ public interface TransactionRepository extends JpaRepository<Transaction, Long> 
                                @Param("expected") TransactionStatus expected,
                                @Param("next") TransactionStatus next);
 
+    // Multi-source variant used to absorb the report.initiated/report.completed
+    // race (separate consumer threads, Postgres READ_COMMITTED re-evaluates the
+    // predicate after lock release so two sequential single-state updates BOTH
+    // miss). A single UPDATE with IN re-evaluates against either acceptable
+    // source state.
+    @Modifying
+    @Query("UPDATE Transaction t SET t.status = :next " +
+           "WHERE t.id = :id AND t.status IN :expected")
+    int atomicTransitionStatusFromAny(@Param("id") Long id,
+                                      @Param("expected") java.util.Collection<TransactionStatus> expected,
+                                      @Param("next") TransactionStatus next);
+
     @Modifying
     @Query(value = "UPDATE transactions SET status = 'VOIDED' WHERE user_id = :userId AND status = 'PENDING'", nativeQuery = true)
     int voidPendingTransactionsForUser(@Param("userId") Long userId);

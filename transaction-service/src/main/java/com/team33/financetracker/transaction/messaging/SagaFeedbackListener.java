@@ -56,11 +56,27 @@ public class SagaFeedbackListener {
     @Transactional
     @RabbitListener(queues = RabbitMQConfig.REPORT_COMPLETED_QUEUE)
     public void onReportCompleted(ReportSagaEventPayload event) {
-        applyTransition(
-                RabbitMQConfig.REPORT_COMPLETED_ROUTING_KEY,
-                event,
-                TransactionStatus.REPORT_PENDING,
+        if (!dedupePassed(RabbitMQConfig.REPORT_COMPLETED_ROUTING_KEY, event)) return;
+
+        // report.initiated and report.completed live on separate queues with
+        // separate consumer threads. Postgres re-evaluates the WHERE predicate
+        // after waiting on a row lock, so two sequential UPDATE-WHERE-status=X
+        // calls both miss when initiated's transaction is still in flight. A
+        // single UPDATE WHERE status IN (...) re-evaluates against the
+        // post-commit value of either acceptable source state and always
+        // matches.
+        int rows = transactionRepository.atomicTransitionStatusFromAny(
+                event.transactionId(),
+                java.util.List.of(TransactionStatus.REPORT_PENDING, TransactionStatus.COMPLETING),
                 TransactionStatus.REPORTED);
+        if (rows == 0) {
+            log.debug("report.completed for txn {} no-op — status not in (REPORT_PENDING, COMPLETING)",
+                    event.transactionId());
+        } else {
+            MDC.put("transactionId", String.valueOf(event.transactionId()));
+            log.info("Transaction {} transitioning → REPORTED", event.transactionId());
+        }
+        recordProcessed(RabbitMQConfig.REPORT_COMPLETED_ROUTING_KEY, event);
     }
 
     @Transactional

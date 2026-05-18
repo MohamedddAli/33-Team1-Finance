@@ -35,7 +35,12 @@ public interface SavedReportRepository extends JpaRepository<SavedReport, Long> 
            nativeQuery = true)
     Optional<SavedReport> findByTransactionId(@Param("transactionId") Long transactionId);
 
-    @Modifying
+    // flushAutomatically: forces Hibernate to flush the just-saved SavedReport
+    //   row to the DB before this UPDATE runs (otherwise the row may be still
+    //   pending in the session and the UPDATE returns 0).
+    // clearAutomatically: clears the persistence-context cache after the
+    //   UPDATE so subsequent reads of the same id reflect the new status.
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("UPDATE SavedReport r SET r.status = :next " +
            "WHERE r.id = :id AND r.status = :expected")
     int atomicTransitionStatus(@Param("id") Long id,
