@@ -31,6 +31,8 @@ import com.team33.financetracker.account.repository.AccountRepository;
 import com.team33.financetracker.account.repository.AccountSearchRepository;
 import com.team33.financetracker.account.repository.AccountStatementRepository;
 import com.team33.financetracker.account.model.AccountEvent;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.cache.annotation.CacheEvict;
@@ -53,6 +55,8 @@ import com.team33.financetracker.account.client.dto.UserDTO;
 
 @Service
 public class AccountService {
+
+    private static final Logger log = LoggerFactory.getLogger(AccountService.class);
     @Autowired
     private AccountEventPublisher accountEventPublisher;
 
@@ -436,6 +440,13 @@ public class AccountService {
 
     // S2-F12: Per-Account Dashboard
     public AccountDashboardDTO getAccountDashboard(Long id, HttpServletRequest request) {
+        long startMs = System.currentTimeMillis();
+        try (var accountScope = com.team33.financetracker.account.observability.MdcScope.put("accountId", id)) {
+            return getAccountDashboardInternal(id, request, startMs);
+        }
+    }
+
+    private AccountDashboardDTO getAccountDashboardInternal(Long id, HttpServletRequest request, long startMs) {
         // Step A: verify account exists locally
         Account account = accountRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
@@ -466,12 +477,17 @@ public class AccountService {
         accountEventRepository.save(new AccountEvent("DASHBOARD_VIEWED", id));
 
         // Step F: build response
-        return new AccountDashboardDTO(
+        AccountDashboardDTO dashboard = new AccountDashboardDTO(
                 txSummary.getTransactionCount(),
                 txSummary.getTotalDeposits(),
                 txSummary.getTotalWithdrawals(),
                 txSummary.getNetChange(),
                 statementsCount);
+        long elapsedMs = System.currentTimeMillis() - startMs;
+        if (elapsedMs > 1000) {
+            log.warn("Slow account-dashboard took {}ms", elapsedMs);
+        }
+        return dashboard;
     }
 
     private void assertCanViewDashboard(Account account, HttpServletRequest request) {

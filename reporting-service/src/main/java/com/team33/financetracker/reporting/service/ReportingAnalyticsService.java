@@ -12,6 +12,8 @@ import com.team33.financetracker.reporting.exception.BadRequestException;
 import com.team33.financetracker.reporting.exception.ResourceNotFoundException;
 import com.team33.financetracker.reporting.security.ReportingJwtHelper;
 import feign.FeignException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
@@ -24,6 +26,8 @@ import java.util.*;
 
 @Service
 public class ReportingAnalyticsService {
+
+    private static final Logger log = LoggerFactory.getLogger(ReportingAnalyticsService.class);
 
     private final ReportingJwtHelper jwtHelper;
     private final RedisCacheService redisCacheService;
@@ -56,6 +60,17 @@ public class ReportingAnalyticsService {
                                                            LocalDate startDate,
                                                            LocalDate endDate,
                                                            String authHeader) {
+        long startMs = System.currentTimeMillis();
+        try (var userScope = com.team33.financetracker.reporting.observability.MdcScope.put("userId", userId)) {
+            return getFinancialHealthScoreInternal(userId, startDate, endDate, authHeader, startMs);
+        }
+    }
+
+    private FinancialHealthScoreDTO getFinancialHealthScoreInternal(Long userId,
+                                                                    LocalDate startDate,
+                                                                    LocalDate endDate,
+                                                                    String authHeader,
+                                                                    long startMs) {
         ReportingJwtHelper.JwtPayload jwtPayload = jwtHelper.decodeToken(authHeader);
         if (jwtPayload == null || jwtPayload.getUid() == null) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Missing or invalid token");
@@ -95,6 +110,10 @@ public class ReportingAnalyticsService {
 
         logAuditEvent(userId, jwtPayload.getUid(), jwtPayload.getRole(), startDate, endDate, result.getCompositeScore());
 
+        long elapsedMs = System.currentTimeMillis() - startMs;
+        if (elapsedMs > 1000) {
+            log.warn("Slow financial-health-score took {}ms", elapsedMs);
+        }
         return result;
     }
 

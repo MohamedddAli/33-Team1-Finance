@@ -10,6 +10,7 @@ import com.team33.financetracker.transaction.repository.ProcessedEventRepository
 import com.team33.financetracker.transaction.repository.TransactionRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -117,6 +118,10 @@ public class SagaFeedbackListener {
         if (rows == 0) {
             log.debug("{} for txn {} no-op — current status is not {}",
                     routingKey, event.transactionId(), expected);
+        } else {
+            MDC.put("transactionId", String.valueOf(event.transactionId()));
+            log.info("Transaction {} transitioning {} → {}",
+                    event.transactionId(), expected, next);
         }
         recordProcessed(routingKey, event);
     }
