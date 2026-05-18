@@ -513,6 +513,9 @@ public class TransactionService {
         Object[] row = transactionRepository.getUserTransactionSummary(userId);
         Object[] values = (row != null && row.length == 1 && row[0] instanceof Object[])
                 ? (Object[]) row[0] : row;
+        if (values == null || values.length < 5) {
+            return new UserTransactionSummaryDTO(0L, 0L, 0L, 0.0, 0.0);
+        }
         return new UserTransactionSummaryDTO(
                 toLong(values[0]),
                 toLong(values[1]),
@@ -546,6 +549,9 @@ public class TransactionService {
         Object[] row = transactionRepository.getAccountTransactionSummary(accountId, start, end);
         Object[] values = (row != null && row.length == 1 && row[0] instanceof Object[])
                 ? (Object[]) row[0] : row;
+        if (values == null || values.length < 3) {
+            return new AccountTransactionSummaryDTO(0.0, 0.0, 0.0, 0L);
+        }
         double deposits = toBigDecimal(values[0]).doubleValue();
         double withdrawals = toBigDecimal(values[1]).doubleValue();
         return new AccountTransactionSummaryDTO(deposits, withdrawals, deposits - withdrawals, toLong(values[2]));

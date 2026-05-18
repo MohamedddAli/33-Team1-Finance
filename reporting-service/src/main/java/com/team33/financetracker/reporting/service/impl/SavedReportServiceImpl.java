@@ -81,7 +81,8 @@ public class SavedReportServiceImpl implements SavedReportService {
             return savedReportRepository.save(report);
         }
 
-        return null;
+        throw new org.springframework.web.server.ResponseStatusException(
+                org.springframework.http.HttpStatus.NOT_FOUND, "Report not found with id: " + id);
     }
 
     @Override
@@ -146,7 +147,9 @@ public class SavedReportServiceImpl implements SavedReportService {
     public ReportDetailsDto getReportDetails(Long id) {
         SavedReport report = findReportOrThrow(id);
 
-        List<AppliedTemplateDto> appliedTemplates = report.getReportTemplateUsages().stream()
+        List<AppliedTemplateDto> appliedTemplates = (report.getReportTemplateUsages() == null
+                ? java.util.Collections.<com.team33.financetracker.reporting.model.ReportTemplateUsage>emptyList()
+                : report.getReportTemplateUsages()).stream()
                 .map(usage -> new AppliedTemplateDto(
                         usage.getReportTemplate().getCode(),
                         usage.getReportTemplate().getTemplateType() != null

@@ -526,6 +526,9 @@ public class BudgetServiceImpl implements BudgetService {
     @Override
     @Transactional(readOnly = true)
     public Budget getActiveBudget(Long userId, String category) {
+        if (category == null || category.isBlank()) {
+            throw new BadRequestException("Category must not be null or blank");
+        }
         return budgetRepository.findMostRecentActiveBudget(userId, category.trim().toUpperCase(Locale.ROOT))
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "No active budget found for user " + userId + " in category " + category
@@ -598,6 +601,9 @@ public class BudgetServiceImpl implements BudgetService {
 
         Double spentAmount = request.spentAmount();
         Double budgetAmount = budget.getBudgetAmount();
+        if (budgetAmount == null) {
+            throw new BadRequestException("Budget amount is not set for budget " + budgetId);
+        }
         Double remainingAmount = Math.max(0.0, budgetAmount - spentAmount);
 
         Double percentUsed = 0.0;

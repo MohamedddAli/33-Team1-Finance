@@ -366,7 +366,7 @@ public class UserService {
     }
     public List<UserDTO> getUsersByIds(List<Long> ids) {
         if (ids.size() > 100) {
-            throw new ResponseStatusException(HttpStatus.valueOf(414), "Too many IDs, max 100");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Too many IDs, max 100");
         }
         if (ids.isEmpty()) {
             return List.of();

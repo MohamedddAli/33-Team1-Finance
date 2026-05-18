@@ -19,6 +19,7 @@ import com.team33.financetracker.transaction.service.TransactionService;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -93,7 +94,15 @@ public class TransactionController {
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> deleteTransaction(@PathVariable("id") Long id) {
+    public ResponseEntity<Void> deleteTransaction(@PathVariable("id") Long id, Authentication authentication) {
+        if (authentication == null) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Authentication required");
+        }
+        String role = authentication.getAuthorities().stream()
+                .map(a -> a.getAuthority()).findFirst().orElse("");
+        if (!role.equals("ROLE_ADMIN")) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Admin access required to delete transactions");
+        }
         transactionService.deleteTransaction(id);
         return ResponseEntity.noContent().build();
     }

@@ -50,6 +50,11 @@ public class JwtGatewayFilter implements GlobalFilter, Ordered {
         return Mono.fromCallable(() -> jwtService.validateAndExtract(token))
                 .subscribeOn(Schedulers.boundedElastic())
                 .flatMap(parsedToken -> {
+                    if (parsedToken.uid() == null || parsedToken.role() == null) {
+                        log.error("JWT missing required claims: uid={}, role={}", parsedToken.uid(), parsedToken.role());
+                        exchange.getResponse().setStatusCode(HttpStatus.UNAUTHORIZED);
+                        return exchange.getResponse().setComplete();
+                    }
                     ServerWebExchange mutatedExchange = exchange.mutate()
                             .request(r -> r.header("X-User-Id", String.valueOf(parsedToken.uid()))
                                     .header("X-User-Role", parsedToken.role())

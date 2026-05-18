@@ -28,8 +28,6 @@ public interface UserRepository extends JpaRepository<User, Long> {
     @Query(value = "SELECT * FROM users WHERE preferences ->> :key = :value", nativeQuery = true)
     List<User> findByPreference(@Param("key") String key, @Param("value") String value);
 
-    @Modifying
-
     @Query(value = "SELECT * FROM users WHERE " +
                    "(:name IS NULL OR LOWER(name) LIKE LOWER(CONCAT('%', :name, '%'))) AND " +
                    "(:email IS NULL OR LOWER(email) LIKE LOWER(CONCAT('%', :email, '%'))) AND " +
