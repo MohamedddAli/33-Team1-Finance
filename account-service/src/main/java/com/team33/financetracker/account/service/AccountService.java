@@ -3,6 +3,7 @@ import com.team33.financetracker.account.messaging.AccountEventPublisher;
 import com.team33.financetracker.account.exception.RemoteResourceNotFoundException;
 import feign.FeignException;
 import co.elastic.clients.elasticsearch._types.query_dsl.Query;
+
 import com.team33.financetracker.account.client.TransactionServiceClient;
 import com.team33.financetracker.account.client.dto.AccountTransactionSummaryDTO;
 import com.team33.financetracker.account.dto.AccountBalanceSummaryDTO;
@@ -12,8 +13,6 @@ import com.team33.financetracker.account.dto.AccountSummaryDTO;
 import com.team33.financetracker.account.dto.AccountsExistDTO;
 import com.team33.financetracker.account.dto.OwnerDTO;
 import com.team33.financetracker.account.dto.TopAccountDTO;
-import com.team33.financetracker.account.exception.RemoteResourceNotFoundException;
-import feign.FeignException;
 import com.team33.financetracker.account.model.Account;
 import com.team33.financetracker.account.patterns.singleton.JwtConfigurationManager;
 import io.jsonwebtoken.Claims;
@@ -322,7 +321,7 @@ public class AccountService {
                     "Statement does not belong to this account");
         }
 
-        if (statement.getExpiryDate().isBefore(LocalDate.now())) {
+        if (statement.getExpiryDate() != null && statement.getExpiryDate().isBefore(LocalDate.now())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Statement is expired");
         }
 
@@ -515,7 +514,7 @@ public class AccountService {
     public Map<String, Object> getDashboard() {
         Map<String, Object> data = new HashMap<>();
         data.put("totalAccounts", accountRepository.count());
-        data.put("activeAccounts", accountRepository.countByStatus("ACTIVE"));
+        data.put("activeAccounts", accountRepository.countByStatus(AccountStatus.ACTIVE));
         return data;
     }
 
