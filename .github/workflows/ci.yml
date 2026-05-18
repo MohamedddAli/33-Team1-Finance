@@ -15,11 +15,11 @@ permissions:
 
 env:
   REGISTRY: ghcr.io
-  SERVICES: user-service account-service transaction-service budget-service reporting-service
+  SERVICES: user-service account-service transaction-service budget-service reporting-service api-gateway
 
 jobs:
   build-test:
-    name: Maven package
+    name: Maven build and JUnit
     runs-on: ubuntu-latest
 
     steps:
@@ -33,9 +33,15 @@ jobs:
           java-version: "25"
           cache: maven
 
-      # Tests are skipped in CI because current service integration tests need
-      # external runtime dependencies. Full local/cluster validation is handled
-      # separately; this still compiles and packages all modules.
+      - name: Run focused JUnit suite
+        shell: bash
+        run: |
+          set -euo pipefail
+          mvn -pl user-service -Dtest=TransactionEventConsumerTest test
+          mvn -pl transaction-service -Dtest=SagaFeedbackListenerTest,TransactionServiceCompletionSagaTest,TransactionServiceVoidTest test
+          mvn -pl budget-service -Dtest=BudgetServiceImplTest test
+          mvn -pl reporting-service test
+
       - name: Package services
         run: mvn clean package -DskipTests
 
