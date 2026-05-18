@@ -219,13 +219,18 @@ public class TransactionService {
     // States from which a user-initiated void is permitted (spec §8.4 state diagram).
     // PENDING + APPROVED are direct-user flows; COMPLETING, REPORT_PENDING,
     // REPORT_FAILED are valid mid-saga compensation entry points.
+    // REPORTED is included so a fully-committed transaction can still be
+    // reversed (e.g., chargeback / user-initiated refund) — the saga
+    // compensation handlers (S1/S4/S5) already accept REPORTED as a
+    // previousStatus for rollback per spec §8.7.
     private static final java.util.EnumSet<TransactionStatus> VOIDABLE_STATES =
             java.util.EnumSet.of(
                     TransactionStatus.PENDING,
                     TransactionStatus.APPROVED,
                     TransactionStatus.COMPLETING,
                     TransactionStatus.REPORT_PENDING,
-                    TransactionStatus.REPORT_FAILED);
+                    TransactionStatus.REPORT_FAILED,
+                    TransactionStatus.REPORTED);
 
     @Transactional
     @Caching(evict = {
