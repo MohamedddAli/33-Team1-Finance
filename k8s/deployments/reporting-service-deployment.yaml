@@ -15,7 +15,8 @@ spec:
     spec:
       containers:
         - name: reporting-service
-          image: <your-registry>/reporting-service:latest
+          image: 33-team1-finance-reporting-service:latest
+          imagePullPolicy: Never
           ports:
             - containerPort: 8080
           envFrom:
@@ -30,14 +31,8 @@ spec:
                   name: jwt-secret
                   key: jwt-secret
           readinessProbe:
-            httpGet:
-              path: /actuator/health
+            tcpSocket:
               port: 8080
-            initialDelaySeconds: 30
-            periodSeconds: 10
-          livenessProbe:
-            httpGet:
-              path: /actuator/health
-              port: 8080
-            initialDelaySeconds: 60
-            periodSeconds: 30
+            initialDelaySeconds: 180
+            periodSeconds: 15
+            failureThreshold: 10

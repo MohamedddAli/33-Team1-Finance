@@ -19,6 +19,11 @@ spec:
           image: elasticsearch:9.2.6
           ports:
             - containerPort: 9200
+          resources:
+            requests:
+              memory: "1Gi"
+            limits:
+              memory: "1.5Gi"
           env:
             - name: discovery.type
               value: single-node
