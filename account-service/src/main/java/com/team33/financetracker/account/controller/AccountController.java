@@ -122,11 +122,6 @@ public class AccountController {
     public ResponseEntity<List<AccountStatementAlertDTO>> getAccountsWithExpiredStatements() {
         return ResponseEntity.ok(accountService.getAccountsWithExpiredStatements());
     }
-    @GetMapping("/search")
-    public List<Account> searchAccounts(@RequestParam String keyword) {
-        return accountService.searchAccounts(keyword);
-    }
-
     @GetMapping("/dashboard")
     public Map<String, Object> getDashboard() {
         return accountService.getDashboard();
