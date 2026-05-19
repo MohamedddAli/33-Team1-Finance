@@ -36,7 +36,7 @@ docker run --rm `
   -e DOCKER_BUILDKIT=0 `
   -e COMPOSE_DOCKER_CLI_BUILD=0 `
   -e M2_DB_WAIT_SECONDS=600 `
-  -e M2_MVN_TIMEOUT_SECONDS=900 `
+  -e M2_MVN_TIMEOUT_SECONDS=2400 `
   abuelmagd/scalable-grading-system:spring2026-latest `
   2>&1 | Tee-Object -FilePath grader-m2-debug.log
 } finally {
