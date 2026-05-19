@@ -3,7 +3,7 @@ package com.team33.financetracker.account.model;
 import org.springframework.data.mongodb.core.mapping.Document;
 
 @Document(collection = "account_events")
-public class AccountEvent {
+public class AccountEvent implements MongoEvent {
 
     private String action;
     private Long accountId;

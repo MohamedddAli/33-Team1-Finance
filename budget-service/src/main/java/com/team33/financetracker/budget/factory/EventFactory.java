@@ -11,8 +11,28 @@ public class EventFactory {
 
     public MongoEvent createEvent(EventType type, Map<String, Object> params) {
         return switch (type) {
+            case AUTH -> createAuthEvent(params);
+            case ACCOUNT -> createAccountEvent(params);
+            case TRANSACTION -> createTransactionEvent(params);
             case BUDGET -> createBudgetEvent(params);
+            case REPORT_AUDIT -> createReportAuditEvent(params);
         };
+    }
+
+    private MongoEvent createAuthEvent(Map<String, Object> params) {
+        return createBudgetEvent(withAction(params, "AuthEvent"));
+    }
+
+    private MongoEvent createAccountEvent(Map<String, Object> params) {
+        return createBudgetEvent(withAction(params, "AccountEvent"));
+    }
+
+    private MongoEvent createTransactionEvent(Map<String, Object> params) {
+        return createBudgetEvent(withAction(params, "TransactionEvent"));
+    }
+
+    private MongoEvent createReportAuditEvent(Map<String, Object> params) {
+        return createBudgetEvent(withAction(params, "ReportAuditEvent"));
     }
 
     private BudgetEvent createBudgetEvent(Map<String, Object> params) {
@@ -37,6 +57,12 @@ public class EventFactory {
         details.remove("action");
         details.remove("timestamp");
         return details;
+    }
+
+    private Map<String, Object> withAction(Map<String, Object> params, String action) {
+        Map<String, Object> copy = new LinkedHashMap<>(params == null ? Map.of() : params);
+        copy.putIfAbsent("action", action);
+        return copy;
     }
 
     private Long toLong(Object value) {

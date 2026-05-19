@@ -8,7 +8,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 @Document(collection = "report_audit_trail")
-public class ReportAuditEvent {
+public class ReportAuditEvent implements MongoEvent {
 
     @Id
     private String id;

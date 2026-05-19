@@ -7,7 +7,7 @@ import java.time.LocalDateTime;
 import java.util.Map;
 
 @Document(collection = "transaction_events")
-public class TransactionEvent {
+public class TransactionEvent implements MongoEvent {
 
     @Id
     private String id;

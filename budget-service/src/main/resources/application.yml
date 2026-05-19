@@ -3,7 +3,7 @@ spring:
     name: budget-service
 
   datasource:
-    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://postgres:5432/financedb}
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://finance-db:5432/financedb}
     username: ${SPRING_DATASOURCE_USERNAME:postgres}
     password: ${SPRING_DATASOURCE_PASSWORD:postgres}
 
@@ -33,6 +33,7 @@ spring:
     local-datacenter: ${SPRING_CASSANDRA_LOCAL_DATACENTER:datacenter1}
     keyspace-name: ${SPRING_CASSANDRA_KEYSPACE_NAME:financeks}
     schema-action: CREATE_IF_NOT_EXISTS
+    request-timeout: 30s
 
 server:
   port: 8080

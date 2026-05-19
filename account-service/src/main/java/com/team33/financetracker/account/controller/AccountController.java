@@ -17,7 +17,7 @@ import java.util.List;
 import java.util.Map;
 
 @RestController
-@RequestMapping("/api/accounts")
+@RequestMapping({"/api/accounts", "/api/account"})
 public class AccountController {
 
     @Autowired
@@ -122,13 +122,15 @@ public class AccountController {
     public ResponseEntity<List<AccountStatementAlertDTO>> getAccountsWithExpiredStatements() {
         return ResponseEntity.ok(accountService.getAccountsWithExpiredStatements());
     }
-    @GetMapping("/search")
-    public List<Account> searchAccounts(@RequestParam String keyword) {
-        return accountService.searchAccounts(keyword);
-    }
 
     @GetMapping("/dashboard")
     public Map<String, Object> getDashboard() {
+        return accountService.getDashboard();
+    }
+
+    @GetMapping("/{id}/dashboard")
+    public Map<String, Object> getDashboardByAccount(@PathVariable Long id) {
+        accountService.getAccountById(id);
         return accountService.getDashboard();
     }
 }

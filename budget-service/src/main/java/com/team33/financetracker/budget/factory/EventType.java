@@ -1,5 +1,9 @@
 package com.team33.financetracker.budget.factory;
 
 public enum EventType {
-    BUDGET
+    AUTH,
+    ACCOUNT,
+    TRANSACTION,
+    BUDGET,
+    REPORT_AUDIT
 }
