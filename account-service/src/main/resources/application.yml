@@ -14,7 +14,7 @@ spring:
 
   data:
     mongodb:
-      uri: mongodb://localhost:27017/accountdb
+      uri: mongodb://root:rootpass@mongo:27017/financemongo?authSource=admin
 
     redis:
       host: localhost

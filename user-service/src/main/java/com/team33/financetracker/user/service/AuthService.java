@@ -19,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
+import java.util.concurrent.CompletableFuture;
 
 @Service
 @RequiredArgsConstructor
@@ -67,11 +68,7 @@ public class AuthService {
                 .action(AuthAction.REGISTERED.name())
                 .timestamp(LocalDateTime.now())
                 .build();
-        try {
-            authEventRepository.save(event);
-        } catch (Exception e) {
-            logger.warn("Failed to log REGISTERED event to MongoDB: " + e.getMessage());
-        }
+        logAuthEvent(event, "REGISTERED");
 
         // f) Generate token
         String token = jwtService.generateToken(user);
@@ -100,11 +97,7 @@ public class AuthService {
                 .action(AuthAction.LOGGED_IN.name())
                 .timestamp(LocalDateTime.now())
                 .build();
-        try {
-            authEventRepository.save(event);
-        } catch (Exception e) {
-            System.out.println("Failed to log LOGGED_IN event to MongoDB: " + e.getMessage());
-        }
+        logAuthEvent(event, "LOGGED_IN");
 
         // d) Generate token
         String token = jwtService.generateToken(user);
@@ -114,5 +107,15 @@ public class AuthService {
                 .token(token)
                 .expiresIn(jwtService.getExpirationMs())
                 .build();
+    }
+
+    private void logAuthEvent(AuthEvent event, String action) {
+        CompletableFuture.runAsync(() -> {
+            try {
+                authEventRepository.save(event);
+            } catch (Exception e) {
+                logger.warn("Failed to log {} event to MongoDB: {}", action, e.getMessage());
+            }
+        });
     }
 }

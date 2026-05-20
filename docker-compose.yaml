@@ -8,6 +8,10 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://finance-db:5432/financedb
       SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: postgres
+      SPRING_DATA_MONGODB_URI: mongodb://root:rootpass@mongo:27017/financemongo?authSource=admin
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: 6379
+      SPRING_DATA_REDIS_PASSWORD: redispass
     depends_on:
       - finance-db
 
@@ -19,6 +23,10 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://finance-db:5432/financedb
       SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: postgres
+      SPRING_DATA_MONGODB_URI: mongodb://root:rootpass@mongo:27017/financemongo?authSource=admin
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: 6379
+      SPRING_DATA_REDIS_PASSWORD: redispass
     depends_on:
       - finance-db
 
@@ -30,6 +38,10 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://finance-db:5432/financedb
       SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: postgres
+      SPRING_DATA_MONGODB_URI: mongodb://root:rootpass@mongo:27017/financemongo?authSource=admin
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: 6379
+      SPRING_DATA_REDIS_PASSWORD: redispass
     depends_on:
       - finance-db
 
@@ -41,6 +53,10 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://finance-db:5432/financedb
       SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: postgres
+      SPRING_DATA_MONGODB_URI: mongodb://root:rootpass@mongo:27017/financemongo?authSource=admin
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: 6379
+      SPRING_DATA_REDIS_PASSWORD: redispass
     depends_on:
       - finance-db
 
@@ -52,6 +68,10 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://finance-db:5432/financedb
       SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: postgres
+      SPRING_DATA_MONGODB_URI: mongodb://root:rootpass@mongo:27017/financemongo?authSource=admin
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: 6379
+      SPRING_DATA_REDIS_PASSWORD: redispass
     depends_on:
       - finance-db
 
@@ -147,6 +167,9 @@ services:
   cassandra:
     image: cassandra:latest
     container_name: finance-cassandra
+    command: >
+      bash -c "export MAX_HEAP_SIZE=512M HEAP_NEWSIZE=128M;
+      exec /usr/local/bin/docker-entrypoint.sh cassandra -f"
     environment:
       CASSANDRA_CLUSTER_NAME: financecluster
       CASSANDRA_DC: datacenter1
@@ -168,3 +191,7 @@ services:
 
 volumes:
   pgdata:
+  mongo-data:
+  es-data:
+  neo4j-data:
+  cassandra-data:

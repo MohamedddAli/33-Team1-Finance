@@ -47,10 +47,14 @@ public class AccountController {
     // S2-F1: Search Accounts
     @GetMapping("/search")
     public ResponseEntity<?> searchAccounts(
+            @RequestParam(required = false) String keyword,
             @RequestParam(required = false) AccountStatus status,
             @RequestParam(required = false) Double minBalance,
             @RequestParam(required = false) Double maxBalance) {
         try {
+            if (keyword != null && !keyword.isBlank()) {
+                return ResponseEntity.ok(accountService.searchAccounts(keyword));
+            }
             return ResponseEntity.ok(accountService.searchAccounts(status, minBalance, maxBalance));
         } catch (Exception e) {
             return ResponseEntity.status(400).body(e.getMessage());
@@ -122,11 +126,6 @@ public class AccountController {
     public ResponseEntity<List<AccountStatementAlertDTO>> getAccountsWithExpiredStatements() {
         return ResponseEntity.ok(accountService.getAccountsWithExpiredStatements());
     }
-    @GetMapping("/search")
-    public List<Account> searchAccounts(@RequestParam String keyword) {
-        return accountService.searchAccounts(keyword);
-    }
-
     @GetMapping("/dashboard")
     public Map<String, Object> getDashboard() {
         return accountService.getDashboard();
