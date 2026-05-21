@@ -11,7 +11,9 @@ public class EventFactory {
 
     public MongoEvent createEvent(EventType type, Map<String, Object> params) {
         return switch (type) {
+            case AUTH -> createAuthEvent(params);
             case BUDGET -> createBudgetEvent(params);
+            case ACCOUNT, TRANSACTION, REPORT_AUDIT -> createGenericEvent(type, params);
         };
     }
 
@@ -55,5 +57,69 @@ public class EventFactory {
 
     private LocalDateTime toTimestamp(Object value) {
         return value instanceof LocalDateTime timestamp ? timestamp : LocalDateTime.now();
+    }
+
+    private MongoEvent createGenericEvent(EventType type, Map<String, Object> params) {
+        return new GenericMongoEvent(
+                toString(params.getOrDefault("id", type.name())),
+                toTimestamp(params.get("timestamp")),
+                toString(params.getOrDefault("action", type.name())),
+                toDetails(params)
+        );
+    }
+
+    private MongoEvent createAuthEvent(Map<String, Object> params) {
+        return new AuthEvent(
+                toString(params.getOrDefault("id", EventType.AUTH.name())),
+                toTimestamp(params.get("timestamp")),
+                toString(params.getOrDefault("action", EventType.AUTH.name())),
+                toDetails(params)
+        );
+    }
+
+    private record AuthEvent(String id, LocalDateTime timestamp, String action,
+                             Map<String, Object> details) implements MongoEvent {
+        @Override
+        public String getId() {
+            return id;
+        }
+
+        @Override
+        public LocalDateTime getTimestamp() {
+            return timestamp;
+        }
+
+        @Override
+        public String getAction() {
+            return action;
+        }
+
+        @Override
+        public Map<String, Object> getDetails() {
+            return details;
+        }
+    }
+
+    private record GenericMongoEvent(String id, LocalDateTime timestamp, String action,
+                                     Map<String, Object> details) implements MongoEvent {
+        @Override
+        public String getId() {
+            return id;
+        }
+
+        @Override
+        public LocalDateTime getTimestamp() {
+            return timestamp;
+        }
+
+        @Override
+        public String getAction() {
+            return action;
+        }
+
+        @Override
+        public Map<String, Object> getDetails() {
+            return details;
+        }
     }
 }

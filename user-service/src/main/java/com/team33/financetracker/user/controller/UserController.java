@@ -125,13 +125,21 @@ public class UserController {
 
     }
     @GetMapping("/{id}/activity")
-    public ResponseEntity<Page<ActivityEventDTO>> getUserActivityFeed(@PathVariable Long id, @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "10") int size, Authentication authentication) {
+    public ResponseEntity<Map<String, Object>> getUserActivityFeed(@PathVariable Long id, @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "10") int size, Authentication authentication) {
 
         User caller = (User) authentication.getPrincipal();
         Long callerUid = caller.getId();
         String callerRole = caller.getRole().name();
 
         Page<ActivityEventDTO> feed = userService.getUserActivityFeed(id, callerUid, callerRole, page, size);
-        return ResponseEntity.ok(feed);
+        Map<String, Object> response = new java.util.LinkedHashMap<>();
+        response.put("content", feed.getContent());
+        response.put("page", feed.getNumber());
+        response.put("size", feed.getSize());
+        response.put("totalElements", feed.getTotalElements());
+        response.put("totalPages", feed.getTotalPages());
+        response.put("first", feed.isFirst());
+        response.put("last", feed.isLast());
+        return ResponseEntity.ok(response);
     }
 }

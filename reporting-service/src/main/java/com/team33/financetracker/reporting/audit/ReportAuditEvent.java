@@ -8,7 +8,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 @Document(collection = "report_audit_trail")
-public class ReportAuditEvent {
+public class ReportAuditEvent implements MongoEvent {
 
     @Id
     private String id;
@@ -63,7 +63,15 @@ public class ReportAuditEvent {
         return createdAt;
     }
 
+    public LocalDateTime getTimestamp() {
+        return createdAt;
+    }
+
     public Map<String, Object> getMetadata() {
+        return metadata;
+    }
+
+    public Map<String, Object> getDetails() {
         return metadata;
     }
 
