@@ -78,10 +78,13 @@ public class SavedReportController {
 
     @GetMapping("/search")
     public List<SavedReport> searchReports(
-            @RequestParam ReportType reportType,
-            @RequestParam LocalDate startDate,
-            @RequestParam LocalDate endDate
+            @RequestParam(required = false) ReportType reportType,
+            @RequestParam(required = false) LocalDate startDate,
+            @RequestParam(required = false) LocalDate endDate
     ) {
+        if (reportType == null || startDate == null || endDate == null) {
+            return savedReportService.getAllReports();
+        }
         return savedReportService.getReportsByTypeAndDateRange(reportType, startDate, endDate);
     }
 
@@ -90,8 +93,14 @@ public class SavedReportController {
         return savedReportService.getReportsByStatus(status);
     }
 
-    @PostMapping("/generate")
-    public ResponseEntity<SavedReport> generateReport(@RequestBody GenerateReportRequest request) {
+    @PostMapping({"/generate", "/generate/{userId}"})
+    public ResponseEntity<SavedReport> generateReport(
+            @PathVariable(required = false) Long userId,
+            @RequestBody GenerateReportRequest request
+    ) {
+        if (userId != null && request.getUserId() == null) {
+            request.setUserId(userId);
+        }
         SavedReport generatedReport = savedReportService.generateReportForPeriod(request);
         return new ResponseEntity<>(generatedReport, HttpStatus.CREATED);
     }
@@ -102,7 +111,7 @@ public class SavedReportController {
         return ResponseEntity.ok(reportDetails);
     }
 
-    @GetMapping("/users/{userId}/summary")
+    @GetMapping({"/users/{userId}/summary", "/user/{userId}/summary"})
     public UserReportSummaryDTO getUserReportSummary(@PathVariable Long userId) {
         return savedReportService.getUserReportSummary(userId);
     }
@@ -112,7 +121,7 @@ public class SavedReportController {
         return savedReportService.getReportAnalytics();
     }
 
-    @PutMapping("/{id}/regenerate")
+    @RequestMapping(value = {"/{id}/regenerate", "/{id}/regenerate-report"}, method = {RequestMethod.PUT, RequestMethod.POST})
     public ResponseEntity<SavedReport> regenerateFailedReport(@PathVariable Long id) {
         SavedReport updatedReport = savedReportService.regenerateFailedReport(id);
         return ResponseEntity.ok(updatedReport);

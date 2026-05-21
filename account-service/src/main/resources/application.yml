@@ -14,7 +14,7 @@ spring:
 
   data:
     mongodb:
-      uri: mongodb://root:rootpass@mongo:27017/financemongo?authSource=admin
+      uri: ${SPRING_DATA_MONGODB_URI:mongodb://root:rootpass@mongo:27017/financemongo?authSource=admin}
 
     redis:
       host: localhost
@@ -22,6 +22,9 @@ spring:
 
     elasticsearch:
       uris: http://localhost:9200
+
+  mongodb:
+    uri: ${SPRING_MONGODB_URI:${SPRING_DATA_MONGODB_URI:mongodb://root:rootpass@mongo:27017/financemongo?authSource=admin}}
 
   cache:
     type: redis

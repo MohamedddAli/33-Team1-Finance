@@ -19,7 +19,10 @@ spring:
       password: redispass
 
     mongodb:
-      uri: mongodb://root:rootpass@mongo:27017/financemongo?authSource=admin
+      uri: ${SPRING_DATA_MONGODB_URI:mongodb://root:rootpass@mongo:27017/financemongo?authSource=admin}
+
+  mongodb:
+    uri: ${SPRING_MONGODB_URI:${SPRING_DATA_MONGODB_URI:mongodb://root:rootpass@mongo:27017/financemongo?authSource=admin}}
 
 jwt:
   secret: ${JWT_SECRET:WL2GIPbAK8ifui7qP5q+reFVrYXFt2Z3O6FQbOZfzzE=}
