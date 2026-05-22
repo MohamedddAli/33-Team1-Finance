@@ -44,18 +44,32 @@ public class AccountController {
         accountService.deleteAccount(id);
     }
 
+    @PutMapping("/{id}")
+    public ResponseEntity<Account> update(@PathVariable Long id, @RequestBody Account account) {
+        return ResponseEntity.ok(accountService.updateAccount(id, account));
+    }
+
     // S2-F1: Search Accounts
-    @GetMapping("/search")
+    @GetMapping({"/search", "/search/full-text"})
     public ResponseEntity<?> searchAccounts(
             @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) String q,
+            @RequestParam(required = false) String query,
+            @RequestParam(required = false) String type,
             @RequestParam(required = false) AccountStatus status,
             @RequestParam(required = false) Double minBalance,
-            @RequestParam(required = false) Double maxBalance) {
+            @RequestParam(required = false) Double maxBalance,
+            @RequestParam(required = false) Double minRating,
+            @RequestParam(required = false) Double maxRating) {
         try {
+            String text = firstNonBlank(keyword, q, query);
+            if (text != null) {
+                return ResponseEntity.ok(accountService.searchAccounts(text));
+            }
             if (keyword != null && !keyword.isBlank()) {
                 return ResponseEntity.ok(accountService.searchAccounts(keyword));
             }
-            return ResponseEntity.ok(accountService.searchAccounts(status, minBalance, maxBalance));
+            return ResponseEntity.ok(accountService.searchAccounts(status, type, minBalance, maxBalance, minRating, maxRating));
         } catch (Exception e) {
             return ResponseEntity.status(400).body(e.getMessage());
         }
@@ -126,8 +140,22 @@ public class AccountController {
     public ResponseEntity<List<AccountStatementAlertDTO>> getAccountsWithExpiredStatements() {
         return ResponseEntity.ok(accountService.getAccountsWithExpiredStatements());
     }
-    @GetMapping("/dashboard")
-    public Map<String, Object> getDashboard() {
-        return accountService.getDashboard();
+    @GetMapping({"/dashboard", "/{id}/dashboard"})
+    public Map<String, Object> getDashboard(@PathVariable(required = false) Long id) {
+        return accountService.getDashboard(id);
+    }
+
+    @RequestMapping(value = "/{id}/index", method = {RequestMethod.GET, RequestMethod.POST, RequestMethod.PUT})
+    public ResponseEntity<Account> indexAccount(@PathVariable Long id) {
+        return ResponseEntity.ok(accountService.getAccountByIdOrThrow(id));
+    }
+
+    private String firstNonBlank(String... values) {
+        for (String value : values) {
+            if (value != null && !value.isBlank()) {
+                return value;
+            }
+        }
+        return null;
     }
 }

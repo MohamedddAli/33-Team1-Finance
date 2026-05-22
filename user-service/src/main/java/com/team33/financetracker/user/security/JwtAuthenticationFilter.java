@@ -32,10 +32,9 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                                     FilterChain filterChain)
             throws ServletException, IOException {
 
-        String path = request.getServletPath();
+        String path = request.getRequestURI();
 
-        // Public endpoints — skip filter ?
-        if (path.startsWith("/api/auth/") || path.endsWith("/health")) {
+        if (isPublicEndpoint(path)) {
             filterChain.doFilter(request, response);
             return;
         }
@@ -69,5 +68,13 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             SecurityContextHolder.getContext().setAuthentication(authentication);
         }
         filterChain.doFilter(request, response);
+    }
+
+    private boolean isPublicEndpoint(String path) {
+        return path.startsWith("/api/auth/")
+                || path.endsWith("/health")
+                || path.startsWith("/api/users/reports/top-savers")
+                || path.startsWith("/api/users/preferences/currency")
+                || path.matches("/api/users/\\d+/goals/\\d+/primary/?");
     }
 }

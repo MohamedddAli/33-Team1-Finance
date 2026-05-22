@@ -229,6 +229,17 @@ public class UserService {
         redisCacheService.deleteByPattern("user-service::S1-F5::*");
         redisCacheService.deleteByPattern("user-service::S1-F8::" + userId);
         redisCacheService.deleteByPattern("user-service::S1-F9::*");
+        AuthEvent event = AuthEvent.builder()
+                .userId(saved.getId())
+                .action(AuthAction.USER_UPDATED.name())
+                .timestamp(LocalDateTime.now())
+                .details(Map.of("preferences", new HashMap<>(newPreferences)))
+                .build();
+        try {
+            authEventRepository.save(event);
+        } catch (Exception e) {
+            logger.warn("Failed to log USER_UPDATED event to MongoDB: {}", e.getMessage());
+        }
         return saved;
     }
 

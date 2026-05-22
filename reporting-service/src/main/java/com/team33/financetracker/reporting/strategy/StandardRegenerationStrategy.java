@@ -34,7 +34,10 @@ public class StandardRegenerationStrategy implements RegenerationStrategy {
     public boolean supports(SavedReport report, RegenerateReportRequest request) {
         boolean archivePrevious = request.getArchivePrevious() != null && request.getArchivePrevious();
 
-        return report.getStatus() == ReportStatus.FAILED && !archivePrevious;
+        boolean hasReason = request.getReason() != null && !request.getReason().isBlank();
+        boolean regenerableStatus = report.getStatus() == ReportStatus.FAILED
+                || report.getStatus() == ReportStatus.GENERATED;
+        return regenerableStatus && hasReason && !archivePrevious;
     }
 
     @Override
@@ -61,6 +64,8 @@ public class StandardRegenerationStrategy implements RegenerationStrategy {
         config.put("retryAttempt", retryAttempt + 1);
         config.put("generationStatus", "success");
         config.put("lastRegeneratedAt", LocalDateTime.now().toString());
+        config.put("regenerationReason", request.getReason());
+        config.put("lastStrategy", "StandardRegenerationStrategy");
 
         report.setStatus(ReportStatus.GENERATED);
         report.setReportConfig(config);
@@ -72,7 +77,7 @@ public class StandardRegenerationStrategy implements RegenerationStrategy {
                 saved.getUserId(),
                 saved.getReportType().name(),
                 "REGENERATED",
-                "Report regenerated without snapshot"
+                request.getReason()
         );
 
         redisCacheService.clearFinancialHealthCache(saved.getUserId());

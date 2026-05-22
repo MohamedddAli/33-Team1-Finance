@@ -99,7 +99,7 @@ public class TransactionService {
 
     public List<Transaction> searchTransactions(TransactionStatus status, LocalDate startDate, LocalDate endDate) {
         return transactionRepository.findByStatusAndDateRange(
-                status,
+                status == null ? null : status.name(),
                 startDate.atStartOfDay(),
                 endDate.atTime(23, 59, 59)
         );
@@ -107,7 +107,7 @@ public class TransactionService {
 
     @Transactional
     @Caching(evict = {
-        @CacheEvict(cacheNames = "transaction-service", key = "crud::ById::transaction::' + #id"),
+        @CacheEvict(cacheNames = "transaction-service", key = "'crud::ById::transaction::' + #transactionId"),
         @CacheEvict(cacheNames = "transaction-service", key = "'S3-F12::' + #transactionId")
     })
     public Transaction approveTransaction(Long transactionId, Long approverId) {
@@ -173,7 +173,7 @@ public class TransactionService {
 
     @Transactional
     @Caching(evict = {
-        @CacheEvict(cacheNames = "transaction-service", key = "crud::ById::transaction::' + #id"),
+        @CacheEvict(cacheNames = "transaction-service", key = "'crud::ById::transaction::' + #transactionId"),
         @CacheEvict(cacheNames = "transaction-service", key = "'S3-F12::' + #transactionId")
     })
     public Transaction voidTransaction(Long transactionId) {
@@ -254,7 +254,6 @@ public class TransactionService {
                 .build();
     }
 
-    @Cacheable(cacheNames = "transaction-service", key = "'crud::ById::transaction::' + #id")
     public Transaction getTransactionById(Long id) {
         return transactionRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Transaction not found"));
@@ -266,7 +265,7 @@ public class TransactionService {
 
     @Transactional
     @Caching(evict = {
-        @CacheEvict(cacheNames = "transaction-service", key = "crud::ById::transaction::' + #id"),
+        @CacheEvict(cacheNames = "transaction-service", key = "'crud::ById::transaction::' + #id"),
         @CacheEvict(cacheNames = "transaction-service", key = "'S3-F12::' + #id")
     })
     public Transaction updateTransaction(Long id, TransactionUpdateDTO dto) {
@@ -289,7 +288,7 @@ public class TransactionService {
 
     @Transactional
     @Caching(evict = {
-        @CacheEvict(cacheNames = "transaction-service", key = "crud::ById::transaction::' + #id"),
+        @CacheEvict(cacheNames = "transaction-service", key = "'crud::ById::transaction::' + #id"),
         @CacheEvict(cacheNames = "transaction-service", key = "'S3-F12::' + #id")
     })
     public void deleteTransaction(Long id) {
@@ -357,7 +356,7 @@ public class TransactionService {
 
     @Transactional
     @Caching(evict = {
-        @CacheEvict(cacheNames = "transaction-service", key = "crud::ById::transaction::' + #id"),
+        @CacheEvict(cacheNames = "transaction-service", key = "'crud::ById::transaction::' + #transactionId"),
         @CacheEvict(cacheNames = "transaction-service", key = "'S3-F12::' + #transactionId")
     })
     public Transaction completeTransaction(Long transactionId) {

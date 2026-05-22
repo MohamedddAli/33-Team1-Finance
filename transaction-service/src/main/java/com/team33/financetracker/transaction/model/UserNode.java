@@ -8,7 +8,7 @@ import org.springframework.data.neo4j.core.schema.Relationship;
 import java.util.HashSet;
 import java.util.Set;
 
-@Node("UserNode")
+@Node(primaryLabel = "User", labels = {"UserNode"})
 public class UserNode {
 
     @Id

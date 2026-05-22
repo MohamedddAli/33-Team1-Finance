@@ -44,4 +44,26 @@ public class TransactionAnalyticsDTO {
 
     public double getSavingsRate() { return savingsRate; }
     public void setSavingsRate(double savingsRate) { this.savingsRate = savingsRate; }
+
+    public static Builder builder() { return new Builder(); }
+
+    public static class Builder {
+        private long totalTransactions;
+        private long completedTransactions;
+        private long voidedTransactions;
+        private BigDecimal totalIncome;
+        private BigDecimal totalExpenses;
+        private double savingsRate;
+
+        public Builder totalTransactions(long totalTransactions) { this.totalTransactions = totalTransactions; return this; }
+        public Builder completedTransactions(long completedTransactions) { this.completedTransactions = completedTransactions; return this; }
+        public Builder voidedTransactions(long voidedTransactions) { this.voidedTransactions = voidedTransactions; return this; }
+        public Builder totalIncome(BigDecimal totalIncome) { this.totalIncome = totalIncome; return this; }
+        public Builder totalExpenses(BigDecimal totalExpenses) { this.totalExpenses = totalExpenses; return this; }
+        public Builder savingsRate(double savingsRate) { this.savingsRate = savingsRate; return this; }
+
+        public TransactionAnalyticsDTO build() {
+            return new TransactionAnalyticsDTO(totalTransactions, completedTransactions, voidedTransactions, totalIncome, totalExpenses, savingsRate);
+        }
+    }
 }

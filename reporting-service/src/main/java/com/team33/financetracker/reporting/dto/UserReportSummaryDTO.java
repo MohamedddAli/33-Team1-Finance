@@ -51,4 +51,22 @@ public class UserReportSummaryDTO {
     public void setTypeBreakdown(Map<String, Integer> typeBreakdown) {
         this.typeBreakdown = typeBreakdown;
     }
+
+    public static Builder builder() { return new Builder(); }
+
+    public static class Builder {
+        private Long userId;
+        private Long totalReports;
+        private Long generatedCount;
+        private Map<String, Integer> typeBreakdown = new HashMap<>();
+
+        public Builder userId(Long userId) { this.userId = userId; return this; }
+        public Builder totalReports(Long totalReports) { this.totalReports = totalReports; return this; }
+        public Builder generatedCount(Long generatedCount) { this.generatedCount = generatedCount; return this; }
+        public Builder typeBreakdown(Map<String, Integer> typeBreakdown) { this.typeBreakdown = typeBreakdown; return this; }
+
+        public UserReportSummaryDTO build() {
+            return new UserReportSummaryDTO(userId, totalReports, generatedCount, typeBreakdown);
+        }
+    }
 }

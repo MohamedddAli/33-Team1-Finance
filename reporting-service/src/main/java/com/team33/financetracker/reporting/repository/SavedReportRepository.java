@@ -4,6 +4,7 @@ import com.team33.financetracker.reporting.model.ReportStatus;
 import com.team33.financetracker.reporting.model.ReportType;
 import com.team33.financetracker.reporting.model.SavedReport;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
 
 import java.time.LocalDate;
@@ -21,4 +22,7 @@ public interface SavedReportRepository extends JpaRepository<SavedReport, Long> 
             LocalDate startDate,
             LocalDate endDate
     );
+
+    @Query(value = "SELECT COUNT(*) FROM users WHERE id = :userId", nativeQuery = true)
+    long countUserById(Long userId);
 }

@@ -28,8 +28,26 @@ public class TransactionSplitService {
 
         split.setTransaction(transaction);
 
+        double existingSplitTotal = transaction.getSplits().stream()
+                .map(TransactionSplit::getAmount)
+                .filter(java.util.Objects::nonNull)
+                .mapToDouble(Double::doubleValue)
+                .sum();
+        if (split.getAmount() == null || split.getAmount() <= 0
+                || existingSplitTotal + split.getAmount() > transaction.getAmount()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid split amount");
+        }
+
         if (split.getStatus() == null) {
             split.setStatus(SplitStatus.PENDING);
+        }
+
+        if (split.getRecipientName() == null || split.getRecipientName().isBlank()) {
+            split.setRecipientName("Recipient");
+        }
+
+        if (split.getDescription() == null || split.getDescription().isBlank()) {
+            split.setDescription("");
         }
 
         if (split.getSplitOrder() == null) {

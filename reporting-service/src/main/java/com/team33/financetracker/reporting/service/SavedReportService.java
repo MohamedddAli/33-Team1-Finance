@@ -48,4 +48,6 @@ public interface SavedReportService {
 
     ReportAnalyticsDTO getReportAnalytics();
     RegenerateReportResult regenerateReportWithSnapshot(Long id, RegenerateReportRequest request);
+
+    SavedReport archiveReport(Long id);
 }

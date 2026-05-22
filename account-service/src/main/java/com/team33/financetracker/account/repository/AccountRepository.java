@@ -16,6 +16,24 @@ public interface AccountRepository extends JpaRepository<Account, Long> {
     List<Account> findByStatusAndBalanceBetweenOrderByBalanceDesc(
         AccountStatus status, Double minBalance, Double maxBalance);
 
+    @Query(value = """
+        SELECT * FROM account
+        WHERE (:status IS NULL OR status = :status)
+          AND (:type IS NULL OR type = :type)
+          AND (:minBalance IS NULL OR balance >= :minBalance)
+          AND (:maxBalance IS NULL OR balance <= :maxBalance)
+          AND (:minRating IS NULL OR rating >= :minRating)
+          AND (:maxRating IS NULL OR rating <= :maxRating)
+        ORDER BY balance DESC
+        """, nativeQuery = true)
+    List<Account> searchAccountsAdvanced(
+            @Param("status") String status,
+            @Param("type") String type,
+            @Param("minBalance") Double minBalance,
+            @Param("maxBalance") Double maxBalance,
+            @Param("minRating") Double minRating,
+            @Param("maxRating") Double maxRating);
+
     // S2-F3
     @Query(value = """
         SELECT
@@ -33,6 +51,16 @@ public interface AccountRepository extends JpaRepository<Account, Long> {
         @Param("endDate") LocalDate endDate
     );
 
+    @Query(value = """
+        SELECT
+            COUNT(t.id),
+            COALESCE(SUM(CASE WHEN t.type = 'INCOME' THEN t.amount ELSE 0 END), 0),
+            COALESCE(SUM(CASE WHEN t.type = 'EXPENSE' THEN t.amount ELSE 0 END), 0)
+        FROM transactions t
+        WHERE t.account_id = :accountId
+        """, nativeQuery = true)
+    Object[] getDashboardTransactionSummary(@Param("accountId") Long accountId);
+
     // S2-F4
     @Query(value = """
         SELECT COUNT(*) FROM transactions
@@ -43,7 +71,7 @@ public interface AccountRepository extends JpaRepository<Account, Long> {
 
     // S2-F5
     @Query(value = """
-        SELECT * FROM accounts
+        SELECT * FROM account
         WHERE account_details ->> :key = :value
         AND (:status IS NULL OR status = :status)
         """, nativeQuery = true)
@@ -54,7 +82,7 @@ public interface AccountRepository extends JpaRepository<Account, Long> {
     );
 
     // S2-F6
-    @Query(nativeQuery = true, value = "SELECT id, name, balance FROM accounts ORDER BY balance DESC LIMIT :limit")
+    @Query(nativeQuery = true, value = "SELECT id, name, balance FROM account ORDER BY balance DESC LIMIT :limit")
     List<Object[]> findTopBalanceAccounts(int limit);
 
     // S2-F8
@@ -72,7 +100,7 @@ public interface AccountRepository extends JpaRepository<Account, Long> {
 
     // S2-F9
     @Query(value = """
-        SELECT DISTINCT a.* FROM accounts a
+        SELECT DISTINCT a.* FROM account a
         JOIN account_statements s ON s.account_id = a.id
         WHERE s.expiry_date < CURRENT_DATE
         """, nativeQuery = true)
@@ -82,5 +110,5 @@ public interface AccountRepository extends JpaRepository<Account, Long> {
     @Query("SELECT a FROM Account a WHERE LOWER(a.name) LIKE LOWER(CONCAT('%', :keyword, '%'))")
     List<Account> searchAccounts(@Param("keyword") String keyword);
 
-    long countByStatus(String status);
+    long countByStatus(AccountStatus status);
 }

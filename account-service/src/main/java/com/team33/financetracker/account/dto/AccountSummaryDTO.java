@@ -37,4 +37,26 @@ public class AccountSummaryDTO {
 
     public Long getTransactionCount() { return transactionCount; }
     public void setTransactionCount(Long transactionCount) { this.transactionCount = transactionCount; }
+
+    public static Builder builder() { return new Builder(); }
+
+    public static class Builder {
+        private Long accountId;
+        private String name;
+        private Double totalDeposits;
+        private Double totalWithdrawals;
+        private Double netChange;
+        private Long transactionCount;
+
+        public Builder accountId(Long accountId) { this.accountId = accountId; return this; }
+        public Builder name(String name) { this.name = name; return this; }
+        public Builder totalDeposits(Double totalDeposits) { this.totalDeposits = totalDeposits; return this; }
+        public Builder totalWithdrawals(Double totalWithdrawals) { this.totalWithdrawals = totalWithdrawals; return this; }
+        public Builder netChange(Double netChange) { this.netChange = netChange; return this; }
+        public Builder transactionCount(Long transactionCount) { this.transactionCount = transactionCount; return this; }
+
+        public AccountSummaryDTO build() {
+            return new AccountSummaryDTO(accountId, name, totalDeposits, totalWithdrawals, netChange, transactionCount);
+        }
+    }
 }

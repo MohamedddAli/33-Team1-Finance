@@ -21,19 +21,32 @@ public class TransactionPatternService {
         String currencyPreference = parseCurrencyPreference(preferencesJson);
 
         String cypher = "" +
-                "MERGE (u:UserNode {userId: $userId}) " +
+                "MERGE (u:User:UserNode {userId: $userId}) " +
                 "SET u.name = $userName, u.currencyPreference = $currencyPreference " +
-                "MERGE (c:CategoryNode {name: $categoryName}) " +
-                "SET c.categoryType = $categoryType " +
+                "MERGE (c:Category:CategoryNode {name: $categoryName}) " +
+                "SET c.categoryType = $categoryType, c.type = $categoryType, c.categoryTypeLegacy = $categoryType + '_CATEGORY' " +
                 "MERGE (u)-[r:SPENT_ON]->(c) " +
                 "WITH r, $transactionId AS txId, $amount AS amount, $txDate AS txDate, " +
+                "     coalesce(r.recorded_transaction_ids, []) AS recordedIds " +
+                "WITH r, txId, amount, txDate, recordedIds, " +
                 "     CASE WHEN r.recorded_transaction_ids IS NULL THEN true " +
-                "          WHEN NOT txId IN r.recorded_transaction_ids THEN true " +
+                "          WHEN NOT txId IN recordedIds THEN true " +
                 "          ELSE false END AS isNewTx " +
                 "SET r.transactionCount = coalesce(r.transactionCount, 0) + (CASE WHEN isNewTx THEN 1 ELSE 0 END), " +
+                "    r.transaction_count = coalesce(r.transaction_count, 0) + (CASE WHEN isNewTx THEN 1 ELSE 0 END), " +
                 "    r.totalAmount = coalesce(r.totalAmount, 0.0) + (CASE WHEN isNewTx THEN amount ELSE 0.0 END), " +
+                "    r.total_amount = coalesce(r.total_amount, 0.0) + (CASE WHEN isNewTx THEN amount ELSE 0.0 END), " +
                 "    r.lastTransactionDate = CASE WHEN isNewTx THEN txDate ELSE r.lastTransactionDate END, " +
+                "    r.last_transaction_date = CASE WHEN isNewTx THEN txDate ELSE r.last_transaction_date END, " +
                 "    r.recorded_transaction_ids = coalesce(r.recorded_transaction_ids, []) + (CASE WHEN isNewTx THEN [txId] ELSE [] END) " +
+                "WITH r, isNewTx " +
+                "MATCH (u:UserNode {userId: $userId}) " +
+                "MATCH (c:CategoryNode {name: $categoryName}) " +
+                "MERGE (u)-[h:HAS_SPENDING_PATTERN]->(c) " +
+                "SET h.transactionCount = r.transactionCount, h.transaction_count = r.transaction_count, " +
+                "    h.totalAmount = r.totalAmount, h.total_amount = r.total_amount, " +
+                "    h.lastTransactionDate = r.lastTransactionDate, h.last_transaction_date = r.last_transaction_date, " +
+                "    h.recorded_transaction_ids = r.recorded_transaction_ids " +
                 "RETURN isNewTx";
 
         Optional<Boolean> result = neo4jClient.query(cypher)
@@ -44,7 +57,7 @@ public class TransactionPatternService {
                 .bind(categoryName).to("categoryName")
                 .bind(categoryType).to("categoryType")
                 .bind(amount).to("amount")
-                .bind(txDate.toString()).to("txDate")
+                .bind(txDate).to("txDate")
                 .fetchAs(Boolean.class)
                 .one();
 
@@ -66,4 +79,3 @@ public class TransactionPatternService {
         return "USD";
     }
 }
-

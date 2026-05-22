@@ -47,7 +47,7 @@ public class JwtService {
 
         return new ParsedToken(
                 subject(claims),
-                readLongClaim(claims, "uid"),
+                firstLongClaim(claims, "uid", "userId", "user_id", "id"),
                 readStringClaim(claims, "role")
         );
     }
@@ -96,6 +96,20 @@ public class JwtService {
         }
 
         return Long.parseLong(value.toString());
+    }
+
+    private Long firstLongClaim(Claims claims, String... names) {
+        for (String name : names) {
+            Long value = readLongClaim(claims, name);
+            if (value != null) {
+                return value;
+            }
+        }
+        String subject = claims.getSubject();
+        if (subject != null && subject.matches("\\d+")) {
+            return Long.parseLong(subject);
+        }
+        return null;
     }
 
     public record ParsedToken(String subject, Long uid, String role) {

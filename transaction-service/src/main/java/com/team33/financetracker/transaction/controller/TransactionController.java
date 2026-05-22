@@ -10,6 +10,7 @@ import com.team33.financetracker.transaction.model.Transaction;
 import com.team33.financetracker.transaction.model.TransactionStatus;
 import com.team33.financetracker.transaction.model.TransactionType;
 import com.team33.financetracker.transaction.observer.TransactionEventPublisher;
+import com.team33.financetracker.transaction.security.JwtService;
 import com.team33.financetracker.transaction.service.TransactionPatternService;
 import com.team33.financetracker.transaction.service.TransactionService;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -30,13 +31,16 @@ public class TransactionController {
     private final TransactionService transactionService;
     private final TransactionPatternService transactionPatternService;
     private final TransactionEventPublisher eventPublisher;
+    private final JwtService jwtService;
 
     public TransactionController(TransactionService transactionService, 
                                  TransactionPatternService transactionPatternService,
-                                 TransactionEventPublisher eventPublisher) {
+                                 TransactionEventPublisher eventPublisher,
+                                 JwtService jwtService) {
         this.transactionService = transactionService;
         this.transactionPatternService = transactionPatternService;
         this.eventPublisher = eventPublisher;
+        this.jwtService = jwtService;
     }
 
     @GetMapping("/search")
@@ -101,7 +105,11 @@ public class TransactionController {
     @GetMapping("/analytics/dashboard")
     public ResponseEntity<TransactionAnalyticsDashboardDTO> getAnalyticsDashboard(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
-            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate) {
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
+            @RequestHeader(value = "Authorization", required = false) String token) {
+        if (token == null || !token.startsWith("Bearer ")) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
         if (startDate.isAfter(endDate)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "startDate must not be after endDate");
         }
@@ -134,6 +142,11 @@ public class TransactionController {
         if (token == null || !token.startsWith("Bearer ")) {
             return ResponseEntity.status(401).body("Missing or invalid token");
         }
+        try {
+            jwtService.validateAndExtract(token.substring(7));
+        } catch (Exception exception) {
+            return ResponseEntity.status(401).body("Invalid token");
+        }
 
         Transaction transaction = transactionService.getTransactionById(transactionId);
 
@@ -152,27 +165,28 @@ public class TransactionController {
         
         Object[] row = userDetails.get(0);
         Long userId = ((Number) row[0]).longValue();
-        String userName = (String) row[1];
-        String preferences = (String) row[2];
+        String userName = row[1] == null ? "Unknown" : row[1].toString();
+        String preferences = row[2] == null ? null : row[2].toString();
 
-        String categoryType = transaction.getType() == TransactionType.INCOME ? "INCOME_CATEGORY" : "EXPENSE_CATEGORY";
+        String categoryType = transaction.getType() == TransactionType.INCOME ? "INCOME" : "EXPENSE";
+        String categoryName = transaction.getCategory() == null ? "OTHER" : transaction.getCategory().name();
 
         boolean mutated = transactionPatternService.recordSpendingPattern(
                 transactionId,
                 userId,
                 userName,
                 preferences,
-                transaction.getCategory().name(),
+                categoryName,
                 categoryType,
                 transaction.getAmount(),
-                transaction.getTransactionDate()
+                transaction.getTransactionDate() == null ? java.time.LocalDateTime.now() : transaction.getTransactionDate()
         );
 
         if (mutated) {
             Map<String, Object> payload = new LinkedHashMap<>();
             payload.put("transactionId", transactionId);
             payload.put("userId", userId);
-            payload.put("category", transaction.getCategory().name());
+            payload.put("category", categoryName);
             payload.put("amount", transaction.getAmount());
             eventPublisher.notifyObservers("PATTERN_RECORDED", payload);
         }

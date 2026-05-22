@@ -40,7 +40,7 @@ public class ReportingAnalyticsRepository {
     }
 
     public Double getActiveAccountBalance(Long userId) {
-        String sql = "SELECT SUM(balance) FROM accounts WHERE user_id = ? AND status = 'ACTIVE'";
+        String sql = "SELECT SUM(balance) FROM account WHERE user_id = ? AND status = 'ACTIVE'";
         Double sum = jdbcTemplate.queryForObject(sql, Double.class, userId);
         return sum != null ? sum : 0.0;
     }

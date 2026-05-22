@@ -13,12 +13,12 @@ import java.util.List;
 
 public interface TransactionRepository extends JpaRepository<Transaction, Long> {
 
-    @Query("SELECT t FROM Transaction t WHERE " +
-           "(:status IS NULL OR t.status = :status) AND " +
-           "t.transactionDate >= :startDate AND t.transactionDate <= :endDate " +
-           "ORDER BY t.transactionDate DESC")
+    @Query(value = "SELECT * FROM transactions t WHERE " +
+           "(:status IS NULL OR t.status::text = :status) AND " +
+           "t.transaction_date >= :startDate AND t.transaction_date <= :endDate " +
+           "ORDER BY t.transaction_date DESC", nativeQuery = true)
     List<Transaction> findByStatusAndDateRange(
-            @Param("status") TransactionStatus status,
+            @Param("status") String status,
             @Param("startDate") LocalDateTime startDate,
             @Param("endDate") LocalDateTime endDate
     );
@@ -27,10 +27,10 @@ public interface TransactionRepository extends JpaRepository<Transaction, Long> 
     String findUserRoleById(@Param("userId") Long userId);
 
     @Modifying
-    @Query(value = "UPDATE accounts SET balance = balance + :amount WHERE id = :accountId", nativeQuery = true)
+    @Query(value = "UPDATE account SET balance = balance + :amount WHERE id = :accountId", nativeQuery = true)
     void updateAccountBalance(@Param("accountId") Long accountId, @Param("amount") Double amount);
 
-    @Query(value = "SELECT COUNT(*) FROM accounts WHERE id = :accountId", nativeQuery = true)
+    @Query(value = "SELECT COUNT(*) FROM account WHERE id = :accountId", nativeQuery = true)
     int countAccountById(@Param("accountId") Long accountId);
 
     @Query(value = "SELECT COUNT(*) FROM transactions WHERE status IN ('PENDING', 'APPROVED') " +
@@ -105,8 +105,7 @@ public interface TransactionRepository extends JpaRepository<Transaction, Long> 
     @Query(value =
             "SELECT u.id, u.name, u.preferences " +
             "FROM transactions t " +
-            "JOIN accounts a ON t.account_id = a.id " +
-            "JOIN users u ON a.user_id = u.id " +
+            "JOIN users u ON t.user_id = u.id " +
             "WHERE t.id = :transactionId",
             nativeQuery = true)
     List<Object[]> findUserDetailsByTransactionId(@Param("transactionId") Long transactionId);

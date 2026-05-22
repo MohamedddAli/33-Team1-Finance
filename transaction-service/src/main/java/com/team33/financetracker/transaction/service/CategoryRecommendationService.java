@@ -51,7 +51,9 @@ public class CategoryRecommendationService {
 
         if (categoryType != null
                 && !"INCOME_CATEGORY".equals(categoryType)
-                && !"EXPENSE_CATEGORY".equals(categoryType)) {
+                && !"EXPENSE_CATEGORY".equals(categoryType)
+                && !"INCOME".equals(categoryType)
+                && !"EXPENSE".equals(categoryType)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "categoryType must be INCOME_CATEGORY or EXPENSE_CATEGORY");
         }

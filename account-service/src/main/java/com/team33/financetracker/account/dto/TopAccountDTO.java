@@ -21,4 +21,20 @@ public class TopAccountDTO {
 
     public Double getBalance() { return balance; }
     public void setBalance(Double balance) { this.balance = balance; }
+
+    public static Builder builder() { return new Builder(); }
+
+    public static class Builder {
+        private Long accountId;
+        private String name;
+        private Double balance;
+
+        public Builder accountId(Long accountId) { this.accountId = accountId; return this; }
+        public Builder name(String name) { this.name = name; return this; }
+        public Builder balance(Double balance) { this.balance = balance; return this; }
+
+        public TopAccountDTO build() {
+            return new TopAccountDTO(accountId, name, balance);
+        }
+    }
 }

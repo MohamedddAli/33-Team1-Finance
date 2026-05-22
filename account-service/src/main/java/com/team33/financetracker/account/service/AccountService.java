@@ -67,13 +67,44 @@ public class AccountService {
         notifyObservers("DELETE", id);
     }
 
+    @CacheEvict(value = "accounts", key = "#id")
+    public Account updateAccount(Long id, Account changes) {
+        Account account = accountRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+                        "Account not found with id: " + id));
+        if (changes.getUserId() != null) account.setUserId(changes.getUserId());
+        if (changes.getName() != null) account.setName(changes.getName());
+        if (changes.getType() != null) account.setType(changes.getType());
+        if (changes.getCurrency() != null) account.setCurrency(changes.getCurrency());
+        if (changes.getBalance() != null) account.setBalance(changes.getBalance());
+        if (changes.getStatus() != null) account.setStatus(changes.getStatus());
+        if (changes.getRating() != null) account.setRating(changes.getRating());
+        if (changes.getTotalRatings() != null) account.setTotalRatings(changes.getTotalRatings());
+        if (changes.getAccountDetails() != null) account.setAccountDetails(changes.getAccountDetails());
+        Account saved = accountRepository.save(account);
+        notifyObservers("UPDATE", id);
+        return saved;
+    }
+
     // S2-F1: Search Accounts
-    public List<Account> searchAccounts(AccountStatus status, Double min, Double max) {
+    public List<Account> searchAccounts(AccountStatus status, String type, Double min, Double max,
+                                        Double minRating, Double maxRating) {
         if (min != null && max != null && min > max) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "Min balance cannot be greater than max balance");
         }
-        return accountRepository.findByStatusAndBalanceBetweenOrderByBalanceDesc(status, min, max);
+        if (minRating != null && maxRating != null && minRating > maxRating) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Min rating cannot be greater than max rating");
+        }
+        return accountRepository.searchAccountsAdvanced(
+                status == null ? null : status.name(),
+                type,
+                min,
+                max,
+                minRating,
+                maxRating
+        );
     }
 
     // S2-F2: Update Account Details
@@ -107,7 +138,10 @@ public class AccountService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
                         "Account not found with id: " + accountId));
 
-        Object[] row = accountRepository.getTransactionSummary(accountId, startDate, endDate);
+        Object[] raw = accountRepository.getTransactionSummary(accountId, startDate, endDate);
+        Object[] row = (raw != null && raw.length == 1 && raw[0] instanceof Object[])
+                ? (Object[]) raw[0]
+                : raw;
 
         double totalDeposits    = row[0] != null ? ((Number) row[0]).doubleValue() : 0.0;
         double totalWithdrawals = row[1] != null ? ((Number) row[1]).doubleValue() : 0.0;
@@ -150,7 +184,7 @@ public class AccountService {
                 .map(row -> new TopAccountDTO(
                         ((Number) row[0]).longValue(),
                         (String) row[1],
-                        (Double) row[2]
+                        row[2] == null ? 0.0 : ((Number) row[2]).doubleValue()
                 )).toList();
     }
 
@@ -255,12 +289,26 @@ public class AccountService {
                     .collect(Collectors.toList());
 
             if (!expiredStatements.isEmpty()) {
+                List<Map<String, Object>> statementViews = expiredStatements.stream()
+                        .map(statement -> {
+                            Map<String, Object> view = new LinkedHashMap<>();
+                            view.put("id", statement.getId());
+                            view.put("statementType", statement.getType());
+                            view.put("type", statement.getType());
+                            view.put("documentUrl", statement.getDocumentUrl());
+                            view.put("expiryDate", statement.getExpiryDate());
+                            view.put("verified", statement.getVerified());
+                            view.put("uploadedAt", statement.getUploadedAt());
+                            view.put("metadata", statement.getMetadata());
+                            return view;
+                        })
+                        .collect(Collectors.toList());
                 result.add(new AccountStatementAlertDTO(
                         account.getId(),
                         account.getName(),
                         account.getStatus().toString(),
-                        expiredStatements,
-                        expiredStatements.size()
+                        statementViews,
+                        statementViews.size()
                 ));
             }
         }
@@ -274,11 +322,45 @@ public class AccountService {
         }
         return accountRepository.searchAccounts(keyword);
     }
-    public Map<String, Object> getDashboard() {
+    public Account getAccountByIdOrThrow(Long id) {
+        return accountRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+                        "Account not found with id: " + id));
+    }
+
+    public Map<String, Object> getDashboard(Long accountId) {
         Map<String, Object> data = new HashMap<>();
 
+        if (accountId != null) {
+            Account account = getAccountByIdOrThrow(accountId);
+            data.put("accountId", account.getId());
+            data.put("name", account.getName());
+            data.put("balance", account.getBalance());
+            data.put("status", account.getStatus());
+
+            Object[] raw = accountRepository.getDashboardTransactionSummary(accountId);
+            Object[] row = (raw != null && raw.length == 1 && raw[0] instanceof Object[])
+                    ? (Object[]) raw[0]
+                    : raw;
+            long totalTransactions = row != null && row.length > 0 && row[0] != null
+                    ? ((Number) row[0]).longValue()
+                    : 0L;
+            double totalDeposits = row != null && row.length > 1 && row[1] != null
+                    ? ((Number) row[1]).doubleValue()
+                    : 0.0;
+            double totalWithdrawals = row != null && row.length > 2 && row[2] != null
+                    ? ((Number) row[2]).doubleValue()
+                    : 0.0;
+            data.put("totalTransactions", totalTransactions);
+            data.put("totalOrders", totalTransactions);
+            data.put("totalRevenue", totalDeposits);
+            data.put("totalDeposits", totalDeposits);
+            data.put("totalWithdrawals", totalWithdrawals);
+            data.put("netChange", totalDeposits - totalWithdrawals);
+        }
         data.put("totalAccounts", accountRepository.count());
-        data.put("activeAccounts", accountRepository.countByStatus("ACTIVE"));
+        data.put("activeAccounts", accountRepository.countByStatus(AccountStatus.ACTIVE));
+        notifyObservers("DASHBOARD", accountId);
 
         return data;
     }

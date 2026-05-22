@@ -20,13 +20,15 @@ public class SpendingPatternRepository {
             WHERE similar.userId <> $userId
             MATCH (similar)-[r:SPENT_ON]->(recCat:CategoryNode)
             WHERE NOT (target)-[:SPENT_ON]->(recCat)
-              AND ($categoryType IS NULL OR recCat.categoryType = $categoryType)
+              AND ($categoryType IS NULL
+                   OR recCat.categoryType = $categoryType
+                   OR recCat.categoryTypeLegacy = $categoryType)
             WITH recCat,
                  count(DISTINCT similar) AS score,
                  avg(coalesce(r.totalAmount, 0.0)) AS averageAmount,
                  sum(coalesce(r.totalAmount, 0.0)) AS totalAmountSum
             RETURN recCat.name AS category,
-                   recCat.categoryType AS categoryType,
+                   coalesce(recCat.categoryTypeLegacy, recCat.categoryType) AS categoryType,
                    score,
                    averageAmount
             ORDER BY score DESC, totalAmountSum DESC

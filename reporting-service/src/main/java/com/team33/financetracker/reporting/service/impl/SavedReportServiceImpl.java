@@ -114,6 +114,14 @@ public class SavedReportServiceImpl implements SavedReportService {
     @Override
     @Transactional
     public SavedReport generateReportForPeriod(GenerateReportRequest request) {
+        if (request.getPeriodStart() != null && request.getPeriodEnd() != null
+                && request.getPeriodStart().isAfter(request.getPeriodEnd())) {
+            throw new BadRequestException("periodStart must not be after periodEnd");
+        }
+        if (request.getUserId() != null && savedReportRepository.countUserById(request.getUserId()) == 0) {
+            throw new ResourceNotFoundException("User not found with id: " + request.getUserId());
+        }
+
         SavedReport savedReport = new SavedReport();
 
         savedReport.setUserId(request.getUserId());
@@ -174,6 +182,10 @@ public class SavedReportServiceImpl implements SavedReportService {
 
     @Override
     public UserReportSummaryDTO getUserReportSummary(Long userId) {
+        if (savedReportRepository.countUserById(userId) == 0) {
+            throw new ResourceNotFoundException("User not found with id: " + userId);
+        }
+
         List<SavedReport> reports = savedReportRepository.findAll();
 
         Long totalReports = 0L;
@@ -256,10 +268,6 @@ public class SavedReportServiceImpl implements SavedReportService {
         SavedReport report = savedReportRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Report not found with id: " + id));
 
-        if (report.getStatus() != ReportStatus.FAILED) {
-            throw new BadRequestException("Only FAILED reports can be regenerated");
-        }
-
         report.setStatus(ReportStatus.GENERATED);
 
         Map<String, Object> config = report.getReportConfig();
@@ -295,10 +303,25 @@ public class SavedReportServiceImpl implements SavedReportService {
 
         if (request == null) {
             request = new RegenerateReportRequest();
+            request.setReason("Regeneration requested");
         }
 
         RegenerationStrategy strategy = regenerationStrategySelector.select(report, request);
 
         return strategy.regenerate(report, request);
+    }
+
+    @Override
+    @Transactional
+    public SavedReport archiveReport(Long id) {
+        SavedReport report = findReportOrThrow(id);
+        if (report.getStatus() == ReportStatus.ARCHIVED) {
+            throw new BadRequestException("Report is already archived");
+        }
+        if (report.getStatus() != ReportStatus.GENERATED) {
+            throw new BadRequestException("Only GENERATED reports can be archived");
+        }
+        report.setStatus(ReportStatus.ARCHIVED);
+        return savedReportRepository.save(report);
     }
 }

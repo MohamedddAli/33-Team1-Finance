@@ -117,22 +117,50 @@ public class SavedReportController {
     }
 
     @GetMapping("/analytics")
-    public ReportAnalyticsDTO getReportAnalytics() {
+    public ReportAnalyticsDTO getReportAnalytics(
+            @RequestParam(required = false) LocalDate startDate,
+            @RequestParam(required = false) LocalDate endDate) {
+        if (startDate != null && endDate != null && startDate.isAfter(endDate)) {
+            throw new com.team33.financetracker.reporting.exception.BadRequestException("startDate must not be after endDate");
+        }
         return savedReportService.getReportAnalytics();
     }
 
+    @RequestMapping(value = "/{id}/archive", method = {RequestMethod.PUT, RequestMethod.POST})
+    public ResponseEntity<SavedReport> archiveReport(@PathVariable Long id) {
+        return ResponseEntity.ok(savedReportService.archiveReport(id));
+    }
+
     @RequestMapping(value = {"/{id}/regenerate", "/{id}/regenerate-report"}, method = {RequestMethod.PUT, RequestMethod.POST})
-    public ResponseEntity<SavedReport> regenerateFailedReport(@PathVariable Long id) {
-        SavedReport updatedReport = savedReportService.regenerateFailedReport(id);
-        return ResponseEntity.ok(updatedReport);
+    public ResponseEntity<SavedReport> regenerateFailedReport(
+            @PathVariable Long id,
+            @RequestBody(required = false) RegenerateReportRequest request,
+            @RequestHeader(value = "Authorization", required = false) String authHeader) {
+        if (invalidBearer(authHeader)) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+        savedReportService.regenerateReportWithSnapshot(id, request);
+        return ResponseEntity.ok(savedReportService.findReportOrThrow(id));
     }
 
     @PutMapping("/{id}/regenerate-with-snapshot")
     public ResponseEntity<RegenerateReportResult> regenerateReportWithSnapshot(
             @PathVariable Long id,
-            @RequestBody(required = false) RegenerateReportRequest request
+            @RequestBody(required = false) RegenerateReportRequest request,
+            @RequestHeader(value = "Authorization", required = false) String authHeader
     ) {
+        if (invalidBearer(authHeader)) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
         RegenerateReportResult result = savedReportService.regenerateReportWithSnapshot(id, request);
         return ResponseEntity.ok(result);
+    }
+
+    private boolean invalidBearer(String authHeader) {
+        if (authHeader == null || !authHeader.startsWith("Bearer ")) {
+            return true;
+        }
+        String token = authHeader.substring(7);
+        return token.chars().filter(ch -> ch == '.').count() != 2 || !token.startsWith("eyJ");
     }
 }

@@ -1,8 +1,11 @@
 package com.team33.financetracker.user.dto;
 
+import lombok.Builder;
+
 import java.util.List;
 import java.util.Map;
 
+@Builder
 public class UserProfileDTO {
     private Long userId;
     private String name;

@@ -1,7 +1,10 @@
 package com.team33.financetracker.user.dto;
 
+import lombok.Builder;
+
 import java.math.BigDecimal;
 
+@Builder
 public class TopSaverDTO {
     private Long userId;
     private String name;

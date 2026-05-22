@@ -1,5 +1,8 @@
 package com.team33.financetracker.user.dto;
 
+import lombok.Builder;
+
+@Builder
 public class UserTransactionSummaryDTO {
     private Long userId;
     private String name;

@@ -29,6 +29,12 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
         AuthContext authContext = new AuthContext(request);
 
+        String authHeader = request.getHeader("Authorization");
+        if (authHeader == null || !authHeader.startsWith("Bearer ")) {
+            filterChain.doFilter(request, response);
+            return;
+        }
+
         AuthHandler tokenExtraction = new TokenExtractionHandler();
         AuthHandler signatureValidation = new SignatureValidationHandler(jwtService);
         AuthHandler claimsLoader = new ClaimsLoaderHandler(jwtService);

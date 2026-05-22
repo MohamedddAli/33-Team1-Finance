@@ -40,7 +40,8 @@ public class UserController {
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<User> getUserById(@PathVariable Long id) {
+    public ResponseEntity<User> getUserById(@PathVariable Long id, Authentication authentication) {
+        requireOwnerOrAdmin(id, authentication);
         return ResponseEntity.ok(userService.getUserById(id));
     }
 
@@ -50,18 +51,21 @@ public class UserController {
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<User> updateUser(@PathVariable Long id, @Valid @RequestBody User userDetails) {
+    public ResponseEntity<User> updateUser(@PathVariable Long id, @Valid @RequestBody User userDetails, Authentication authentication) {
+        requireOwnerOrAdmin(id, authentication);
         return ResponseEntity.ok(userService.updateUser(id, userDetails));
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> deleteUser(@PathVariable Long id) {
+    public ResponseEntity<Void> deleteUser(@PathVariable Long id, Authentication authentication) {
+        requireOwnerOrAdmin(id, authentication);
         userService.deleteUser(id);
         return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/{id}/profile")
-    public ResponseEntity<UserProfileDTO> getUserProfile(@PathVariable Long id) {
+    public ResponseEntity<UserProfileDTO> getUserProfile(@PathVariable Long id, Authentication authentication) {
+        requireOwnerOrAdmin(id, authentication);
         return ResponseEntity.ok(userService.getUserProfile(id));
     }
 
@@ -91,19 +95,22 @@ public class UserController {
     }
 
     @PutMapping("/{id}/deactivate")
-    public ResponseEntity<Void> deactivateUser(@PathVariable Long id) {
+    public ResponseEntity<Void> deactivateUser(@PathVariable Long id, Authentication authentication) {
+        requireOwnerOrAdmin(id, authentication);
         userService.deactivateUser(id);
         return ResponseEntity.ok().build();
     }
 
     @GetMapping("/{id}/transaction-summary")
-    public ResponseEntity<UserTransactionSummaryDTO> getTransactionSummary(@PathVariable Long id) {
+    public ResponseEntity<UserTransactionSummaryDTO> getTransactionSummary(@PathVariable Long id, Authentication authentication) {
+        requireOwnerOrAdmin(id, authentication);
         UserTransactionSummaryDTO summary = userService.getUserTransactionSummary(id);
         return ResponseEntity.ok(summary);
     }
 
     @PutMapping("/{id}/preferences")
-    public ResponseEntity<User> updatePreferences(@PathVariable Long id, @RequestBody Map<String, Object> preferences) {
+    public ResponseEntity<User> updatePreferences(@PathVariable Long id, @RequestBody Map<String, Object> preferences, Authentication authentication) {
+        requireOwnerOrAdmin(id, authentication);
         User updatedUser = userService.updateUserPreferences(id, preferences);
         return ResponseEntity.ok(updatedUser);
     }
@@ -141,5 +148,15 @@ public class UserController {
         response.put("first", feed.isFirst());
         response.put("last", feed.isLast());
         return ResponseEntity.ok(response);
+    }
+
+    private void requireOwnerOrAdmin(Long id, Authentication authentication) {
+        userService.getUserById(id);
+        if (authentication == null || !(authentication.getPrincipal() instanceof User caller)) {
+            throw new org.springframework.web.server.ResponseStatusException(HttpStatus.FORBIDDEN, "Access denied");
+        }
+        if (!caller.getId().equals(id) && caller.getRole() != com.team33.financetracker.user.model.UserRole.ADMIN) {
+            throw new org.springframework.web.server.ResponseStatusException(HttpStatus.FORBIDDEN, "Access denied");
+        }
     }
 }
