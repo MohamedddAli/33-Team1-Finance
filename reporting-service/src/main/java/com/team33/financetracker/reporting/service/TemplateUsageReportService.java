@@ -1,6 +1,6 @@
 package com.team33.financetracker.reporting.service;
 
-import com.team33.financetracker.reporting.dto.TemplateUsageDto;
+import com.team33.financetracker.reporting.dto.TemplateUsageDTO;
 import com.team33.financetracker.reporting.model.TemplateType;
 import com.team33.financetracker.reporting.repository.ReportTemplateRepository;
 import com.team33.financetracker.reporting.repository.TemplateUsageProjection;
@@ -22,7 +22,7 @@ public class TemplateUsageReportService {
         this.reportTemplateRepository = reportTemplateRepository;
     }
 
-    public List<TemplateUsageDto> getTopUsedTemplates(int limit) {
+    public List<TemplateUsageDTO> getTopUsedTemplates(int limit) {
         if (limit <= 0) {
             throw new ResponseStatusException(BAD_REQUEST, "limit must be greater than zero");
         }
@@ -33,7 +33,7 @@ public class TemplateUsageReportService {
                 .toList();
     }
 
-    private TemplateUsageDto toDto(TemplateUsageProjection projection) {
+    private TemplateUsageDTO toDto(TemplateUsageProjection projection) {
         LocalDateTime expiryDate = projection.getExpiryDate();
         boolean expired = expiryDate != null && expiryDate.isBefore(LocalDateTime.now());
 
@@ -42,7 +42,7 @@ public class TemplateUsageReportService {
             templateType = TemplateType.valueOf(projection.getTemplateType().toUpperCase());
         }
 
-        return new TemplateUsageDto(
+        return new TemplateUsageDTO(
                 projection.getTemplateId(),
                 projection.getCode(),
                 templateType,

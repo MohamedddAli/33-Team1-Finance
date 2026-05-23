@@ -1,7 +1,7 @@
 package com.team33.financetracker.reporting.controller;
 
 import com.team33.financetracker.reporting.dto.GenerateReportRequest;
-import com.team33.financetracker.reporting.dto.ReportDetailsDto;
+import com.team33.financetracker.reporting.dto.ReportDetailsDTO;
 import com.team33.financetracker.reporting.model.ReportStatus;
 import com.team33.financetracker.reporting.model.ReportType;
 import com.team33.financetracker.reporting.model.SavedReport;
@@ -106,8 +106,8 @@ public class SavedReportController {
     }
 
     @GetMapping("/{id}/details")
-    public ResponseEntity<ReportDetailsDto> getReportDetails(@PathVariable Long id) {
-        ReportDetailsDto reportDetails = savedReportService.getReportDetails(id);
+    public ResponseEntity<ReportDetailsDTO> getReportDetails(@PathVariable Long id) {
+        ReportDetailsDTO reportDetails = savedReportService.getReportDetails(id);
         return ResponseEntity.ok(reportDetails);
     }
 

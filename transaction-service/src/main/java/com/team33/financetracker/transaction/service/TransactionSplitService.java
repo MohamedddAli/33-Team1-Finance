@@ -43,7 +43,7 @@ public class TransactionSplitService {
         }
 
         if (split.getRecipientName() == null || split.getRecipientName().isBlank()) {
-            split.setRecipientName("Recipient");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Recipient name is required");
         }
 
         if (split.getDescription() == null || split.getDescription().isBlank()) {

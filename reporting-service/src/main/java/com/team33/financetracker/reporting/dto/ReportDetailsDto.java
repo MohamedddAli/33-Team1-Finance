@@ -7,7 +7,7 @@ import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 
-public record ReportDetailsDto(
+public record ReportDetailsDTO(
         Long reportId,
         Long userId,
         String name,
@@ -41,8 +41,8 @@ public record ReportDetailsDto(
         public Builder totalPages(BigDecimal totalPages) { this.totalPages = totalPages; return this; }
         public Builder templateCount(Integer templateCount) { this.templateCount = templateCount; return this; }
 
-        public ReportDetailsDto build() {
-            return new ReportDetailsDto(reportId, userId, name, reportType, status, reportConfig, appliedTemplates, totalPages, templateCount);
+        public ReportDetailsDTO build() {
+            return new ReportDetailsDTO(reportId, userId, name, reportType, status, reportConfig, appliedTemplates, totalPages, templateCount);
         }
     }
 }

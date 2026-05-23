@@ -2,7 +2,7 @@ package com.team33.financetracker.reporting.service.impl;
 
 import com.team33.financetracker.reporting.dto.AppliedTemplateDto;
 import com.team33.financetracker.reporting.dto.GenerateReportRequest;
-import com.team33.financetracker.reporting.dto.ReportDetailsDto;
+import com.team33.financetracker.reporting.dto.ReportDetailsDTO;
 import com.team33.financetracker.reporting.exception.BadRequestException;
 import com.team33.financetracker.reporting.exception.ResourceNotFoundException;
 import com.team33.financetracker.reporting.model.ReportStatus;
@@ -143,7 +143,7 @@ public class SavedReportServiceImpl implements SavedReportService {
     }
 
     @Override
-    public ReportDetailsDto getReportDetails(Long id) {
+    public ReportDetailsDTO getReportDetails(Long id) {
         SavedReport report = findReportOrThrow(id);
 
         List<AppliedTemplateDto> appliedTemplates = report.getReportTemplateUsages().stream()
@@ -167,7 +167,7 @@ public class SavedReportServiceImpl implements SavedReportService {
 
         SavedReportStatus savedReportStatus = SavedReportStatus.valueOf(report.getStatus().name());
 
-        return new ReportDetailsDto(
+        return new ReportDetailsDTO(
                 report.getId(),
                 report.getUserId(),
                 report.getName(),

@@ -4,7 +4,7 @@ import com.team33.financetracker.reporting.model.TemplateType;
 
 import java.math.BigDecimal;
 
-public record TemplateUsageDto(
+public record TemplateUsageDTO(
         Long templateId,
         String code,
         TemplateType templateType,
@@ -35,8 +35,8 @@ public record TemplateUsageDto(
         public Builder active(Boolean active) { this.active = active; return this; }
         public Builder expired(Boolean expired) { this.expired = expired; return this; }
 
-        public TemplateUsageDto build() {
-            return new TemplateUsageDto(templateId, code, templateType, maxPages, timesUsed, totalPagesGenerated, active, expired);
+        public TemplateUsageDTO build() {
+            return new TemplateUsageDTO(templateId, code, templateType, maxPages, timesUsed, totalPagesGenerated, active, expired);
         }
     }
 }

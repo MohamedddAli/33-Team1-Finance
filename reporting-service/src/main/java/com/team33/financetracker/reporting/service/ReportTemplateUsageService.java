@@ -1,6 +1,6 @@
 package com.team33.financetracker.reporting.service;
 
-import com.team33.financetracker.reporting.dto.ReportDetailsDto;
+import com.team33.financetracker.reporting.dto.ReportDetailsDTO;
 import com.team33.financetracker.reporting.dto.ReportTemplateUsageRequest;
 import com.team33.financetracker.reporting.model.ReportStatus;
 import com.team33.financetracker.reporting.model.ReportTemplate;
@@ -95,7 +95,7 @@ public class ReportTemplateUsageService {
     }
 
     @Transactional
-    public ReportDetailsDto applyTemplateToReport(Long reportId, Long templateId) {
+    public ReportDetailsDTO applyTemplateToReport(Long reportId, Long templateId) {
         SavedReport report = savedReportService.findReportOrThrow(reportId);
         validateReportStatus(report.getStatus());
 

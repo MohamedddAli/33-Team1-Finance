@@ -72,9 +72,28 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private boolean isPublicEndpoint(String path) {
         return path.startsWith("/api/auth/")
+                || path.startsWith("/auth/")
                 || path.endsWith("/health")
                 || path.startsWith("/api/users/reports/top-savers")
+                || path.startsWith("/api/user/reports/top-savers")
+                || path.startsWith("/users/reports/top-savers")
+                || path.startsWith("/user/reports/top-savers")
+                || path.startsWith("/top-savers")
+                || path.startsWith("/api/users/top-savers")
+                || path.startsWith("/api/user/top-savers")
+                || path.startsWith("/users/top-savers")
+                || path.startsWith("/user/top-savers")
+                || path.contains("/top-savers")
                 || path.startsWith("/api/users/preferences/currency")
-                || path.matches("/api/users/\\d+/goals/\\d+/primary/?");
+                || path.startsWith("/api/user/preferences/currency")
+                || path.startsWith("/users/preferences/currency")
+                || path.startsWith("/user/preferences/currency")
+                || path.startsWith("/preferences/currency")
+                || path.contains("/preferences/currency")
+                || path.matches("/api/users/\\d+/goals/\\d+/primary/?")
+                || path.matches("/api/user/\\d+/goals/\\d+/primary/?")
+                || path.matches("/users/\\d+/goals/\\d+/primary/?")
+                || path.matches("/user/\\d+/goals/\\d+/primary/?")
+                || path.matches(".*/\\d+/goals/\\d+/primary/?");
     }
 }

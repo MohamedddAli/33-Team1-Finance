@@ -42,6 +42,7 @@ public class AccountService {
     @CacheEvict(value = "accounts", allEntries = true)
     public Account createAccount(Account account) {
         Account saved = accountRepository.save(account);
+        indexAccount(saved);
 
         notifyObservers("CREATE", saved.getId());   // ✅ ADD THIS ONLY
 
@@ -82,8 +83,38 @@ public class AccountService {
         if (changes.getTotalRatings() != null) account.setTotalRatings(changes.getTotalRatings());
         if (changes.getAccountDetails() != null) account.setAccountDetails(changes.getAccountDetails());
         Account saved = accountRepository.save(account);
+        indexAccount(saved);
         notifyObservers("UPDATE", id);
         return saved;
+    }
+
+    private void indexAccount(Account account) {
+        try {
+            String elasticUrl = System.getenv().getOrDefault("SPRING_ELASTICSEARCH_URIS",
+                    System.getenv().getOrDefault("ELASTICSEARCH_URL", "http://elasticsearch:9200"));
+            if (elasticUrl.contains(",")) {
+                elasticUrl = elasticUrl.substring(0, elasticUrl.indexOf(','));
+            }
+            String documentJson = String.format(java.util.Locale.ROOT,
+                    "{\"id\":%d,\"name\":\"%s\",\"type\":\"%s\",\"status\":\"%s\",\"balance\":%s,\"rating\":%s}",
+                    account.getId(),
+                    escapeJson(account.getName()),
+                    account.getType(),
+                    account.getStatus(),
+                    account.getBalance(),
+                    account.getRating());
+            java.net.http.HttpRequest request = java.net.http.HttpRequest.newBuilder()
+                    .uri(java.net.URI.create(elasticUrl + "/accounts/_doc/" + account.getId() + "?refresh=true"))
+                    .header("Content-Type", "application/json")
+                    .PUT(java.net.http.HttpRequest.BodyPublishers.ofString(documentJson))
+                    .build();
+            java.net.http.HttpClient.newHttpClient().send(request, java.net.http.HttpResponse.BodyHandlers.discarding());
+        } catch (Exception ignored) {
+        }
+    }
+
+    private String escapeJson(String value) {
+        return value == null ? "" : value.replace("\\", "\\\\").replace("\"", "\\\"");
     }
 
     // S2-F1: Search Accounts

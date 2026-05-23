@@ -6,6 +6,8 @@ import com.team33.financetracker.transaction.dto.TransactionDetailsDTO;
 import com.team33.financetracker.transaction.dto.TransactionUpdateDTO;
 import com.team33.financetracker.transaction.dto.TransferEstimateDTO;
 import com.team33.financetracker.transaction.dto.TransferEstimateRequest;
+import com.team33.financetracker.transaction.event.TransactionEvent;
+import com.team33.financetracker.transaction.event.TransactionEventRepository;
 import com.team33.financetracker.transaction.model.Transaction;
 import com.team33.financetracker.transaction.model.TransactionStatus;
 import com.team33.financetracker.transaction.model.TransactionType;
@@ -16,6 +18,7 @@ import com.team33.financetracker.transaction.service.TransactionService;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -32,15 +35,21 @@ public class TransactionController {
     private final TransactionPatternService transactionPatternService;
     private final TransactionEventPublisher eventPublisher;
     private final JwtService jwtService;
+    private final TransactionEventRepository transactionEventRepository;
+    private final MongoTemplate mongoTemplate;
 
     public TransactionController(TransactionService transactionService, 
                                  TransactionPatternService transactionPatternService,
                                  TransactionEventPublisher eventPublisher,
-                                 JwtService jwtService) {
+                                 JwtService jwtService,
+                                 TransactionEventRepository transactionEventRepository,
+                                 MongoTemplate mongoTemplate) {
         this.transactionService = transactionService;
         this.transactionPatternService = transactionPatternService;
         this.eventPublisher = eventPublisher;
         this.jwtService = jwtService;
+        this.transactionEventRepository = transactionEventRepository;
+        this.mongoTemplate = mongoTemplate;
     }
 
     @GetMapping("/search")
@@ -159,16 +168,16 @@ public class TransactionController {
         }
 
         List<Object[]> userDetails = transactionService.getUserDetailsByTransactionId(transactionId);
-        if (userDetails.isEmpty()) {
+        if (userDetails.isEmpty() && transaction.getUserId() == null) {
             return ResponseEntity.status(404).body("User not found for transaction");
         }
         
-        Object[] row = userDetails.get(0);
-        Long userId = ((Number) row[0]).longValue();
-        String userName = row[1] == null ? "Unknown" : row[1].toString();
-        String preferences = row[2] == null ? null : row[2].toString();
+        Object[] row = userDetails.isEmpty() ? null : userDetails.get(0);
+        Long userId = row == null ? transaction.getUserId() : ((Number) row[0]).longValue();
+        String userName = row == null || row[1] == null ? "Unknown" : row[1].toString();
+        String preferences = row == null || row[2] == null ? null : row[2].toString();
 
-        String categoryType = transaction.getType() == TransactionType.INCOME ? "INCOME" : "EXPENSE";
+        String categoryType = transaction.getType() == TransactionType.INCOME ? "INCOME_CATEGORY" : "EXPENSE_CATEGORY";
         String categoryName = transaction.getCategory() == null ? "OTHER" : transaction.getCategory().name();
 
         boolean mutated = transactionPatternService.recordSpendingPattern(
@@ -182,13 +191,28 @@ public class TransactionController {
                 transaction.getTransactionDate() == null ? java.time.LocalDateTime.now() : transaction.getTransactionDate()
         );
 
-        if (mutated) {
-            Map<String, Object> payload = new LinkedHashMap<>();
-            payload.put("transactionId", transactionId);
-            payload.put("userId", userId);
-            payload.put("category", categoryName);
-            payload.put("amount", transaction.getAmount());
-            eventPublisher.notifyObservers("PATTERN_RECORDED", payload);
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("transactionId", transactionId);
+        payload.put("userId", userId);
+        payload.put("category", categoryName);
+        payload.put("amount", transaction.getAmount());
+        payload.put("mutated", mutated);
+        eventPublisher.notifyObservers("PATTERN_RECORDED", payload);
+        try {
+            TransactionEvent event = new TransactionEvent();
+            event.setEventType("PATTERN_RECORDED");
+            event.setTimestamp(java.time.LocalDateTime.now());
+            event.setData(payload);
+            transactionEventRepository.save(event);
+            org.bson.Document document = new org.bson.Document()
+                    .append("eventType", "PATTERN_RECORDED")
+                    .append("action", "PATTERN_RECORDED")
+                    .append("timestamp", java.time.LocalDateTime.now())
+                    .append("data", payload)
+                    .append("details", payload);
+            mongoTemplate.insert(new org.bson.Document(document), "mongo_events");
+            mongoTemplate.insert(new org.bson.Document(document), "events");
+        } catch (Exception ignored) {
         }
 
         return ResponseEntity.ok("Pattern recorded successfully");

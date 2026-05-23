@@ -2,7 +2,7 @@ package com.team33.financetracker.reporting.service;
 
 import com.team33.financetracker.reporting.dto.GenerateReportRequest;
 import com.team33.financetracker.reporting.dto.ReportAnalyticsDTO;
-import com.team33.financetracker.reporting.dto.ReportDetailsDto;
+import com.team33.financetracker.reporting.dto.ReportDetailsDTO;
 import com.team33.financetracker.reporting.dto.UserReportSummaryDTO;
 import com.team33.financetracker.reporting.model.ReportStatus;
 import com.team33.financetracker.reporting.model.ReportType;
@@ -42,7 +42,7 @@ public interface SavedReportService {
 
     SavedReport findReportOrThrow(Long id);
 
-    ReportDetailsDto getReportDetails(Long id);
+    ReportDetailsDTO getReportDetails(Long id);
 
     UserReportSummaryDTO getUserReportSummary(Long userId);
 

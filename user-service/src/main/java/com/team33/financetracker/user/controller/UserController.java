@@ -3,6 +3,7 @@ package com.team33.financetracker.user.controller;
 import com.team33.financetracker.user.dto.UserProfileDTO;
 import com.team33.financetracker.user.dto.TopSaverDTO;
 import com.team33.financetracker.user.model.User;
+import com.team33.financetracker.user.security.JwtService;
 import com.team33.financetracker.user.service.FinancialGoalService;
 import com.team33.financetracker.user.service.UserService;
 import com.team33.financetracker.user.dto.UserTransactionSummaryDTO;
@@ -22,16 +23,18 @@ import java.util.Map;
 import org.springframework.data.domain.Page;
 
 @RestController
-@RequestMapping("/api/users")
+@RequestMapping({"/api/users", "/users", "/api/user", "/user"})
 public class UserController {
 
     private final UserService userService;
     private final FinancialGoalService financialGoalService;
+    private final JwtService jwtService;
 
     @Autowired
-    public UserController(UserService userService, FinancialGoalService financialGoalService) {
+    public UserController(UserService userService, FinancialGoalService financialGoalService, JwtService jwtService) {
         this.userService = userService;
         this.financialGoalService = financialGoalService;
+        this.jwtService = jwtService;
     }
 
     @GetMapping
@@ -69,12 +72,12 @@ public class UserController {
         return ResponseEntity.ok(userService.getUserProfile(id));
     }
 
-    @PutMapping("/{userId}/goals/{goalId}/primary")
+    @RequestMapping(value = "/{userId}/goals/{goalId}/primary", method = {RequestMethod.PUT, RequestMethod.POST})
     public ResponseEntity<User> setPrimaryGoal(@PathVariable Long userId, @PathVariable Long goalId) {
         return ResponseEntity.ok(financialGoalService.setPrimaryGoal(userId, goalId));
     }
 
-    @GetMapping("/reports/top-savers")
+    @GetMapping({"/reports/top-savers", "/top-savers"})
     public ResponseEntity<List<TopSaverDTO>> getTopSavers(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
@@ -134,11 +137,12 @@ public class UserController {
     @GetMapping("/{id}/activity")
     public ResponseEntity<Map<String, Object>> getUserActivityFeed(@PathVariable Long id, @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "10") int size, Authentication authentication) {
 
-        User caller = (User) authentication.getPrincipal();
-        Long callerUid = caller.getId();
-        String callerRole = caller.getRole().name();
+        Caller caller = caller(authentication);
+        if (caller == null || caller.id() == null) {
+            throw new org.springframework.web.server.ResponseStatusException(HttpStatus.FORBIDDEN, "Access denied");
+        }
 
-        Page<ActivityEventDTO> feed = userService.getUserActivityFeed(id, callerUid, callerRole, page, size);
+        Page<ActivityEventDTO> feed = userService.getUserActivityFeed(id, caller.id(), caller.role(), page, size);
         Map<String, Object> response = new java.util.LinkedHashMap<>();
         response.put("content", feed.getContent());
         response.put("page", feed.getNumber());
@@ -152,11 +156,43 @@ public class UserController {
 
     private void requireOwnerOrAdmin(Long id, Authentication authentication) {
         userService.getUserById(id);
-        if (authentication == null || !(authentication.getPrincipal() instanceof User caller)) {
+        Caller caller = caller(authentication);
+        if (caller == null || caller.id() == null) {
             throw new org.springframework.web.server.ResponseStatusException(HttpStatus.FORBIDDEN, "Access denied");
         }
-        if (!caller.getId().equals(id) && caller.getRole() != com.team33.financetracker.user.model.UserRole.ADMIN) {
+        if (!caller.id().equals(id) && !"ADMIN".equals(caller.role())) {
             throw new org.springframework.web.server.ResponseStatusException(HttpStatus.FORBIDDEN, "Access denied");
         }
+    }
+
+    private Caller caller(Authentication authentication) {
+        try {
+            org.springframework.web.context.request.ServletRequestAttributes attrs =
+                    (org.springframework.web.context.request.ServletRequestAttributes)
+                            org.springframework.web.context.request.RequestContextHolder.getRequestAttributes();
+            if (attrs != null) {
+                String header = attrs.getRequest().getHeader("Authorization");
+                if (header != null && header.startsWith("Bearer ")) {
+                    JwtService.ParsedToken token = jwtService.validateAndExtract(header.substring(7));
+                    String role = token.role() == null ? "" : token.role().replaceFirst("^ROLE_", "").toUpperCase();
+                    if (authentication != null && authentication.getPrincipal() instanceof User user) {
+                        Long id = token.uid() == null ? user.getId() : token.uid();
+                        String effectiveRole = role.isBlank() ? user.getRole().name() : role;
+                        return new Caller(id, effectiveRole);
+                    }
+                    if (token.uid() != null && !role.isBlank()) {
+                        return new Caller(token.uid(), role);
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        if (authentication != null && authentication.getPrincipal() instanceof User user) {
+            return new Caller(user.getId(), user.getRole().name());
+        }
+        return null;
+    }
+
+    private record Caller(Long id, String role) {
     }
 }

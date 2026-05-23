@@ -1,8 +1,8 @@
 package com.team33.financetracker.reporting.controller;
 
-import com.team33.financetracker.reporting.dto.ReportDetailsDto;
+import com.team33.financetracker.reporting.dto.ReportDetailsDTO;
 import com.team33.financetracker.reporting.dto.ReportTemplateUsageRequest;
-import com.team33.financetracker.reporting.dto.TemplateUsageDto;
+import com.team33.financetracker.reporting.dto.TemplateUsageDTO;
 import com.team33.financetracker.reporting.model.ReportTemplateUsage;
 import com.team33.financetracker.reporting.service.ReportTemplateUsageService;
 import com.team33.financetracker.reporting.service.TemplateUsageReportService;
@@ -75,16 +75,16 @@ public class ReportTemplateUsageController {
     }
 
     @PostMapping("/apply")
-    public ResponseEntity<ReportDetailsDto> applyTemplateToReport(
+    public ResponseEntity<ReportDetailsDTO> applyTemplateToReport(
             @RequestParam Long reportId,
             @RequestParam Long templateId
     ) {
-        ReportDetailsDto reportDetails = reportTemplateUsageService.applyTemplateToReport(reportId, templateId);
+        ReportDetailsDTO reportDetails = reportTemplateUsageService.applyTemplateToReport(reportId, templateId);
         return ResponseEntity.ok(reportDetails);
     }
 
     @GetMapping("/top-used")
-    public List<TemplateUsageDto> getTopUsedTemplates(@RequestParam(defaultValue = "5") int limit) {
+    public List<TemplateUsageDTO> getTopUsedTemplates(@RequestParam(defaultValue = "5") int limit) {
         return templateUsageReportService.getTopUsedTemplates(limit);
     }
 }

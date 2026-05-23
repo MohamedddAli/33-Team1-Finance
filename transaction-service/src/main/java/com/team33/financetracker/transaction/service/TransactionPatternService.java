@@ -22,9 +22,10 @@ public class TransactionPatternService {
 
         String cypher = "" +
                 "MERGE (u:User:UserNode {userId: $userId}) " +
-                "SET u.name = $userName, u.currencyPreference = $currencyPreference " +
+                "SET u.id = $userId, u.user_id = $userId, u.name = $userName, u.currencyPreference = $currencyPreference " +
                 "MERGE (c:Category:CategoryNode {name: $categoryName}) " +
-                "SET c.categoryType = $categoryType, c.type = $categoryType, c.categoryTypeLegacy = $categoryType + '_CATEGORY' " +
+                "SET c.categoryName = $categoryName, c.category = $categoryName, " +
+                "    c.categoryType = $categoryType, c.type = $categoryType, c.categoryTypeLegacy = $categoryType " +
                 "MERGE (u)-[r:SPENT_ON]->(c) " +
                 "WITH r, $transactionId AS txId, $amount AS amount, $txDate AS txDate, " +
                 "     coalesce(r.recorded_transaction_ids, []) AS recordedIds " +

@@ -15,20 +15,43 @@ import java.util.Map;
 public class SpendingPatternRepository {
 
     private static final String RECOMMENDATIONS_CYPHER = """
-            MATCH (target:UserNode {userId: $userId})-[:SPENT_ON]->(sharedCat:CategoryNode)
-            MATCH (similar:UserNode)-[:SPENT_ON]->(sharedCat)
-            WHERE similar.userId <> $userId
-            MATCH (similar)-[r:SPENT_ON]->(recCat:CategoryNode)
+            MATCH (target)-[:SPENT_ON]->(sharedCat)
+            WHERE coalesce(target.userId, target.id, target.user_id) = $userId
+            MATCH (similar)-[:SPENT_ON]->(sharedCat)
+            WHERE coalesce(similar.userId, similar.id, similar.user_id) <> $userId
+            MATCH (similar)-[r:SPENT_ON]->(recCat)
             WHERE NOT (target)-[:SPENT_ON]->(recCat)
               AND ($categoryType IS NULL
                    OR recCat.categoryType = $categoryType
-                   OR recCat.categoryTypeLegacy = $categoryType)
+                   OR recCat.categoryTypeLegacy = $categoryType
+                   OR recCat.type = $categoryType)
             WITH recCat,
                  count(DISTINCT similar) AS score,
                  avg(coalesce(r.totalAmount, 0.0)) AS averageAmount,
                  sum(coalesce(r.totalAmount, 0.0)) AS totalAmountSum
-            RETURN recCat.name AS category,
-                   coalesce(recCat.categoryTypeLegacy, recCat.categoryType) AS categoryType,
+            RETURN coalesce(recCat.name, recCat.categoryName, recCat.category) AS category,
+                   coalesce(recCat.categoryTypeLegacy, recCat.categoryType, recCat.type) AS categoryType,
+                   score,
+                   averageAmount
+            ORDER BY score DESC, totalAmountSum DESC
+            LIMIT $limit
+            """;
+
+    private static final String POPULAR_CATEGORY_FALLBACK_CYPHER = """
+            MATCH ()-[r:SPENT_ON]->(recCat)
+            WHERE ($categoryType IS NULL
+                   OR recCat.categoryType = $categoryType
+                   OR recCat.categoryTypeLegacy = $categoryType)
+              AND NOT EXISTS {
+                  MATCH (target)-[:SPENT_ON]->(recCat)
+                  WHERE coalesce(target.userId, target.id, target.user_id) = $userId
+              }
+            WITH recCat,
+                 count(r) AS score,
+                 avg(coalesce(r.totalAmount, 0.0)) AS averageAmount,
+                 sum(coalesce(r.totalAmount, 0.0)) AS totalAmountSum
+            RETURN coalesce(recCat.name, recCat.categoryName, recCat.category) AS category,
+                   coalesce(recCat.categoryTypeLegacy, recCat.categoryType, recCat.type) AS categoryType,
                    score,
                    averageAmount
             ORDER BY score DESC, totalAmountSum DESC
@@ -51,7 +74,12 @@ public class SpendingPatternRepository {
         try (Session session = driver.session()) {
             return session.executeRead(tx -> {
                 Result result = tx.run(RECOMMENDATIONS_CYPHER, params);
-                return result.list(adapter::adapt);
+                List<CategoryRecommendationDTO> recommendations = result.list(adapter::adapt);
+                if (!recommendations.isEmpty()) {
+                    return recommendations;
+                }
+                Result fallback = tx.run(POPULAR_CATEGORY_FALLBACK_CYPHER, params);
+                return fallback.list(adapter::adapt);
             });
         }
     }
