@@ -1,4 +1,135 @@
 services:
+  user-service:
+    build: ./user-service
+    ports:
+      - "8080:8080"
+    environment:
+      JWT_SECRET: WL2GIPbAK8ifui7qP5q+reFVrYXFt2Z3O6FQbOZfzzE=
+      SPRING_DATASOURCE_URL: jdbc:postgresql://finance-db:5432/financedb
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: postgres
+      SPRING_DATA_MONGODB_URI: mongodb://root:rootpass@mongo:27017/financemongo?authSource=admin
+      SPRING_MONGODB_URI: mongodb://root:rootpass@mongo:27017/financemongo?authSource=admin
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: 6379
+      SPRING_DATA_REDIS_PASSWORD: redispass
+    depends_on:
+      finance-db:
+        condition: service_healthy
+      mongo:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  account-service:
+    build: ./account-service
+    ports:
+      - "8081:8080"
+    environment:
+      JWT_SECRET: WL2GIPbAK8ifui7qP5q+reFVrYXFt2Z3O6FQbOZfzzE=
+      SPRING_DATASOURCE_URL: jdbc:postgresql://finance-db:5432/financedb
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: postgres
+      SPRING_DATA_MONGODB_URI: mongodb://root:rootpass@mongo:27017/financemongo?authSource=admin
+      SPRING_MONGODB_URI: mongodb://root:rootpass@mongo:27017/financemongo?authSource=admin
+      SPRING_DATA_MONGODB_HOST: mongo
+      SPRING_DATA_MONGODB_PORT: 27017
+      SPRING_DATA_MONGODB_DATABASE: financemongo
+      SPRING_DATA_MONGODB_USERNAME: root
+      SPRING_DATA_MONGODB_PASSWORD: rootpass
+      SPRING_DATA_MONGODB_AUTHENTICATION_DATABASE: admin
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: 6379
+      SPRING_DATA_REDIS_PASSWORD: redispass
+      SPRING_DATA_ELASTICSEARCH_URIS: http://elasticsearch:9200
+      SPRING_ELASTICSEARCH_URIS: http://elasticsearch:9200
+    depends_on:
+      finance-db:
+        condition: service_healthy
+      mongo:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      elasticsearch:
+        condition: service_healthy
+
+  transaction-service:
+    build: ./transaction-service
+    ports:
+      - "8082:8080"
+    environment:
+      JWT_SECRET: WL2GIPbAK8ifui7qP5q+reFVrYXFt2Z3O6FQbOZfzzE=
+      SPRING_DATASOURCE_URL: jdbc:postgresql://finance-db:5432/financedb
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: postgres
+      SPRING_DATA_MONGODB_URI: mongodb://root:rootpass@mongo:27017/financemongo?authSource=admin
+      SPRING_MONGODB_URI: mongodb://root:rootpass@mongo:27017/financemongo?authSource=admin
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: 6379
+      SPRING_DATA_REDIS_PASSWORD: redispass
+      SPRING_NEO4J_URI: bolt://neo4j:7687
+      SPRING_NEO4J_AUTHENTICATION_USERNAME: neo4j
+      SPRING_NEO4J_AUTHENTICATION_PASSWORD: neo4jpass
+    depends_on:
+      finance-db:
+        condition: service_healthy
+      mongo:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      neo4j:
+        condition: service_healthy
+
+  budget-service:
+    build: ./budget-service
+    ports:
+      - "8083:8080"
+    environment:
+      JWT_SECRET: WL2GIPbAK8ifui7qP5q+reFVrYXFt2Z3O6FQbOZfzzE=
+      SPRING_DATASOURCE_URL: jdbc:postgresql://finance-db:5432/financedb
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: postgres
+      SPRING_DATA_MONGODB_URI: mongodb://root:rootpass@mongo:27017/financemongo?authSource=admin
+      SPRING_MONGODB_URI: mongodb://root:rootpass@mongo:27017/financemongo?authSource=admin
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: 6379
+      SPRING_DATA_REDIS_PASSWORD: redispass
+      SPRING_CASSANDRA_CONTACT_POINTS: cassandra
+      SPRING_CASSANDRA_PORT: 9042
+      SPRING_CASSANDRA_LOCAL_DATACENTER: datacenter1
+      SPRING_CASSANDRA_KEYSPACE_NAME: financeks
+    depends_on:
+      finance-db:
+        condition: service_healthy
+      mongo:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      cassandra-init:
+        condition: service_completed_successfully
+
+  reporting-service:
+    build: ./reporting-service
+    ports:
+      - "8084:8080"
+    environment:
+      JWT_SECRET: WL2GIPbAK8ifui7qP5q+reFVrYXFt2Z3O6FQbOZfzzE=
+      SPRING_DATASOURCE_URL: jdbc:postgresql://finance-db:5432/financedb
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: postgres
+      SPRING_DATA_MONGODB_URI: mongodb://root:rootpass@mongo:27017/financemongo?authSource=admin
+      SPRING_MONGODB_URI: mongodb://root:rootpass@mongo:27017/financemongo?authSource=admin
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: 6379
+      SPRING_DATA_REDIS_PASSWORD: redispass
+    depends_on:
+      finance-db:
+        condition: service_healthy
+      mongo:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
   finance-db:
     image: postgres:17
     container_name: finance-db
@@ -10,6 +141,11 @@ services:
       POSTGRES_DB: financedb
     volumes:
       - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d financedb"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
 
   mongo:
     image: mongo:latest
@@ -22,6 +158,11 @@ services:
       - "27017:27017"
     volumes:
       - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
 
   redis:
     image: redis:latest
@@ -29,92 +170,92 @@ services:
     command: redis-server --requirepass redispass --maxmemory 256mb --maxmemory-policy allkeys-lru
     ports:
       - "6379:6379"
-
-  user-service:
-    build: ./user-service
-    ports:
-      - "8080:8080"
-    environment:
-      SPRING_DATASOURCE_URL: jdbc:postgresql://finance-db:5432/financedb
-      SPRING_DATASOURCE_USERNAME: postgres
-      SPRING_DATASOURCE_PASSWORD: postgres
-      SPRING_DATA_REDIS_HOST: redis
-      SPRING_DATA_REDIS_PORT: 6379
-      SPRING_DATA_REDIS_PASSWORD: redispass
-      SPRING_DATA_MONGODB_URI: mongodb://root:rootpass@mongo:27017/financemongo?authSource=admin
-      SPRING_MONGODB_URI: mongodb://root:rootpass@mongo:27017/financemongo?authSource=admin
-      SPRING_CASSANDRA_CONTACT_POINTS: cassandra
-      SPRING_CASSANDRA_PORT: 9042
-      SPRING_CASSANDRA_LOCAL_DATACENTER: datacenter1
-      SPRING_CASSANDRA_KEYSPACE_NAME: financeks
-    depends_on:
-      - finance-db
-      - mongo
-      - redis
-
-  account-service:
-    build: ./account-service
-    ports:
-      - "8081:8080"
-    environment:
-      SPRING_DATASOURCE_URL: jdbc:postgresql://finance-db:5432/financedb
-      SPRING_DATASOURCE_USERNAME: postgres
-      SPRING_DATASOURCE_PASSWORD: postgres
-    depends_on:
-      - finance-db
-
-  transaction-service:
-    build: ./transaction-service
-    ports:
-      - "8082:8080"
-    environment:
-      SPRING_DATASOURCE_URL: jdbc:postgresql://finance-db:5432/financedb
-      SPRING_DATASOURCE_USERNAME: postgres
-      SPRING_DATASOURCE_PASSWORD: postgres
-    depends_on:
-      - finance-db
-
-  budget-service:
-    build: ./budget-service
-    ports:
-      - "8084:8080"
-    environment:
-      SPRING_DATASOURCE_URL: jdbc:postgresql://finance-db:5432/financedb
-      SPRING_DATASOURCE_USERNAME: postgres
-      SPRING_DATASOURCE_PASSWORD: postgres
-    depends_on:
-      - finance-db
-
-  reporting-service:
-    build: ./reporting-service
-    ports:
-      - "8085:8080"
-    environment:
-      SPRING_DATASOURCE_URL: jdbc:postgresql://finance-db:5432/financedb
-      SPRING_DATASOURCE_USERNAME: postgres
-      SPRING_DATASOURCE_PASSWORD: postgres
-      SPRING_DATA_MONGODB_URI: mongodb://root:rootpass@mongo:27017/financemongo?authSource=admin
-      SPRING_DATA_REDIS_HOST: redis
-      SPRING_DATA_REDIS_PORT: 6379
-      SPRING_DATA_REDIS_PASSWORD: redispass
-    depends_on:
-      - finance-db
-      - mongo
-      - redis
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "redispass", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
 
   elasticsearch:
     image: docker.elastic.co/elasticsearch/elasticsearch:9.0.2
     container_name: finance-elasticsearch
     environment:
-      - discovery.type=single-node
-      - xpack.security.enabled=false
-      - ES_JAVA_OPTS=-Xms512m -Xmx512m
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      ES_JAVA_OPTS: "-Xms512m -Xmx512m"
     ports:
       - "9200:9200"
     volumes:
       - esdata:/usr/share/elasticsearch/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost:9200/_cluster/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 30s
+
+  neo4j:
+    image: neo4j:latest
+    container_name: finance-neo4j
+    environment:
+      NEO4J_AUTH: neo4j/neo4jpass
+      NEO4J_server_memory_heap_initial__size: 256m
+      NEO4J_server_memory_heap_max__size: 512m
+    ports:
+      - "7474:7474"
+      - "7687:7687"
+    volumes:
+      - neo4j-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "cypher-shell -u neo4j -p neo4jpass 'RETURN 1'"]
+      interval: 10s
+      timeout: 10s
+      retries: 18
+      start_period: 45s
+
+  cassandra:
+    image: cassandra:latest
+    container_name: finance-cassandra
+    command: >
+      bash -c "export MAX_HEAP_SIZE=512M HEAP_NEWSIZE=128M;
+      exec /usr/local/bin/docker-entrypoint.sh cassandra -f"
+    environment:
+      CASSANDRA_CLUSTER_NAME: financecluster
+      CASSANDRA_DC: datacenter1
+      CASSANDRA_KEYSPACE: financeks
+      MAX_HEAP_SIZE: 512M
+      HEAP_NEWSIZE: 128M
+    ports:
+      - "9042:9042"
+    volumes:
+      - cassandra-data:/var/lib/cassandra
+    healthcheck:
+      test: ["CMD-SHELL", "cqlsh -e 'DESCRIBE KEYSPACES'"]
+      interval: 15s
+      timeout: 10s
+      retries: 20
+      start_period: 75s
+
+  cassandra-init:
+    image: cassandra:latest
+    container_name: finance-cassandra-init
+    depends_on:
+      cassandra:
+        condition: service_healthy
+    command: >
+      bash -c "
+      until cqlsh cassandra 9042 -e 'DESCRIBE KEYSPACES'; do
+        echo 'Waiting for Cassandra CQL...';
+        sleep 5;
+      done;
+      cqlsh cassandra 9042 -e
+      \"CREATE KEYSPACE IF NOT EXISTS financeks
+      WITH replication = {'class': 'SimpleStrategy', 'replication_factor': 1};\"
+      "
 
 volumes:
   pgdata:
   mongo-data:
   esdata:
+  neo4j-data:
+  cassandra-data:

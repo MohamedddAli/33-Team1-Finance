@@ -5,6 +5,7 @@ services:
     ports:
       - "8080:8080"
     environment:
+      JWT_SECRET: WL2GIPbAK8ifui7qP5q+reFVrYXFt2Z3O6FQbOZfzzE=
       SPRING_DATASOURCE_URL: jdbc:postgresql://finance-db:5432/financedb
       SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: postgres
@@ -14,13 +15,19 @@ services:
       SPRING_DATA_REDIS_PORT: 6379
       SPRING_DATA_REDIS_PASSWORD: redispass
     depends_on:
-      - finance-db
+      finance-db:
+        condition: service_healthy
+      mongo:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
 
   account-service:
     build: ./account-service
     ports:
       - "8081:8080"
     environment:
+      JWT_SECRET: WL2GIPbAK8ifui7qP5q+reFVrYXFt2Z3O6FQbOZfzzE=
       SPRING_DATASOURCE_URL: jdbc:postgresql://finance-db:5432/financedb
       SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: postgres
@@ -39,7 +46,7 @@ services:
       SPRING_ELASTICSEARCH_URIS: http://elasticsearch:9200
     depends_on:
       finance-db:
-        condition: service_started
+        condition: service_healthy
       mongo:
         condition: service_healthy
       redis:
@@ -52,6 +59,7 @@ services:
     ports:
       - "8082:8080"
     environment:
+      JWT_SECRET: WL2GIPbAK8ifui7qP5q+reFVrYXFt2Z3O6FQbOZfzzE=
       SPRING_DATASOURCE_URL: jdbc:postgresql://finance-db:5432/financedb
       SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: postgres
@@ -65,7 +73,7 @@ services:
       SPRING_NEO4J_AUTHENTICATION_PASSWORD: neo4jpass
     depends_on:
       finance-db:
-        condition: service_started
+        condition: service_healthy
       mongo:
         condition: service_healthy
       redis:
@@ -78,6 +86,7 @@ services:
     ports:
       - "8083:8080"
     environment:
+      JWT_SECRET: WL2GIPbAK8ifui7qP5q+reFVrYXFt2Z3O6FQbOZfzzE=
       SPRING_DATASOURCE_URL: jdbc:postgresql://finance-db:5432/financedb
       SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: postgres
@@ -92,7 +101,7 @@ services:
       SPRING_CASSANDRA_KEYSPACE_NAME: financeks
     depends_on:
       finance-db:
-        condition: service_started
+        condition: service_healthy
       mongo:
         condition: service_healthy
       redis:
@@ -105,6 +114,7 @@ services:
     ports:
       - "8084:8080"
     environment:
+      JWT_SECRET: WL2GIPbAK8ifui7qP5q+reFVrYXFt2Z3O6FQbOZfzzE=
       SPRING_DATASOURCE_URL: jdbc:postgresql://finance-db:5432/financedb
       SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: postgres
@@ -115,7 +125,7 @@ services:
       SPRING_DATA_REDIS_PASSWORD: redispass
     depends_on:
       finance-db:
-        condition: service_started
+        condition: service_healthy
       mongo:
         condition: service_healthy
       redis:
@@ -133,6 +143,11 @@ services:
       POSTGRES_DB: financedb
     volumes:
       - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d financedb"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
 
 
     # MongoDB Service (Activity logs, event history, analytics)
@@ -148,10 +163,10 @@ services:
     volumes:
       - mongo-data:/data/db
     healthcheck:
-      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
       interval: 10s
       timeout: 5s
-      retries: 5
+      retries: 12
     # Default memory for MongoDB is often well-behaved, no explicit limits needed unless hitting issues.
 
   # Redis Service (Caching layer)
@@ -165,27 +180,27 @@ services:
       test: ["CMD", "redis-cli", "-a", "redispass", "ping"]
       interval: 5s
       timeout: 5s
-      retries: 5
+      retries: 12
     # Memory limits applied via command line argument, as per spec.
 
   # Elasticsearch Service (Full-text search)
   elasticsearch:
-    image: elasticsearch:9.2.6
+    image: docker.elastic.co/elasticsearch/elasticsearch:9.0.2
     container_name: finance-elasticsearch
     environment:
       discovery.type: single-node
-      xpack.security.enabled: false
+      xpack.security.enabled: "false"
       ES_JAVA_OPTS: "-Xms512m -Xmx512m" # Memory limits as per spec
     ports:
       - "9200:9200"
     volumes:
       - es-data-9-2:/usr/share/elasticsearch/data
     healthcheck:
-      test: ["CMD-SHELL", "curl -f http://localhost:9200/_cluster/health || exit 1"]
+      test: ["CMD-SHELL", "curl -fs http://localhost:9200/_cluster/health || exit 1"]
       interval: 10s
       timeout: 5s
-      retries: 10
-      start_period: 30s # Give Elasticsearch more time to start up
+      retries: 30
+      start_period: 90s # Give Elasticsearch more time to start up
     # Memory limits applied via ES_JAVA_OPTS environment variable.
 
   # Neo4j Service (Category-recommendation graph)
@@ -202,11 +217,11 @@ services:
     volumes:
       - neo4j-data:/data
     healthcheck:
-      test: ["CMD", "neo4j", "status"]
+      test: ["CMD-SHELL", "cypher-shell -u neo4j -p neo4jpass 'RETURN 1'"]
       interval: 10s
-      timeout: 5s
-      retries: 10
-      start_period: 30s # Give Neo4j more time to start up
+      timeout: 10s
+      retries: 18
+      start_period: 45s # Give Neo4j more time to start up
     # Memory limits applied via NEO4J_server_memory_heap_max__size and NEO4J_server_memory_heap_initial__size environment variables.
 
   # Cassandra Service (Time-series budget-usage snapshots)
@@ -230,8 +245,8 @@ services:
       test: ["CMD-SHELL", "cqlsh -e 'DESCRIBE KEYSPACES'"]
       interval: 15s
       timeout: 10s
-      retries: 10
-      start_period: 60s # Give Cassandra more time to start up
+      retries: 20
+      start_period: 75s # Give Cassandra more time to start up
     # Memory limits applied via MAX_HEAP_SIZE and HEAP_NEWSIZE environment variables.
 
   cassandra-init:
