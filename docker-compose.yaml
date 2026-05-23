@@ -8,6 +8,11 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://finance-db:5432/financedb
       SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: postgres
+      SPRING_DATA_MONGODB_URI: mongodb://root:rootpass@mongo:27017/financemongo?authSource=admin
+      SPRING_MONGODB_URI: mongodb://root:rootpass@mongo:27017/financemongo?authSource=admin
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: 6379
+      SPRING_DATA_REDIS_PASSWORD: redispass
     depends_on:
       - finance-db
 
@@ -19,8 +24,28 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://finance-db:5432/financedb
       SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: postgres
+      SPRING_DATA_MONGODB_URI: mongodb://root:rootpass@mongo:27017/financemongo?authSource=admin
+      SPRING_MONGODB_URI: mongodb://root:rootpass@mongo:27017/financemongo?authSource=admin
+      SPRING_DATA_MONGODB_HOST: mongo
+      SPRING_DATA_MONGODB_PORT: 27017
+      SPRING_DATA_MONGODB_DATABASE: financemongo
+      SPRING_DATA_MONGODB_USERNAME: root
+      SPRING_DATA_MONGODB_PASSWORD: rootpass
+      SPRING_DATA_MONGODB_AUTHENTICATION_DATABASE: admin
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: 6379
+      SPRING_DATA_REDIS_PASSWORD: redispass
+      SPRING_DATA_ELASTICSEARCH_URIS: http://elasticsearch:9200
+      SPRING_ELASTICSEARCH_URIS: http://elasticsearch:9200
     depends_on:
-      - finance-db
+      finance-db:
+        condition: service_started
+      mongo:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      elasticsearch:
+        condition: service_healthy
 
   transaction-service:
     build: ./transaction-service
@@ -30,8 +55,23 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://finance-db:5432/financedb
       SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: postgres
+      SPRING_DATA_MONGODB_URI: mongodb://root:rootpass@mongo:27017/financemongo?authSource=admin
+      SPRING_MONGODB_URI: mongodb://root:rootpass@mongo:27017/financemongo?authSource=admin
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: 6379
+      SPRING_DATA_REDIS_PASSWORD: redispass
+      SPRING_NEO4J_URI: bolt://neo4j:7687
+      SPRING_NEO4J_AUTHENTICATION_USERNAME: neo4j
+      SPRING_NEO4J_AUTHENTICATION_PASSWORD: neo4jpass
     depends_on:
-      - finance-db
+      finance-db:
+        condition: service_started
+      mongo:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      neo4j:
+        condition: service_healthy
 
   budget-service:
     build: ./budget-service
@@ -41,8 +81,24 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://finance-db:5432/financedb
       SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: postgres
+      SPRING_DATA_MONGODB_URI: mongodb://root:rootpass@mongo:27017/financemongo?authSource=admin
+      SPRING_MONGODB_URI: mongodb://root:rootpass@mongo:27017/financemongo?authSource=admin
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: 6379
+      SPRING_DATA_REDIS_PASSWORD: redispass
+      SPRING_CASSANDRA_CONTACT_POINTS: cassandra
+      SPRING_CASSANDRA_PORT: 9042
+      SPRING_CASSANDRA_LOCAL_DATACENTER: datacenter1
+      SPRING_CASSANDRA_KEYSPACE_NAME: financeks
     depends_on:
-      - finance-db
+      finance-db:
+        condition: service_started
+      mongo:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      cassandra-init:
+        condition: service_completed_successfully
 
   reporting-service:
     build: ./reporting-service
@@ -52,8 +108,18 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://finance-db:5432/financedb
       SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: postgres
+      SPRING_DATA_MONGODB_URI: mongodb://root:rootpass@mongo:27017/financemongo?authSource=admin
+      SPRING_MONGODB_URI: mongodb://root:rootpass@mongo:27017/financemongo?authSource=admin
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: 6379
+      SPRING_DATA_REDIS_PASSWORD: redispass
     depends_on:
-      - finance-db
+      finance-db:
+        condition: service_started
+      mongo:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
 
   # PostgreSQL Service (Primary relational database)
   finance-db:
@@ -104,7 +170,7 @@ services:
 
   # Elasticsearch Service (Full-text search)
   elasticsearch:
-    image: elasticsearch:8.19.12
+    image: elasticsearch:9.2.6
     container_name: finance-elasticsearch
     environment:
       discovery.type: single-node
@@ -113,7 +179,7 @@ services:
     ports:
       - "9200:9200"
     volumes:
-      - es-data:/usr/share/elasticsearch/data
+      - es-data-9-2:/usr/share/elasticsearch/data
     healthcheck:
       test: ["CMD-SHELL", "curl -f http://localhost:9200/_cluster/health || exit 1"]
       interval: 10s
@@ -147,6 +213,9 @@ services:
   cassandra:
     image: cassandra:latest
     container_name: finance-cassandra
+    command: >
+      bash -c "export MAX_HEAP_SIZE=512M HEAP_NEWSIZE=128M;
+      exec /usr/local/bin/docker-entrypoint.sh cassandra -f"
     environment:
       CASSANDRA_CLUSTER_NAME: financecluster
       CASSANDRA_DC: datacenter1
@@ -165,6 +234,28 @@ services:
       start_period: 60s # Give Cassandra more time to start up
     # Memory limits applied via MAX_HEAP_SIZE and HEAP_NEWSIZE environment variables.
 
+  cassandra-init:
+    image: cassandra:latest
+    container_name: finance-cassandra-init
+    depends_on:
+      cassandra:
+        condition: service_healthy
+    command: >
+      bash -c "
+      until cqlsh cassandra 9042 -e 'DESCRIBE KEYSPACES'; do
+        echo 'Waiting for Cassandra CQL...';
+        sleep 5;
+      done;
+      cqlsh cassandra 9042 -e
+      \"CREATE KEYSPACE IF NOT EXISTS financeks
+      WITH replication = {'class': 'SimpleStrategy', 'replication_factor': 1};\"
+      "
 
 volumes:
   pgdata:
+  mongo-data:
+  es-data:
+  es-data-8-19:
+  es-data-9-2:
+  neo4j-data:
+  cassandra-data:
