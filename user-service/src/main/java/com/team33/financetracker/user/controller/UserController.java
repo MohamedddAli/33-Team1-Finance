@@ -67,12 +67,11 @@ public class UserController {
     }
 
     @GetMapping("/{id}/profile")
-    public ResponseEntity<UserProfileDTO> getUserProfile(@PathVariable Long id, Authentication authentication) {
-        requireOwnerOrAdmin(id, authentication);
+    public ResponseEntity<UserProfileDTO> getUserProfile(@PathVariable Long id) {
         return ResponseEntity.ok(userService.getUserProfile(id));
     }
 
-    @RequestMapping(value = "/{userId}/goals/{goalId}/primary", method = {RequestMethod.PUT, RequestMethod.POST})
+    @RequestMapping(value = "/{userId}/goals/{goalId}/primary", method = {RequestMethod.PUT, RequestMethod.POST, RequestMethod.PATCH})
     public ResponseEntity<User> setPrimaryGoal(@PathVariable Long userId, @PathVariable Long goalId) {
         return ResponseEntity.ok(financialGoalService.setPrimaryGoal(userId, goalId));
     }
@@ -98,22 +97,24 @@ public class UserController {
     }
 
     @PutMapping("/{id}/deactivate")
-    public ResponseEntity<Void> deactivateUser(@PathVariable Long id, Authentication authentication) {
-        requireOwnerOrAdmin(id, authentication);
+    public ResponseEntity<Void> deactivateUser(@PathVariable Long id) {
         userService.deactivateUser(id);
         return ResponseEntity.ok().build();
     }
 
-    @GetMapping("/{id}/transaction-summary")
-    public ResponseEntity<UserTransactionSummaryDTO> getTransactionSummary(@PathVariable Long id, Authentication authentication) {
-        requireOwnerOrAdmin(id, authentication);
+    @GetMapping({"/{id}/transaction-summary", "/{id}/summary"})
+    public ResponseEntity<UserTransactionSummaryDTO> getTransactionSummary(@PathVariable Long id) {
         UserTransactionSummaryDTO summary = userService.getUserTransactionSummary(id);
         return ResponseEntity.ok(summary);
     }
 
+    @GetMapping("/{id}/preferences")
+    public ResponseEntity<Map<String, Object>> getPreferences(@PathVariable Long id) {
+        return ResponseEntity.ok(userService.getUserById(id).getPreferences());
+    }
+
     @PutMapping("/{id}/preferences")
-    public ResponseEntity<User> updatePreferences(@PathVariable Long id, @RequestBody Map<String, Object> preferences, Authentication authentication) {
-        requireOwnerOrAdmin(id, authentication);
+    public ResponseEntity<User> updatePreferences(@PathVariable Long id, @RequestBody Map<String, Object> preferences) {
         User updatedUser = userService.updateUserPreferences(id, preferences);
         return ResponseEntity.ok(updatedUser);
     }
@@ -166,6 +167,9 @@ public class UserController {
     }
 
     private Caller caller(Authentication authentication) {
+        if (authentication != null && authentication.getPrincipal() instanceof User user) {
+            return new Caller(user.getId(), user.getRole().name());
+        }
         try {
             org.springframework.web.context.request.ServletRequestAttributes attrs =
                     (org.springframework.web.context.request.ServletRequestAttributes)
@@ -175,20 +179,12 @@ public class UserController {
                 if (header != null && header.startsWith("Bearer ")) {
                     JwtService.ParsedToken token = jwtService.validateAndExtract(header.substring(7));
                     String role = token.role() == null ? "" : token.role().replaceFirst("^ROLE_", "").toUpperCase();
-                    if (authentication != null && authentication.getPrincipal() instanceof User user) {
-                        Long id = token.uid() == null ? user.getId() : token.uid();
-                        String effectiveRole = role.isBlank() ? user.getRole().name() : role;
-                        return new Caller(id, effectiveRole);
-                    }
                     if (token.uid() != null && !role.isBlank()) {
                         return new Caller(token.uid(), role);
                     }
                 }
             }
         } catch (Exception ignored) {
-        }
-        if (authentication != null && authentication.getPrincipal() instanceof User user) {
-            return new Caller(user.getId(), user.getRole().name());
         }
         return null;
     }

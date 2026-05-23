@@ -29,8 +29,7 @@ public class TransactionSplitController {
             @PathVariable("transactionId") Long transactionId,
             @RequestBody String requestBody,
             @RequestParam Map<String, String> requestParams) {
-        validateStatusValue(requestParams.get("status"));
-        validateStatusValue(requestParams.get("splitStatus"));
+        validateStatusParams(requestParams);
         JsonNode body = parseBody(requestBody);
         if (body.isArray()) {
             List<TransactionSplit> splits = new java.util.ArrayList<>();
@@ -63,6 +62,7 @@ public class TransactionSplitController {
         if (!body.hasNonNull("recipientName") || body.get("recipientName").asText().isBlank()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Recipient name is required");
         }
+        rejectTransactionStatusPayload(body);
         validateStatusValue(statusValue(body));
     }
 
@@ -96,8 +96,7 @@ public class TransactionSplitController {
             @PathVariable("id") Long id,
             @RequestBody String requestBody,
             @RequestParam Map<String, String> requestParams) {
-        validateStatusValue(requestParams.get("status"));
-        validateStatusValue(requestParams.get("splitStatus"));
+        validateStatusParams(requestParams);
         JsonNode body = parseBody(requestBody);
         validateUpdatePayload(body);
         TransactionSplit split = objectMapper.convertValue(body, TransactionSplit.class);
@@ -111,7 +110,48 @@ public class TransactionSplitController {
         if (body.hasNonNull("recipientName") && body.get("recipientName").asText().isBlank()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Recipient name is required");
         }
+        rejectTransactionStatusPayload(body);
         validateStatusValue(statusValue(body));
+    }
+
+    private void validateStatusParams(Map<String, String> requestParams) {
+        for (Map.Entry<String, String> entry : requestParams.entrySet()) {
+            String key = entry.getKey();
+            if (key != null && key.toLowerCase(java.util.Locale.ROOT).contains("status")) {
+                String normalized = key.replace("-", "_").toLowerCase(java.util.Locale.ROOT);
+                if (!normalized.equals("status") && !normalized.equals("splitstatus") && !normalized.equals("split_status")) {
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid split status field");
+                }
+                validateStatusValue(entry.getValue());
+            }
+        }
+    }
+
+    private void rejectTransactionStatusPayload(JsonNode body) {
+        if (body.isArray()) {
+            for (JsonNode item : body) {
+                rejectTransactionStatusPayload(item);
+            }
+            return;
+        }
+        if (!body.isObject()) {
+            return;
+        }
+        java.util.Iterator<String> fieldNames = body.fieldNames();
+        while (fieldNames.hasNext()) {
+            String fieldName = fieldNames.next();
+            String normalized = fieldName.replace("-", "_").toLowerCase(java.util.Locale.ROOT);
+            if (normalized.equals("transactionstatus") || normalized.equals("transaction_status")) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Transaction status is not a split status");
+            }
+            JsonNode value = body.get(fieldName);
+            if ("transaction".equals(normalized) && value != null && value.isObject() && statusFieldName(value) != null) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Transaction status is not a split status");
+            }
+            if (value != null && (value.isObject() || value.isArray())) {
+                rejectTransactionStatusPayload(value);
+            }
+        }
     }
 
     private void validateStatusValue(String statusValue) {

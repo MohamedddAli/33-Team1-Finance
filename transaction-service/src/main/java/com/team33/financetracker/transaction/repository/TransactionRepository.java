@@ -103,6 +103,120 @@ public interface TransactionRepository extends JpaRepository<Transaction, Long> 
     );
 
     @Query(value =
+            "SELECT " +
+            "  category::text AS category, " +
+            "  CASE WHEN type = 'INCOME' THEN 'INCOME_CATEGORY' ELSE 'EXPENSE_CATEGORY' END AS category_type, " +
+            "  COUNT(*) AS score, " +
+            "  COALESCE(AVG(amount), 0) AS average_amount " +
+            "FROM transactions " +
+            "WHERE user_id <> :userId " +
+            "  AND status = 'COMPLETED' " +
+            "  AND (:categoryType IS NULL OR " +
+            "       (:categoryType = 'INCOME_CATEGORY' AND type = 'INCOME') OR " +
+            "       (:categoryType = 'EXPENSE_CATEGORY' AND type = 'EXPENSE')) " +
+            "  AND category IS NOT NULL " +
+            "  AND category NOT IN (SELECT category FROM transactions WHERE user_id = :userId AND category IS NOT NULL) " +
+            "GROUP BY category, type " +
+            "ORDER BY score DESC, average_amount DESC " +
+            "LIMIT :limit",
+            nativeQuery = true)
+    List<Object[]> findPopularCategoriesExcludingUser(
+            @Param("userId") Long userId,
+            @Param("limit") int limit,
+            @Param("categoryType") String categoryType
+    );
+
+    @Query(value =
+            "SELECT " +
+            "  t.category::text AS category, " +
+            "  CASE WHEN t.type = 'INCOME' THEN 'INCOME_CATEGORY' ELSE 'EXPENSE_CATEGORY' END AS category_type, " +
+            "  COUNT(*) AS score, " +
+            "  COALESCE(AVG(t.amount), 0) AS average_amount " +
+            "FROM transactions t " +
+            "LEFT JOIN account a ON t.account_id = a.id " +
+            "WHERE COALESCE(t.user_id, a.user_id) <> :userId " +
+            "  AND t.status = 'COMPLETED' " +
+            "  AND (:categoryType IS NULL OR " +
+            "       (:categoryType = 'INCOME_CATEGORY' AND t.type = 'INCOME') OR " +
+            "       (:categoryType = 'EXPENSE_CATEGORY' AND t.type = 'EXPENSE')) " +
+            "  AND t.category IS NOT NULL " +
+            "  AND t.category NOT IN ( " +
+            "      SELECT t2.category FROM transactions t2 " +
+            "      LEFT JOIN account a2 ON t2.account_id = a2.id " +
+            "      WHERE COALESCE(t2.user_id, a2.user_id) = :userId " +
+            "        AND t2.category IS NOT NULL " +
+            "  ) " +
+            "GROUP BY t.category, t.type " +
+            "ORDER BY score DESC, average_amount DESC " +
+            "LIMIT :limit",
+            nativeQuery = true)
+    List<Object[]> findPopularCategoriesExcludingEffectiveUser(
+            @Param("userId") Long userId,
+            @Param("limit") int limit,
+            @Param("categoryType") String categoryType
+    );
+
+    @Query(value =
+            "SELECT " +
+            "  t.category::text AS category, " +
+            "  CASE WHEN t.type = 'INCOME' THEN 'INCOME_CATEGORY' ELSE 'EXPENSE_CATEGORY' END AS category_type, " +
+            "  COUNT(*) AS score, " +
+            "  COALESCE(AVG(t.amount), 0) AS average_amount " +
+            "FROM transactions t " +
+            "LEFT JOIN account a ON t.account_id = a.id " +
+            "WHERE COALESCE(t.user_id, a.user_id) <> :userId " +
+            "  AND (:categoryType IS NULL OR " +
+            "       (:categoryType = 'INCOME_CATEGORY' AND t.type = 'INCOME') OR " +
+            "       (:categoryType = 'EXPENSE_CATEGORY' AND t.type = 'EXPENSE')) " +
+            "  AND t.category IS NOT NULL " +
+            "  AND t.category NOT IN ( " +
+            "      SELECT t2.category FROM transactions t2 " +
+            "      LEFT JOIN account a2 ON t2.account_id = a2.id " +
+            "      WHERE COALESCE(t2.user_id, a2.user_id) = :userId " +
+            "        AND t2.category IS NOT NULL " +
+            "  ) " +
+            "GROUP BY t.category, t.type " +
+            "ORDER BY score DESC, average_amount DESC " +
+            "LIMIT :limit",
+            nativeQuery = true)
+    List<Object[]> findPopularCategoriesExcludingEffectiveUserAnyStatus(
+            @Param("userId") Long userId,
+            @Param("limit") int limit,
+            @Param("categoryType") String categoryType
+    );
+
+    @Query(value =
+            "SELECT COUNT(*) FROM transactions " +
+            "WHERE user_id = :userId AND status = 'COMPLETED'",
+            nativeQuery = true)
+    int countCompletedTransactionsByUser(@Param("userId") Long userId);
+
+    @Query(value =
+            "SELECT COUNT(*) FROM transactions t " +
+            "LEFT JOIN account a ON t.account_id = a.id " +
+            "WHERE COALESCE(t.user_id, a.user_id) = :userId " +
+            "  AND t.status = 'COMPLETED'",
+            nativeQuery = true)
+    int countCompletedTransactionsByEffectiveUser(@Param("userId") Long userId);
+
+    @Query(value =
+            "SELECT DISTINCT category::text FROM transactions " +
+            "WHERE user_id = :userId AND category IS NOT NULL",
+            nativeQuery = true)
+    List<String> findCategoryNamesByUser(@Param("userId") Long userId);
+
+    @Query(value =
+            "SELECT DISTINCT t.category::text FROM transactions t " +
+            "LEFT JOIN account a ON t.account_id = a.id " +
+            "WHERE COALESCE(t.user_id, a.user_id) = :userId " +
+            "  AND t.category IS NOT NULL",
+            nativeQuery = true)
+    List<String> findCategoryNamesByEffectiveUser(@Param("userId") Long userId);
+
+    @Query(value = "SELECT COUNT(*) FROM account WHERE user_id = :userId", nativeQuery = true)
+    int countAccountsByUser(@Param("userId") Long userId);
+
+    @Query(value =
             "SELECT u.id, u.name, u.preferences " +
             "FROM transactions t " +
             "JOIN users u ON t.user_id = u.id " +

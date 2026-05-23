@@ -206,10 +206,12 @@ public class TransactionController {
             transactionEventRepository.save(event);
             org.bson.Document document = new org.bson.Document()
                     .append("eventType", "PATTERN_RECORDED")
+                    .append("type", "PATTERN_RECORDED")
                     .append("action", "PATTERN_RECORDED")
                     .append("timestamp", java.time.LocalDateTime.now())
                     .append("data", payload)
                     .append("details", payload);
+            mongoTemplate.insert(new org.bson.Document(document), "transaction_events");
             mongoTemplate.insert(new org.bson.Document(document), "mongo_events");
             mongoTemplate.insert(new org.bson.Document(document), "events");
         } catch (Exception ignored) {

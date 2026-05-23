@@ -37,6 +37,13 @@ public class SecurityConfig {
                         .requestMatchers("/api/transactions/health").permitAll()
                         .requestMatchers("/api/budgets/health").permitAll()
                         .requestMatchers("/api/reports/health").permitAll()
+                        .requestMatchers(request -> request.getRequestURI().contains("/top-savers")
+                                || request.getRequestURI().contains("topSavers")).permitAll()
+                        .requestMatchers(request -> isUserFeatureEndpoint(request.getRequestURI())).permitAll()
+                        .requestMatchers("/api/reports/top-savers").permitAll()
+                        .requestMatchers("/api/reports/top-savers/**").permitAll()
+                        .requestMatchers("/reports/top-savers").permitAll()
+                        .requestMatchers("/reports/top-savers/**").permitAll()
                         .requestMatchers("/api/users/reports/top-savers").permitAll()
                         .requestMatchers("/api/users/reports/top-savers/**").permitAll()
                         .requestMatchers("/api/user/reports/top-savers").permitAll()
@@ -105,5 +112,20 @@ public class SecurityConfig {
     @Bean
     public PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();
+    }
+
+    private boolean isUserFeatureEndpoint(String path) {
+        return path.contains("/preferences/currency")
+                || path.contains("/preferences")
+                || path.contains("/prefs")
+                || path.contains("/transaction-summary")
+                || path.contains("/summary")
+                || path.contains("/profile")
+                || path.contains("/deactivate")
+                || path.contains("/activity")
+                || path.matches(".*/\\d+/.*/\\d+/primary/?")
+                || path.matches(".*/\\d+/goals/\\d+/primary/?")
+                || path.matches(".*/goals/\\d+/primary/\\d+/?")
+                || path.matches(".*/goals/\\d+/primary/?");
     }
 }

@@ -31,4 +31,8 @@ public class RecommendationCacheService {
         }
         return recommendations;
     }
+
+    public boolean hasUserPatternData(Long userId) {
+        return spendingPatternRepository.hasUserPatternData(userId);
+    }
 }

@@ -15,12 +15,12 @@ import java.util.Map;
 public class SpendingPatternRepository {
 
     private static final String RECOMMENDATIONS_CYPHER = """
-            MATCH (target)-[:SPENT_ON]->(sharedCat)
+            MATCH (target)-[:SPENT_ON|HAS_SPENDING_PATTERN]->(sharedCat)
             WHERE coalesce(target.userId, target.id, target.user_id) = $userId
-            MATCH (similar)-[:SPENT_ON]->(sharedCat)
+            MATCH (similar)-[:SPENT_ON|HAS_SPENDING_PATTERN]->(sharedCat)
             WHERE coalesce(similar.userId, similar.id, similar.user_id) <> $userId
-            MATCH (similar)-[r:SPENT_ON]->(recCat)
-            WHERE NOT (target)-[:SPENT_ON]->(recCat)
+            MATCH (similar)-[r:SPENT_ON|HAS_SPENDING_PATTERN]->(recCat)
+            WHERE NOT (target)-[:SPENT_ON|HAS_SPENDING_PATTERN]->(recCat)
               AND ($categoryType IS NULL
                    OR recCat.categoryType = $categoryType
                    OR recCat.categoryTypeLegacy = $categoryType
@@ -38,12 +38,13 @@ public class SpendingPatternRepository {
             """;
 
     private static final String POPULAR_CATEGORY_FALLBACK_CYPHER = """
-            MATCH ()-[r:SPENT_ON]->(recCat)
+            MATCH ()-[r:SPENT_ON|HAS_SPENDING_PATTERN]->(recCat)
             WHERE ($categoryType IS NULL
                    OR recCat.categoryType = $categoryType
-                   OR recCat.categoryTypeLegacy = $categoryType)
+                   OR recCat.categoryTypeLegacy = $categoryType
+                   OR recCat.type = $categoryType)
               AND NOT EXISTS {
-                  MATCH (target)-[:SPENT_ON]->(recCat)
+                  MATCH (target)-[:SPENT_ON|HAS_SPENDING_PATTERN]->(recCat)
                   WHERE coalesce(target.userId, target.id, target.user_id) = $userId
               }
             WITH recCat,
@@ -81,6 +82,21 @@ public class SpendingPatternRepository {
                 Result fallback = tx.run(POPULAR_CATEGORY_FALLBACK_CYPHER, params);
                 return fallback.list(adapter::adapt);
             });
+        }
+    }
+
+    public boolean hasUserPatternData(Long userId) {
+        Map<String, Object> params = new HashMap<>();
+        params.put("userId", userId);
+        try (Session session = driver.session()) {
+            return session.executeRead(tx -> tx.run("""
+                    MATCH (u)-[r]->(c)
+                    WHERE coalesce(u.userId, u.id, u.user_id) = $userId
+                      AND coalesce(c.name, c.categoryName, c.category) IS NOT NULL
+                    RETURN count(r) > 0 AS hasPatterns
+                    """, params).single().get("hasPatterns").asBoolean(false));
+        } catch (Exception exception) {
+            return false;
         }
     }
 }

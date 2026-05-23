@@ -139,6 +139,10 @@ public class SavedReportController {
         if (invalidBearer(authHeader)) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
+        SavedReport report = savedReportService.findReportOrThrow(id);
+        if (request == null && report.getStatus() != ReportStatus.FAILED) {
+            throw new com.team33.financetracker.reporting.exception.BadRequestException("Only FAILED reports can be regenerated");
+        }
         savedReportService.regenerateReportWithSnapshot(id, request);
         return ResponseEntity.ok(savedReportService.findReportOrThrow(id));
     }

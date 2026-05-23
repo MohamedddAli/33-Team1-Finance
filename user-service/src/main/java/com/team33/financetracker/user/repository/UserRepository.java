@@ -37,7 +37,7 @@ public interface UserRepository extends JpaRepository<User, Long> {
                    "COUNT(t.id) as transactionCount " +
                    "FROM users u " +
                    "JOIN transactions t ON u.id = t.user_id " +
-                   "WHERE t.date BETWEEN :startDate AND :endDate AND t.status = 'COMPLETED' " +
+                   "WHERE t.transaction_date BETWEEN :startDate AND :endDate AND t.status = 'COMPLETED' " +
                    "GROUP BY u.id, u.name " +
                    "ORDER BY netSavings DESC " +
                    "LIMIT :limit", nativeQuery = true)

@@ -1,6 +1,7 @@
 package com.team33.financetracker.transaction.service;
 
 import com.team33.financetracker.transaction.model.Transaction;
+import com.team33.financetracker.transaction.model.TransactionStatus;
 import com.team33.financetracker.transaction.model.TransactionSplit;
 import com.team33.financetracker.transaction.model.SplitStatus;
 import com.team33.financetracker.transaction.repository.TransactionRepository;
@@ -25,6 +26,9 @@ public class TransactionSplitService {
     public TransactionSplit createTransactionSplit(Long transactionId, TransactionSplit split) {
         Transaction transaction = transactionRepository.findById(transactionId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Transaction not found"));
+        if (transaction.getStatus() != TransactionStatus.PENDING) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Transaction status does not allow splitting");
+        }
 
         split.setTransaction(transaction);
 
