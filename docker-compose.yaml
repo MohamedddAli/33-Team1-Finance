@@ -26,15 +26,16 @@ services:
       SPRING_DATA_REDIS_PASSWORD: redispass
       SPRING_DATA_ELASTICSEARCH_URIS: http://elasticsearch:9200
       SPRING_ELASTICSEARCH_URIS: http://elasticsearch:9200
+    restart: on-failure:5
     depends_on:
       finance-db:
         condition: service_started
       mongo:
-        condition: service_healthy
+        condition: service_started
       redis:
         condition: service_healthy
       elasticsearch:
-        condition: service_healthy
+        condition: service_started
 
   transaction-service:
     build: ./transaction-service
@@ -64,11 +65,12 @@ services:
       SPRING_CASSANDRA_PORT: 9042
       SPRING_CASSANDRA_LOCAL_DATACENTER: datacenter1
       SPRING_CASSANDRA_KEYSPACE_NAME: financeks
+    restart: on-failure:5
     depends_on:
       finance-db:
         condition: service_started
       mongo:
-        condition: service_healthy
+        condition: service_started
       redis:
         condition: service_healthy
       cassandra:
