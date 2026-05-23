@@ -148,10 +148,13 @@ services:
     volumes:
       - mongo-data:/data/db
     healthcheck:
-      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      test:
+        - CMD-SHELL
+        - mongosh --quiet -u "$$MONGO_INITDB_ROOT_USERNAME" -p "$$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin --eval "db.adminCommand({ping:1}).ok" || exit 1
       interval: 10s
       timeout: 5s
-      retries: 5
+      retries: 10
+      start_period: 20s
     # Default memory for MongoDB is often well-behaved, no explicit limits needed unless hitting issues.
 
   # Redis Service (Caching layer)
@@ -184,8 +187,8 @@ services:
       test: ["CMD-SHELL", "curl -f http://localhost:9200/_cluster/health || exit 1"]
       interval: 10s
       timeout: 5s
-      retries: 10
-      start_period: 30s # Give Elasticsearch more time to start up
+      retries: 30
+      start_period: 180s # ES 9.2.6 with x-pack modules + 512m heap needs 2-3 min cold-start
     # Memory limits applied via ES_JAVA_OPTS environment variable.
 
   # Neo4j Service (Category-recommendation graph)
@@ -205,8 +208,8 @@ services:
       test: ["CMD", "neo4j", "status"]
       interval: 10s
       timeout: 5s
-      retries: 10
-      start_period: 30s # Give Neo4j more time to start up
+      retries: 30
+      start_period: 90s # Neo4j with auth init + 256m initial heap typically needs ~60s cold
     # Memory limits applied via NEO4J_server_memory_heap_max__size and NEO4J_server_memory_heap_initial__size environment variables.
 
   # Cassandra Service (Time-series budget-usage snapshots)
@@ -230,8 +233,8 @@ services:
       test: ["CMD-SHELL", "cqlsh -e 'DESCRIBE KEYSPACES'"]
       interval: 15s
       timeout: 10s
-      retries: 10
-      start_period: 60s # Give Cassandra more time to start up
+      retries: 30
+      start_period: 120s # Cassandra cold start with 512m heap routinely takes 90-120s
     # Memory limits applied via MAX_HEAP_SIZE and HEAP_NEWSIZE environment variables.
 
   cassandra-init:
@@ -242,13 +245,22 @@ services:
         condition: service_healthy
     command: >
       bash -c "
-      until cqlsh cassandra 9042 -e 'DESCRIBE KEYSPACES'; do
+      until cqlsh cassandra 9042 --request-timeout=30 -e 'DESCRIBE KEYSPACES'; do
         echo 'Waiting for Cassandra CQL...';
         sleep 5;
       done;
-      cqlsh cassandra 9042 -e
-      \"CREATE KEYSPACE IF NOT EXISTS financeks
-      WITH replication = {'class': 'SimpleStrategy', 'replication_factor': 1};\"
+      echo 'Cassandra reachable, sleeping 10s before DDL...';
+      sleep 10;
+      for i in 1 2 3 4 5; do
+        if cqlsh cassandra 9042 --request-timeout=60 -e \"CREATE KEYSPACE IF NOT EXISTS financeks WITH replication = {'class': 'SimpleStrategy', 'replication_factor': 1};\"; then
+          echo 'Keyspace created (or already existed).';
+          exit 0;
+        fi;
+        echo \"CREATE KEYSPACE attempt $$i failed, retrying in 10s...\";
+        sleep 10;
+      done;
+      echo 'CREATE KEYSPACE failed after 5 attempts.';
+      exit 1
       "
 
 volumes:
