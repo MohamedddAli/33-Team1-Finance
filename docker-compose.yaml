@@ -19,8 +19,17 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://finance-db:5432/financedb
       SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: postgres
+      SPRING_DATA_MONGODB_URI: mongodb://root:rootpass@mongo:27017/financemongo?authSource=admin
+      SPRING_MONGODB_URI: mongodb://root:rootpass@mongo:27017/financemongo?authSource=admin
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: 6379
+      SPRING_DATA_REDIS_PASSWORD: redispass
+      SPRING_DATA_ELASTICSEARCH_URIS: http://elasticsearch:9200
     depends_on:
       - finance-db
+      - mongo
+      - redis
+      - elasticsearch
 
   transaction-service:
     build: ./transaction-service
@@ -41,8 +50,20 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://finance-db:5432/financedb
       SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: postgres
+      SPRING_DATA_MONGODB_URI: mongodb://root:rootpass@mongo:27017/financemongo?authSource=admin
+      SPRING_MONGODB_URI: mongodb://root:rootpass@mongo:27017/financemongo?authSource=admin
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: 6379
+      SPRING_DATA_REDIS_PASSWORD: redispass
+      SPRING_CASSANDRA_CONTACT_POINTS: cassandra
+      SPRING_CASSANDRA_PORT: 9042
+      SPRING_CASSANDRA_LOCAL_DATACENTER: datacenter1
+      SPRING_CASSANDRA_KEYSPACE_NAME: financeks
     depends_on:
       - finance-db
+      - mongo
+      - redis
+      - cassandra
 
   reporting-service:
     build: ./reporting-service
@@ -52,8 +73,15 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://finance-db:5432/financedb
       SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: postgres
+      SPRING_DATA_MONGODB_URI: mongodb://root:rootpass@mongo:27017/financemongo?authSource=admin
+      SPRING_MONGODB_URI: mongodb://root:rootpass@mongo:27017/financemongo?authSource=admin
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: 6379
+      SPRING_DATA_REDIS_PASSWORD: redispass
     depends_on:
       - finance-db
+      - mongo
+      - redis
 
   # PostgreSQL Service (Primary relational database)
   finance-db:
@@ -168,3 +196,7 @@ services:
 
 volumes:
   pgdata:
+  mongo-data:
+  es-data:
+  neo4j-data:
+  cassandra-data:
