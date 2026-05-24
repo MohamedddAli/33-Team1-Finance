@@ -19,12 +19,6 @@ public class JwtAuthenticationFilter implements Filter {
         HttpServletRequest req = (HttpServletRequest) request;
         HttpServletResponse res = (HttpServletResponse) response;
 
-        String path = req.getRequestURI();
-        if ("/api/accounts/health".equals(path) || "/actuator/health".equals(path) || "/health".equals(path)) {
-            chain.doFilter(request, response);
-            return;
-        }
-
         String authHeader = req.getHeader("Authorization");
         String token = null;
 
