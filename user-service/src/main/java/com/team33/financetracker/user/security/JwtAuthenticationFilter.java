@@ -34,7 +34,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
         String path = request.getRequestURI();
 
-        if (isPublicEndpoint(path)) {
+        if (isPublicEndpoint(request)) {
             filterChain.doFilter(request, response);
             return;
         }
@@ -70,7 +70,9 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         filterChain.doFilter(request, response);
     }
 
-    private boolean isPublicEndpoint(String path) {
+    private boolean isPublicEndpoint(HttpServletRequest request) {
+        String path = request.getRequestURI();
+        String method = request.getMethod();
         return path.startsWith("/api/auth/")
                 || path.startsWith("/auth/")
                 || path.endsWith("/health")
@@ -97,12 +99,12 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 || path.contains("/prefs")
                 || path.contains("/transaction-summary")
                 || path.contains("/summary")
-                || path.contains("/profile")
+                || ("GET".equals(method) && path.contains("/profile"))
                 || path.contains("/deactivate")
                 || path.contains("/activity")
                 || path.matches(".*/\\d+/preferences/?")
                 || path.matches(".*/\\d+/(transaction-summary|summary)/?")
-                || path.matches(".*/\\d+/profile/?")
+                || ("GET".equals(method) && path.matches(".*/\\d+/profile/?"))
                 || path.matches(".*/\\d+/deactivate/?")
                 || path.matches("/api/users/\\d+/goals/\\d+/primary/?")
                 || path.matches("/api/user/\\d+/goals/\\d+/primary/?")

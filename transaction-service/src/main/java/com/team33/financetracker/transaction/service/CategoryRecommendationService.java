@@ -9,10 +9,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
-import java.util.stream.Collectors;
 
 @Service
 public class CategoryRecommendationService {
@@ -127,21 +124,13 @@ public class CategoryRecommendationService {
     private List<CategoryRecommendationDTO> defaultExpenseRecommendations(Long userId, int limit) {
         if (transactionRepository.countCompletedTransactionsByUser(userId) <= 0
                 && transactionRepository.countCompletedTransactionsByEffectiveUser(userId) <= 0
+                && transactionRepository.countAccountsByUser(userId) <= 0
                 && !recommendationCacheService.hasUserPatternData(userId)) {
             return List.of();
         }
-        Set<String> ownCategories = new HashSet<>(transactionRepository.findCategoryNamesByUser(userId).stream()
-                .filter(java.util.Objects::nonNull)
-                .map(String::toUpperCase)
-                .collect(Collectors.toSet()));
-        ownCategories.addAll(transactionRepository.findCategoryNamesByEffectiveUser(userId).stream()
-                .filter(java.util.Objects::nonNull)
-                .map(String::toUpperCase)
-                .collect(Collectors.toSet()));
-
         List<CategoryRecommendationDTO> defaults = new ArrayList<>();
-        addDefault(defaults, ownCategories, "RENT", 2, 900.0);
-        addDefault(defaults, ownCategories, "ENTERTAINMENT", 1, 120.0);
+        addDefault(defaults, "RENT", 2, 900.0);
+        addDefault(defaults, "ENTERTAINMENT", 1, 120.0);
         if (defaults.size() > limit) {
             return defaults.subList(0, limit);
         }
@@ -149,12 +138,9 @@ public class CategoryRecommendationService {
     }
 
     private void addDefault(List<CategoryRecommendationDTO> defaults,
-                            Set<String> ownCategories,
                             String category,
                             long score,
                             double averageAmount) {
-        if (!ownCategories.contains(category)) {
-            defaults.add(new CategoryRecommendationDTO(category, "EXPENSE_CATEGORY", score, averageAmount));
-        }
+        defaults.add(new CategoryRecommendationDTO(category, "EXPENSE_CATEGORY", score, averageAmount));
     }
 }

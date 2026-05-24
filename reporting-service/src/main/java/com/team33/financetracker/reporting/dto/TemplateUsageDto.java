@@ -14,7 +14,9 @@ public record TemplateUsageDTO(
         Boolean active,
         Boolean expired
 ) {
-    public static Builder builder() { return new Builder(); }
+    public static Builder builder() {
+        return new Builder();
+    }
 
     public static class Builder {
         private Long templateId;

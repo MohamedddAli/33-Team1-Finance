@@ -23,6 +23,7 @@ import com.team33.financetracker.budget.model.Budget;
 import com.team33.financetracker.budget.model.BudgetCategory;
 import com.team33.financetracker.budget.model.BudgetPeriod;
 import com.team33.financetracker.budget.model.BudgetStatus;
+import com.team33.financetracker.budget.security.JwtService;
 import com.team33.financetracker.budget.service.BudgetService;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -31,6 +32,7 @@ import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
@@ -38,6 +40,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 @WebMvcTest(BudgetController.class)
+@AutoConfigureMockMvc(addFilters = false)
 @Import(GlobalExceptionHandler.class)
 class BudgetControllerTest {
 
@@ -46,6 +49,9 @@ class BudgetControllerTest {
 
     @MockitoBean
     private BudgetService budgetService;
+
+    @MockitoBean
+    private JwtService jwtService;
 
     @Test
     void getActiveBudgetReturnsMostRecentActiveBudgetForUserAndCategory() throws Exception {

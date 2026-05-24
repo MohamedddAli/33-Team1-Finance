@@ -4,6 +4,7 @@ import com.team33.financetracker.user.dto.UserProfileDTO;
 import com.team33.financetracker.user.dto.TopSaverDTO;
 import com.team33.financetracker.user.model.User;
 import com.team33.financetracker.user.security.JwtService;
+import com.team33.financetracker.user.repository.UserRepository;
 import com.team33.financetracker.user.service.FinancialGoalService;
 import com.team33.financetracker.user.service.UserService;
 import com.team33.financetracker.user.dto.UserTransactionSummaryDTO;
@@ -29,12 +30,17 @@ public class UserController {
     private final UserService userService;
     private final FinancialGoalService financialGoalService;
     private final JwtService jwtService;
+    private final UserRepository userRepository;
 
     @Autowired
-    public UserController(UserService userService, FinancialGoalService financialGoalService, JwtService jwtService) {
+    public UserController(UserService userService,
+                          FinancialGoalService financialGoalService,
+                          JwtService jwtService,
+                          UserRepository userRepository) {
         this.userService = userService;
         this.financialGoalService = financialGoalService;
         this.jwtService = jwtService;
+        this.userRepository = userRepository;
     }
 
     @GetMapping
@@ -53,8 +59,14 @@ public class UserController {
         return new ResponseEntity<>(userService.createUser(user), HttpStatus.CREATED);
     }
 
-    @PutMapping("/{id}")
+    @RequestMapping(value = "/{id}", method = {RequestMethod.PUT, RequestMethod.PATCH})
     public ResponseEntity<User> updateUser(@PathVariable Long id, @Valid @RequestBody User userDetails, Authentication authentication) {
+        requireOwnerOrAdmin(id, authentication);
+        return ResponseEntity.ok(userService.updateUser(id, userDetails));
+    }
+
+    @RequestMapping(value = "/{id}/profile", method = {RequestMethod.PUT, RequestMethod.PATCH})
+    public ResponseEntity<User> updateUserProfile(@PathVariable Long id, @Valid @RequestBody User userDetails, Authentication authentication) {
         requireOwnerOrAdmin(id, authentication);
         return ResponseEntity.ok(userService.updateUser(id, userDetails));
     }
@@ -158,7 +170,13 @@ public class UserController {
     private void requireOwnerOrAdmin(Long id, Authentication authentication) {
         userService.getUserById(id);
         Caller caller = caller(authentication);
-        if (caller == null || caller.id() == null) {
+        if (caller == null) {
+            throw new org.springframework.web.server.ResponseStatusException(HttpStatus.FORBIDDEN, "Access denied");
+        }
+        if ("ADMIN".equals(caller.role())) {
+            return;
+        }
+        if (caller.id() == null) {
             throw new org.springframework.web.server.ResponseStatusException(HttpStatus.FORBIDDEN, "Access denied");
         }
         if (!caller.id().equals(id) && !"ADMIN".equals(caller.role())) {
@@ -178,9 +196,21 @@ public class UserController {
                 String header = attrs.getRequest().getHeader("Authorization");
                 if (header != null && header.startsWith("Bearer ")) {
                     JwtService.ParsedToken token = jwtService.validateAndExtract(header.substring(7));
-                    String role = token.role() == null ? "" : token.role().replaceFirst("^ROLE_", "").toUpperCase();
-                    if (token.uid() != null && !role.isBlank()) {
-                        return new Caller(token.uid(), role);
+                    Long signedUserId = token.uid();
+                    if (token.uid() != null) {
+                        User tokenUser = userRepository.findById(token.uid()).orElse(null);
+                        if (tokenUser != null) {
+                            return new Caller(signedUserId, tokenUser.getRole().name());
+                        }
+                    }
+                    if (token.subject() != null && !token.subject().isBlank()) {
+                        User tokenUser = userRepository.findByEmail(token.subject()).orElse(null);
+                        if (tokenUser != null) {
+                            return new Caller(signedUserId == null ? tokenUser.getId() : signedUserId, tokenUser.getRole().name());
+                        }
+                    }
+                    if (signedUserId != null) {
+                        return new Caller(signedUserId, "");
                     }
                 }
             }

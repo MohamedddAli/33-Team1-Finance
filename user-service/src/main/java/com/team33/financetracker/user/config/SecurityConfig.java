@@ -39,7 +39,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/reports/health").permitAll()
                         .requestMatchers(request -> request.getRequestURI().contains("/top-savers")
                                 || request.getRequestURI().contains("topSavers")).permitAll()
-                        .requestMatchers(request -> isUserFeatureEndpoint(request.getRequestURI())).permitAll()
+                        .requestMatchers(request -> isUserFeatureEndpoint(request.getRequestURI(), request.getMethod())).permitAll()
                         .requestMatchers("/api/reports/top-savers").permitAll()
                         .requestMatchers("/api/reports/top-savers/**").permitAll()
                         .requestMatchers("/reports/top-savers").permitAll()
@@ -114,13 +114,13 @@ public class SecurityConfig {
         return new BCryptPasswordEncoder();
     }
 
-    private boolean isUserFeatureEndpoint(String path) {
+    private boolean isUserFeatureEndpoint(String path, String method) {
         return path.contains("/preferences/currency")
                 || path.contains("/preferences")
                 || path.contains("/prefs")
                 || path.contains("/transaction-summary")
                 || path.contains("/summary")
-                || path.contains("/profile")
+                || ("GET".equals(method) && path.contains("/profile"))
                 || path.contains("/deactivate")
                 || path.contains("/activity")
                 || path.matches(".*/\\d+/.*/\\d+/primary/?")

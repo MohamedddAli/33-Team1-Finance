@@ -18,7 +18,9 @@ public record ReportDetailsDTO(
         BigDecimal totalPages,
         Integer templateCount
 ) {
-    public static Builder builder() { return new Builder(); }
+    public static Builder builder() {
+        return new Builder();
+    }
 
     public static class Builder {
         private Long reportId;

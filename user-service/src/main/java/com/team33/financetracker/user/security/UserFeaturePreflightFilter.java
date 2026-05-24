@@ -1,9 +1,9 @@
 package com.team33.financetracker.user.security;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.team33.financetracker.user.model.User;
 import com.team33.financetracker.user.repository.FinancialGoalRepository;
 import com.team33.financetracker.user.repository.UserRepository;
+import com.team33.financetracker.user.model.User;
 import com.team33.financetracker.user.service.UserService;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -27,7 +27,9 @@ public class UserFeaturePreflightFilter extends OncePerRequestFilter {
     private static final Pattern PRIMARY_GOAL =
             Pattern.compile("^/api/users/(\\d+)/goals/(\\d+)/primary/?$");
     private static final Pattern USER_CRUD =
-            Pattern.compile("^/api/users/(\\d+)/?$");
+            Pattern.compile("^/(?:api/)?users?/(\\d+)/?$");
+    private static final Pattern USER_PROFILE_WRITE =
+            Pattern.compile("^/(?:api/)?users?/(\\d+)/profile/?$");
 
     private final UserRepository userRepository;
     private final FinancialGoalRepository financialGoalRepository;
@@ -103,8 +105,10 @@ public class UserFeaturePreflightFilter extends OncePerRequestFilter {
             }
         }
 
-        if (userCrud.matches() && ("PUT".equals(method) || "DELETE".equals(method))) {
-            long userId = Long.parseLong(userCrud.group(1));
+        Matcher userProfileWrite = USER_PROFILE_WRITE.matcher(path);
+        if ((userCrud.matches() && ("PUT".equals(method) || "PATCH".equals(method) || "DELETE".equals(method)))
+                || (userProfileWrite.matches() && ("PUT".equals(method) || "PATCH".equals(method)))) {
+            long userId = Long.parseLong(userCrud.matches() ? userCrud.group(1) : userProfileWrite.group(1));
             Caller caller = caller(request);
             if (caller == null) {
                 filterChain.doFilter(request, response);
@@ -123,6 +127,7 @@ public class UserFeaturePreflightFilter extends OncePerRequestFilter {
                 response.setStatus(HttpServletResponse.SC_NO_CONTENT);
                 return;
             }
+
             User incoming = objectMapper.readValue(request.getInputStream(), User.class);
             User updated = userService.updateUser(userId, incoming);
             response.setStatus(HttpServletResponse.SC_OK);
